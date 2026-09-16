@@ -29,11 +29,12 @@ namespace CreateMyRoute.Pages
 
         public List<string> AllOptions = new()
         {
-            "Tarihi Yerler", "Doğal Güzellikler", "Müzeler", "Alışveriş Merkezleri", "Yöresel Lezzetler"
+            "Tarihi Yerler", "Doğal Güzellikler", "Müzeler", "Alışveriş Merkezleri", "Yöresel Lezzetler", "Deniz manzaralı", "Yürüyüş dostu", "Toplu taşıma"
         };
 
         public void OnGet()
         {
+
         }
 
         //public IActionResult OnPost()
@@ -50,7 +51,14 @@ namespace CreateMyRoute.Pages
 
 
 
-        //  public async Task<IActionResult> OnPostAsync() burada hata var:) sürekli ulaşılamadı hatası veeriyo  try cstch at ya da bul işte
+
+
+
+
+
+
+       // geminide tablo halinde yazıyor burya çekinde düz met,ne dönüşüyor  sayfada tablo yaparak bunu çözebilirim.
+
 
 
 
@@ -67,7 +75,7 @@ namespace CreateMyRoute.Pages
 
             string prompt = $"Başlangıç noktası: {From}. Varış noktası: {To}. " +
                              $"Tercih edilen kategoriler: {string.Join(", ", SelectedOptions)}. " +
-                             $"Bu bilgilere göre gidilebilecek bir rota öner.";
+                             $"Bu bilgilere göre gidilebilecek farklı rotalar öner bu seçenekleri tablo halinde yaz)";
 
             var requestBody = new
             {
@@ -84,13 +92,16 @@ namespace CreateMyRoute.Pages
             };
 
             var client = _httpClientFactory.CreateClient();
-            string url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={apiKey}";
+            string url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key={apiKey}";
 
             var content = new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json");
             var response = await client.PostAsync(url, content);
             var responseString = await response.Content.ReadAsStringAsync();
 
-            string resultText = "Cevap alınamadı.";
+            System.Diagnostics.Debug.WriteLine($"STATUS: {response.StatusCode}");
+            System.Diagnostics.Debug.WriteLine($"BODY: {responseString}");
+
+            string resultText = "Uygun rota bulunamadı.";
 
             if (response.IsSuccessStatusCode)
             {
@@ -104,6 +115,8 @@ namespace CreateMyRoute.Pages
             }
 
             TempData["GeminiResult"] = resultText;
+
+
 
             return RedirectToPage("/Result");
         }
