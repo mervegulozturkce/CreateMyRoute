@@ -37,45 +37,14 @@ namespace CreateMyRoute.Pages
 
         }
 
-        //public IActionResult OnPost()
-        //{
-        //    TempData["SelectedOptions"] = string.Join(",", SelectedOptions);
-        //    TempData["From"] = From;
-        //    TempData["To"] = To;
-
-        //    return RedirectToPage("/Result");
-        //}
-
-
-
-
-
-
-
-
-
-
-
-
-       // geminide tablo halinde yazıyor burya çekinde düz met,ne dönüşüyor  sayfada tablo yaparak bunu çözebilirim.
-
-
-
-
-
-
-
-
-
-
-
+        // burada sıkıntı var tablo halinde döndürmek için promptu düzenle yada result saydasında tablo oluştur ve onun içine verileri tek tek yaz:)
         public async Task<IActionResult> OnPostAsync()
         {
             string apiKey = _configuration["Gemini:ApiKey"];
 
             string prompt = $"Başlangıç noktası: {From}. Varış noktası: {To}. " +
                              $"Tercih edilen kategoriler: {string.Join(", ", SelectedOptions)}. " +
-                             $"Bu bilgilere göre gidilebilecek farklı rotalar öner bu seçenekleri tablo halinde yaz)";
+                             $"Bu bilgilere göre gidilebilecek farklı rotalar öner bu seçenekleri sadece tablo halinde ver, başka hiçbir açıklama, giriş cümlesi ya da yorum ekleme.)";
 
             var requestBody = new
             {
