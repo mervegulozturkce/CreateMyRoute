@@ -36,8 +36,6 @@ namespace CreateMyRoute.Pages
         {
 
         }
-
-        // burada sıkıntı var tablo halinde döndürmek için promptu düzenle yada result saydasında tablo oluştur ve onun içine verileri tek tek yaz:)
         public async Task<IActionResult> OnPostAsync()
         {
             string apiKey = _configuration["Gemini:ApiKey"];
@@ -64,9 +62,26 @@ namespace CreateMyRoute.Pages
             string url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key={apiKey}";
 
             var content = new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json");
-
+      
             var response = await client.PostAsync(url, content);
             var responseString = await response.Content.ReadAsStringAsync();
+
+            // burada sıkıntı var yaniii ekrana uygun rota aranıyo yazmıyor, 503 geçene dek while döngüsü doğru çalışıyor mu emin değilim kotam doldu, test edemedim detaylıca:)
+
+            while (true)
+            {
+                response = await client.PostAsync(url, content);
+                responseString = await response.Content.ReadAsStringAsync();
+
+                if (response.IsSuccessStatusCode)
+                    break; // başarılı, döngüden çık
+
+                if (response.StatusCode != System.Net.HttpStatusCode.ServiceUnavailable)
+                    break; // 503 dışında bir hata, döngüden çık
+
+                System.Diagnostics.Debug.WriteLine("Uygun rota aranıyor...");
+                await Task.Delay(2000); // 503 ise bekle ve tekrar dene
+            }
 
             System.Diagnostics.Debug.WriteLine($"STATUS: {response.StatusCode}");
             System.Diagnostics.Debug.WriteLine($"BODY: {responseString}");

@@ -1,6 +1,25 @@
 ﻿@page
 @model CreateMyRoute.Pages.ResultModel
 
-<h2>Önerilen Rota</h2>
+<style>
+    .route-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+    .route-table th, .route-table td {
+        border: 1px solid #ccc;
+        padding: 8px;
+        white-space: normal;
+        word-wrap: break-word;
+        vertical-align: top;
+        text-align: left;
+    }
+    .route-table th {
+        background-color: #f2f2f2;
+    }
+</style>
 
-<pre>@Model.GeminiResult</pre>
+<h1>Önerilen Rota</h1>
+
+@Html.Raw(Model.GeminiResultHtml)
