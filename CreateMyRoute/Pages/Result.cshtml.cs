@@ -9,6 +9,7 @@ namespace CreateMyRoute.Pages
         public void OnGet()
         {
             GeminiResult = TempData["GeminiResult"] as string ?? "Herhangi bir sonuç bulunamadı.";
+            GeminiResult = GeminiResult.Replace("Seçenek", "\nSeçenek");
         }
     }
 }
