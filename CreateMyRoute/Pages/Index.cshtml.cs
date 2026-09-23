@@ -34,7 +34,6 @@ namespace CreateMyRoute.Pages
 
         public void OnGet()
         {
-
         }
         public async Task<IActionResult> OnPostAsync()
         {
@@ -66,7 +65,8 @@ namespace CreateMyRoute.Pages
             var response = await client.PostAsync(url, content);
             var responseString = await response.Content.ReadAsStringAsync();
 
-            // burada sıkıntı var yaniii ekrana uygun rota aranıyo yazmıyor, 503 geçene dek while döngüsü doğru çalışıyor mu emin değilim kotam doldu, test edemedim detaylıca:)
+// burada sıkıntı var yaniii ekrana uygun rota aranıyo yazmıyor, 503 geçene dek while döngüsü doğru çalışıyor mu emin değilim kotam doldu, test edemedim detaylıca:)
+// 429 hatası çok token yiyor so while döngüsünü dzetlmemm gerek=> while da sıkıntı var
 
             while (true)
             {
@@ -75,6 +75,12 @@ namespace CreateMyRoute.Pages
 
                 if (response.IsSuccessStatusCode)
                     break; // başarılı, döngüden çık
+
+                if ((int)response.StatusCode == 429)
+                {
+                    System.Diagnostics.Debug.WriteLine("Kota doldu, tekrar denenmiyor.");
+                    break; // kota dolduysa tekrar denemenin anlamı yok, hemen çık
+                }
 
                 if (response.StatusCode != System.Net.HttpStatusCode.ServiceUnavailable)
                     break; // 503 dışında bir hata, döngüden çık
