@@ -40,8 +40,9 @@ namespace CreateMyRoute.Pages
             string apiKey = _configuration["Gemini:ApiKey"];
 
             string prompt = $"Başlangıç noktası: {From}. Varış noktası: {To}. " +
-                             $"Tercih edilen kategoriler: {string.Join(", ", SelectedOptions)}. " +
-                             $"Bu bilgilere göre gidilebilecek farklı rotalar öner bu seçenekleri sadece tablo halinde ver, başka hiçbir açıklama, giriş cümlesi ya da yorum ekleme.)";
+                            $"Tercih edilen kategoriler: {string.Join(", ", SelectedOptions)}. " +
+                            $"Bu bilgilere göre gidilebilecek farklı rotalar öner bu seçenekleri sadece tablo halinde ver, başka hiçbir açıklama, giriş cümlesi ya da yorum ekleme.)" +
+                            $"Tablodaki HER hücreyi doldurmak zorunludur, sütunlar dahil hiçbir hücreyi boş bırakma, bilgi kısıtlıysa bile en az kısa bir açıklama yaz.";
 
             var requestBody = new
             {
@@ -54,7 +55,14 @@ namespace CreateMyRoute.Pages
                             new { text = prompt }
                         }
                     }
+                },
+
+                generationConfig = new
+                {
+                    maxOutputTokens = 4096, 
+                    temperature = 0.7
                 }
+                
             };
 
             var client = _httpClientFactory.CreateClient();
@@ -65,8 +73,10 @@ namespace CreateMyRoute.Pages
             var response = await client.PostAsync(url, content);
             var responseString = await response.Content.ReadAsStringAsync();
 
-// burada sıkıntı var yaniii ekrana uygun rota aranıyo yazmıyor, 503 geçene dek while döngüsü doğru çalışıyor mu emin değilim kotam doldu, test edemedim detaylıca:)
-// 429 hatası çok token yiyor so while döngüsünü dzetlmemm gerek=> while da sıkıntı var
+            // burada sıkıntı var yaniii ekrana uygun rota aranıyo yazmıyor, 503 geçene dek while döngüsü doğru çalışıyor mu emin değilim kotam doldu, test edemedim detaylıca:)
+            // 429 hatası çok token yiyor so while döngüsünü dzetlmemm gerek=> while da sıkıntı var
+            // tablolarda uygun başlıklarda cevpalar yazmıyor.
+            //tablolar bazı başlıklar altında boş kalıyor meeala kaç dk olduğu yazıyor ama nereye gideceiğim yazmıyor?????
 
             while (true)
             {
