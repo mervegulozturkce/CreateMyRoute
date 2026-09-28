@@ -12,9 +12,25 @@ namespace CreateMyRoute.Pages
         public string GeminiResult { get; set; } = "";
 
         public string GeminiResultHtml { get; set; } = "";
+        //public void OnGet()
+        //{
+        //    GeminiResult = TempData["GeminiResult"] as string ?? "Herhangi bir sonuç bulunamadı.";
+
+        //    if (GeminiResult.Contains("bulunamadı") || GeminiResult.Contains("KOTA_DOLDU") || !GeminiResult.TrimStart().StartsWith("|"))
+        //    {
+        //        GeminiResultHtml = $"<p class='text-danger'>{System.Net.WebUtility.HtmlEncode(GeminiResult)}</p>";
+        //    }
+        //    else
+        //    {
+        //        GeminiResultHtml = MarkdownTableToHtml(GeminiResult);
+        //    }
+        //}
         public void OnGet()
         {
             GeminiResult = TempData["GeminiResult"] as string ?? "Herhangi bir sonuç bulunamadı.";
+
+            // Buraya ekle
+            GeminiResult = GeminiResult.Replace("```markdown", "").Replace("```", "").Trim();
 
             if (GeminiResult.Contains("bulunamadı") || GeminiResult.Contains("KOTA_DOLDU") || !GeminiResult.TrimStart().StartsWith("|"))
             {
@@ -27,13 +43,23 @@ namespace CreateMyRoute.Pages
         }
         private string MarkdownTableToHtml(string markdown)
         {
+            //string FormatCell(string text)
+            //{
+            //    var encoded = System.Net.WebUtility.HtmlEncode(text);
+            //    encoded = System.Text.RegularExpressions.Regex.Replace(
+            //        encoded, @"\*\*(.+?)\*\*", "<strong>$1</strong>");
+            //    return encoded;
+            //}
+
             string FormatCell(string text)
             {
                 var encoded = System.Net.WebUtility.HtmlEncode(text);
-                encoded = System.Text.RegularExpressions.Regex.Replace(
-                    encoded, @"\*\*(.+?)\*\*", "<strong>$1</strong>");
+                encoded = Regex.Replace(encoded, @"\*\*(.+?)\*\*", "<strong>$1</strong>");
+                encoded = encoded.Replace("→", "<strong>→</strong>")
+                                 .Replace("-&gt;", "<strong>→</strong>");
                 return encoded;
             }
+
             var lines = markdown.Split('\n', StringSplitOptions.RemoveEmptyEntries);
             var sb = new System.Text.StringBuilder();
             sb.Append("<table class='route-table'>");
@@ -60,43 +86,59 @@ namespace CreateMyRoute.Pages
                 if (trimmed.Replace("|", "").Replace("-", "").Replace(":", "").Trim() == "")
                     continue;
 
+                //var cells = trimmed.Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+
+                //// İlk gerçek veri satırı = AI'nin kendi header'ı, onu atla
+                //if (!headerSkipped)
+                //{
+                //    headerSkipped = true;
+                //    columnMap = new int[cells.Length];
+                //    for (int i = 0; i < cells.Length; i++)
+                //    {
+                //        // Gemini'nin başlık metnini sabit başlıklarla eşleştir
+                //        int matchIndex = Array.FindIndex(constTitle,
+                //        b => b.Equals(cells[i], StringComparison.OrdinalIgnoreCase)
+                //          || cells[i].IndexOf(b.Split(' ')[0], StringComparison.OrdinalIgnoreCase) >= 0);
+                //        columnMap[i] = matchIndex ;
+                //    }
+                //    continue;
+                //}
+
+                //var orderedCells = new string[constTitle.Length];
+                //for (int i = 0; i < constTitle.Length; i++) orderedCells[i] = ""; // önce hepsini boşla
+                //for (int i = 0; i < cells.Length && i < columnMap.Length; i++)
+                //{
+                //    int targetIndex = columnMap[i];
+                //    if (targetIndex >= 0 && targetIndex < orderedCells.Length)
+                //        orderedCells[targetIndex] = cells[i];
+                //}
+
+                //sb.Append("<tr>");
+
                 var cells = trimmed.Trim('|').Split('|').Select(c => c.Trim()).ToArray();
 
-                // İlk gerçek veri satırı = AI'nin kendi header'ı, onu atla
+                // AI'nin kendi header satırını atla
                 if (!headerSkipped)
                 {
                     headerSkipped = true;
-                    columnMap = new int[cells.Length];
-                    for (int i = 0; i < cells.Length; i++)
-                    {
-                        // Gemini'nin başlık metnini sabit başlıklarla eşleştir
-                        int matchIndex = Array.FindIndex(constTitle,
-                        b => b.Equals(cells[i], StringComparison.OrdinalIgnoreCase)
-                          || cells[i].IndexOf(b.Split(' ')[0], StringComparison.OrdinalIgnoreCase) >= 0);
-                        //Eşleşme bulunamazsa sırayla yerleştir (fallback)
-                        columnMap[i] = matchIndex ;
-                    }
                     continue;
                 }
 
-                var orderedCells = new string[constTitle.Length];
-                for (int i = 0; i < constTitle.Length; i++) orderedCells[i] = ""; // önce hepsini boşla
-                for (int i = 0; i < cells.Length && i < columnMap.Length; i++)
-                {
-                    int targetIndex = columnMap[i];
-                    if (targetIndex >= 0 && targetIndex < orderedCells.Length)
-                        orderedCells[targetIndex] = cells[i];
-                }
-
                 sb.Append("<tr>");
-
-//// -> işareti ile güzergahı göstermesini istiyorum bold ama:) orada hata var düzelttim ama tokenım doldu:) tekrara ihtiyaç var
-
-                foreach (var cell in orderedCells)
+                for (int i = 0; i < constTitle.Length; i++)
                 {
+                    string cell = i < cells.Length ? cells[i] : "";
                     sb.Append($"<td>{FormatCell(cell)}</td>");
                 }
                 sb.Append("</tr>");
+
+                //// -> işareti ile güzergahı göstermesini istiyorum bold ama:) orada hata var düzelttim ama tokenım doldu:) tekrara ihtiyaç var
+
+                //foreach (var cell in orderedCells)
+                //{
+                //    sb.Append($"<td>{FormatCell(cell)}</td>");
+                //}
+                //sb.Append("</tr>");
             }
 
             sb.Append("</table>");

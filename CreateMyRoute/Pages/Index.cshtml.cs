@@ -1,7 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 
@@ -48,7 +46,7 @@ namespace CreateMyRoute.Pages
                             "Kurallar: HER hücre dolu olmalı, hiçbir hücre boş bırakılmayacak. " +
                             "'Güzergah' sütununda mutlaka durakların gerçek isimlerini sırayla yaz. " +
                             "'Gidilecek Yerler' sütununda gidilecek mekanların adını ve seçilen kategoriyle ilgisini kısaca yaz. " +
-                            "Örnek satır: | Tarihi Yarımada Turu | Kadıköy → Eminönü → Sultanahmet → Beşiktaş | Ayasofya, Topkapı Sarayı (Tarihi Yerler) | 90 | Vapur + Yürüyüş |";
+                            "Örnek satır: | Tarihi Yarımada Turu | Kadıköy(m4 ile) → Eminönü → Sultanahmet(km29 ile) → Beşiktaş | Ayasofya, Topkapı Sarayı (Tarihi Yerler) | 90 | Vapur + Yürüyüş |";
 
             var requestBody = new
             {
@@ -68,7 +66,6 @@ namespace CreateMyRoute.Pages
                     maxOutputTokens = 8192,   // tablo kesilmesin
                     temperature = 0.3         // daha tutarlı format
                 }
-
             };
 
             var client = _httpClientFactory.CreateClient();
@@ -122,9 +119,6 @@ namespace CreateMyRoute.Pages
             }
 
             TempData["GeminiResult"] = resultText;
-
-
-
             return RedirectToPage("/Result");
         }
     }
