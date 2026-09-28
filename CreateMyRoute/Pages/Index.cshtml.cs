@@ -41,8 +41,14 @@ namespace CreateMyRoute.Pages
 
             string prompt = $"Başlangıç noktası: {From}. Varış noktası: {To}. " +
                             $"Tercih edilen kategoriler: {string.Join(", ", SelectedOptions)}. " +
-                            $"Bu bilgilere göre gidilebilecek farklı rotalar öner bu seçenekleri sadece tablo halinde ver, başka hiçbir açıklama, giriş cümlesi ya da yorum ekleme.)" +
-                            $"Tablodaki HER hücreyi doldurmak zorunludur, sütunlar dahil hiçbir hücreyi boş bırakma, bilgi kısıtlıysa bile en az kısa bir açıklama yaz.";
+                            "Bu bilgilere göre gidilebilecek farklı rotalar öner. " +
+                            "Cevabı SADECE markdown tablo olarak ver, açıklama, giriş cümlesi ya da yorum ekleme. " +
+                            "Tablo tam olarak şu sütunlara sahip olmalı: " +
+                            "| Rota Adı | Güzergah (Başlangıç → Ara Duraklar → Varış) | Gidilecek Yerler | Süre (dk) | Ulaşım Aracı | " +
+                            "Kurallar: HER hücre dolu olmalı, hiçbir hücre boş bırakılmayacak. " +
+                            "'Güzergah' sütununda mutlaka durakların gerçek isimlerini sırayla yaz. " +
+                            "'Gidilecek Yerler' sütununda gidilecek mekanların adını ve seçilen kategoriyle ilgisini kısaca yaz. " +
+                            "Örnek satır: | Tarihi Yarımada Turu | Kadıköy → Eminönü → Sultanahmet → Beşiktaş | Ayasofya, Topkapı Sarayı (Tarihi Yerler) | 90 | Vapur + Yürüyüş |";
 
             var requestBody = new
             {
@@ -59,10 +65,10 @@ namespace CreateMyRoute.Pages
 
                 generationConfig = new
                 {
-                    maxOutputTokens = 4096, 
-                    temperature = 0.7
+                    maxOutputTokens = 8192,   // tablo kesilmesin
+                    temperature = 0.3         // daha tutarlı format
                 }
-                
+
             };
 
             var client = _httpClientFactory.CreateClient();
