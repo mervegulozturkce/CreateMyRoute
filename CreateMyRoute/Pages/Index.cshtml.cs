@@ -47,6 +47,7 @@ namespace CreateMyRoute.Pages
                             "'Güzergah' sütununda mutlaka durakların gerçek isimlerini sırayla yaz. " +
                             "'Gidilecek Yerler' sütununda gidilecek mekanların adını ve seçilen kategoriyle ilgisini kısaca yaz. " +
                             "Örnek satır: | Tarihi Yarımada Turu | Kadıköy(m4 ile) → Eminönü → Sultanahmet(km29 ile) → Beşiktaş | Ayasofya, Topkapı Sarayı (Tarihi Yerler) | 90 | Vapur + Yürüyüş |";
+//kullanılacak ulaşım aracını yazmasını istedim ancak test etmedim test gerekli
 
             var requestBody = new
             {
@@ -78,8 +79,6 @@ namespace CreateMyRoute.Pages
 
             // burada sıkıntı var yaniii ekrana uygun rota aranıyo yazmıyor, 503 geçene dek while döngüsü doğru çalışıyor mu emin değilim kotam doldu, test edemedim detaylıca:)
             // 429 hatası çok token yiyor so while döngüsünü dzetlmemm gerek=> while da sıkıntı var
-            // tablolarda uygun başlıklarda cevpalar yazmıyor.
-            //tablolar bazı başlıklar altında boş kalıyor meeala kaç dk olduğu yazıyor ama nereye gideceiğim yazmıyor?????
 
             while (true)
             {
