@@ -27,6 +27,12 @@
             <input type="text" asp-for="To" id="To" placeholder="Buraya yazabilirsiniz" />
         </div>
 
+        <div style="margin-top:15px;">
+            <label for="ApiKey">API Key:</label>
+            <input type="password" asp-for="ApiKey" id="ApiKey" placeholder="API key'inizi girin" />
+            <span asp-validation-for="ApiKey" class="text-danger"></span>
+        </div>
+
         <button type="submit">Gönder</button>
     </form>
 </div>
