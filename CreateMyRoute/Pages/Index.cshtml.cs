@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using System.ComponentModel.DataAnnotations;
 using System.Text;
 using System.Text.Json;
 
@@ -17,7 +18,11 @@ namespace CreateMyRoute.Pages
         } 
 
         [BindProperty]
-        public List<string> SelectedOptions { get; set; } = new();
+        public List<string> SelectedOptions { get; set; } = new(); // checkboxlar için
+
+        [BindProperty]
+        [Required(ErrorMessage = "Lütfen API key girin.")]
+        public string ApiKey { get; set; } = "";
 
         [BindProperty]
         public string From { get; set; } = "";
@@ -35,7 +40,10 @@ namespace CreateMyRoute.Pages
         }
         public async Task<IActionResult> OnPostAsync()
         {
-            string apiKey = _configuration["Gemini:ApiKey"];
+            if (!ModelState.IsValid)
+                return Page();   // key boşsa sayfada kal, hata mesajı göster
+
+            string apiKey = ApiKey.Trim();
 
             string prompt = $"Başlangıç noktası: {From}. Varış noktası: {To}. " +
                             $"Tercih edilen kategoriler: {string.Join(", ", SelectedOptions)}. " +
@@ -48,7 +56,7 @@ namespace CreateMyRoute.Pages
                             "'Gidilecek Yerler' sütununda gidilecek mekanların adını ve seçilen kategoriyle ilgisini kısaca yaz. " +
                             "'Ulaşım Aracı' sütununda rotada kullanılacak tüm araçları sırasıyla yaz (ör. Metro M4 + Vapur + Tramvay T1 + Yürüyüş). Hat numarası biliniyorsa mutlaka belirt. " +
                             "'Güzergah' sütununda her duraktan sonra parantez içinde o noktaya hangi araçla gidildiğini yaz. " +
-                            "Örnek satır: | Tarihi Yarımada Turu | Kadıköy(m4 ile) → Eminönü → Sultanahmet(km29 ile) → Beşiktaş | Ayasofya, Topkapı Sarayı (Tarihi Yerler) | 90 | Vapur + Yürüyüş |";
+                            "Örnek satır: | Tarihi Yarımada Turu | Kadıköy(m4 ile) → Eminönü → Sultanahmet(km29 ile) → Beşiktaş | Ayasofya, Topkapı Sarayı (Tarihi Yerler) |rota için gerekli toplam süre: 90dk yol için gerkeli ortalama süre: 50dk | Vapur + Yürüyüş |";
            
             //kullanılacak ulaşım aracını yazmasını istedim ancak test etmedim test gerekli
 
