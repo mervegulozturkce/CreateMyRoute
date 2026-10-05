@@ -58,7 +58,7 @@ namespace CreateMyRoute.Pages
                             "'Güzergah' sütununda her duraktan sonra parantez içinde o noktaya hangi araçla gidildiğini yaz. " +
                             "Örnek satır: | Tarihi Yarımada Turu | Kadıköy(m4 ile) → Eminönü → Sultanahmet(km29 ile) → Beşiktaş | Ayasofya, Topkapı Sarayı (Tarihi Yerler) |rota için gerekli toplam süre: 90dk yol için gerkeli ortalama süre: 50dk | Vapur + Yürüyüş |";
            
-            //kullanılacak ulaşım aracını yazmasını istedim ancak test etmedim test gerekli
+//yolda geçen süreyi ve rotada geçen süreyi yazmasını istedim ancak test etmedim test gerekli
 
             var requestBody = new
             {
@@ -88,8 +88,8 @@ namespace CreateMyRoute.Pages
             var response = await client.PostAsync(url, content);
             var responseString = await response.Content.ReadAsStringAsync();
 
-            // burada sıkıntı var yaniii ekrana uygun rota aranıyo yazmıyor, 503 geçene dek while döngüsü doğru çalışıyor mu emin değilim kotam doldu, test edemedim detaylıca:)
-            // 429 hatası çok token yiyor so while döngüsünü dzetlmemm gerek=> while da sıkıntı var
+// burada sıkıntı var yaniii ekrana uygun rota aranıyo yazmıyor, 503 geçene dek while döngüsü doğru çalışıyor mu emin değilim kotam doldu, test edemedim detaylıca:)
+// 429 hatası çok token yiyor so while döngüsünü dzetlmemm gerek=> while da sıkıntı var
 
             while (true)
             {

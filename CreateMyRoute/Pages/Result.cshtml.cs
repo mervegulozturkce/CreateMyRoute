@@ -1,9 +1,6 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.Text.RegularExpressions;
 
-// text box açıp ekrandna api key girdirip birden fazla api keyle token doldurdukça yeniden api key açarak gün içinde daha fazla çalışabilirim.
-// dazla api key açmayı halledeceğim
-
 namespace CreateMyRoute.Pages
 {                             
     public class ResultModel : PageModel
