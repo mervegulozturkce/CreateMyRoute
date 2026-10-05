@@ -46,8 +46,11 @@ namespace CreateMyRoute.Pages
                             "Kurallar: HER hücre dolu olmalı, hiçbir hücre boş bırakılmayacak. " +
                             "'Güzergah' sütununda mutlaka durakların gerçek isimlerini sırayla yaz. " +
                             "'Gidilecek Yerler' sütununda gidilecek mekanların adını ve seçilen kategoriyle ilgisini kısaca yaz. " +
+                            "'Ulaşım Aracı' sütununda rotada kullanılacak tüm araçları sırasıyla yaz (ör. Metro M4 + Vapur + Tramvay T1 + Yürüyüş). Hat numarası biliniyorsa mutlaka belirt. " +
+                            "'Güzergah' sütununda her duraktan sonra parantez içinde o noktaya hangi araçla gidildiğini yaz. " +
                             "Örnek satır: | Tarihi Yarımada Turu | Kadıköy(m4 ile) → Eminönü → Sultanahmet(km29 ile) → Beşiktaş | Ayasofya, Topkapı Sarayı (Tarihi Yerler) | 90 | Vapur + Yürüyüş |";
-//kullanılacak ulaşım aracını yazmasını istedim ancak test etmedim test gerekli
+           
+            //kullanılacak ulaşım aracını yazmasını istedim ancak test etmedim test gerekli
 
             var requestBody = new
             {
