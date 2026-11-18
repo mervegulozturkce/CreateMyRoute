@@ -105,23 +105,40 @@ namespace CreateMyRoute.Pages
                 await Task.Delay(2000 * attempt);   // 2sn, 4sn, 6sn
             } while (attempt < maxAttempts);
 
-            System.Diagnostics.Debug.WriteLine($"STATUS: {response.StatusCode}");
-            System.Diagnostics.Debug.WriteLine($"BODY: {responseString}");
-
-            string resultText = "Uygun rota bulunamadı.";
-
-            if (response.IsSuccessStatusCode)
+            if (!response.IsSuccessStatusCode)
             {
-                using var doc = JsonDocument.Parse(responseString);
-                resultText = doc.RootElement
-                    .GetProperty("candidates")[0]
-                    .GetProperty("content")
-                    .GetProperty("parts")[0]
-                    .GetProperty("text")
-                    .GetString() ?? "Cevap alınamadı.";
+                string msg = (int)response.StatusCode switch
+                {
+                    429 => "API kotası doldu, biraz bekleyip tekrar deneyin.",
+                    503 => "Gemini şu an çok yoğun, biraz sonra tekrar deneyin.",
+                    400 or 401 or 403 => "API key geçersiz.",
+                    404 => "Model bulunamadı, model adını kontrol edin.",
+                    _ => $"Gemini hata döndürdü ({(int)response.StatusCode})."
+                };
+                HttpContext.Session.SetString("GeminiResult", msg);
+                HttpContext.Session.SetString("GeminiIsError", "1");
+                return RedirectToPage("/Result");
             }
 
-            TempData["GeminiResult"] = resultText;
+            string resultText = "Cevap alınamadı.";
+            try
+            {
+                using var doc = JsonDocument.Parse(responseString);
+                if (doc.RootElement.TryGetProperty("candidates", out var candidates) &&
+                    candidates.GetArrayLength() > 0 &&
+                    candidates[0].TryGetProperty("content", out var c) &&
+                    c.TryGetProperty("parts", out var parts) &&
+                    parts.GetArrayLength() > 0 &&
+                    parts[0].TryGetProperty("text", out var text))
+                {
+                    resultText = text.GetString() ?? resultText;
+                }
+            }
+            catch (JsonException) { }
+
+            bool ok = resultText != "Cevap alınamadı.";
+            HttpContext.Session.SetString("GeminiResult", resultText);
+            HttpContext.Session.SetString("GeminiIsError", ok ? "0" : "1");
             return RedirectToPage("/Result");
         }
     }
