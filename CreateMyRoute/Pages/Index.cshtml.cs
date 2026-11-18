@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using System.Text.Json;
+using static System.Net.WebRequestMethods;
 
 namespace CreateMyRoute.Pages
 {
@@ -25,9 +26,11 @@ namespace CreateMyRoute.Pages
         public string ApiKey { get; set; } = "";
 
         [BindProperty]
+        [Required(ErrorMessage = "Lütfen başlangıç noktasını girin.")]
         public string From { get; set; } = "";
 
         [BindProperty]
+        [Required(ErrorMessage = "Lütfen varış noktasını girin.")]
         public string To { get; set; } = "";
 
         public List<string> AllOptions = new()
@@ -50,15 +53,13 @@ namespace CreateMyRoute.Pages
                             "Bu bilgilere göre gidilebilecek farklı rotalar öner. " +
                             "Cevabı SADECE markdown tablo olarak ver, açıklama, giriş cümlesi ya da yorum ekleme. " +
                             "Tablo tam olarak şu sütunlara sahip olmalı: " +
-                            "| Rota Adı | Güzergah (Başlangıç → Ara Duraklar → Varış) | Gidilecek Yerler | Süre (dk) | Ulaşım Aracı | " +
+                            "| Rota Adı | Güzergah (Başlangıç → Ara Duraklar → Varış) | Gidilecek Yerler | Süre (dk) | Rota Açıklaması | " +
                             "Kurallar: HER hücre dolu olmalı, hiçbir hücre boş bırakılmayacak. " +
                             "'Güzergah' sütununda mutlaka durakların gerçek isimlerini sırayla yaz. " +
                             "'Gidilecek Yerler' sütununda gidilecek mekanların adını ve seçilen kategoriyle ilgisini kısaca yaz. " +
-                            "'Ulaşım Aracı' sütununda rotada kullanılacak tüm araçları sırasıyla yaz (ör. Metro M4 + Vapur + Tramvay T1 + Yürüyüş). Hat numarası biliniyorsa mutlaka belirt. " +
+                            "'Rota Açıklaması' sütununda rotanın kısa bir özetini yaz. " +
                             "'Güzergah' sütununda her duraktan sonra parantez içinde o noktaya hangi araçla gidildiğini yaz. " +
-                            "Örnek satır: | Tarihi Yarımada Turu | Kadıköy(m4 ile) → Eminönü → Sultanahmet(km29 ile) → Beşiktaş | Ayasofya, Topkapı Sarayı (Tarihi Yerler) |rota için gerekli toplam süre: 90dk yol için gerkeli ortalama süre: 50dk | Vapur + Yürüyüş |";
-           
-//yolda geçen süreyi ve rotada geçen süreyi yazmasını istedim ancak test etmedim test gerekli
+                            "Örnek satır: | Tarihi Yarımada Turu | Kadıköy(m4 ile) → Eminönü → Sultanahmet(km29 ile) → Beşiktaş | Ayasofya, Topkapı Sarayı(Tarihi Yerler) | Rota için gerekli toplam süre: 90dk yol için gerekli ortalama süre: 50dk | Kadıköy'den M4 ile Eminönü'ne gidilir, Sultanahmet'te Ayasofya ve Topkapı Sarayı gezilir, ardından Beşiktaş'a geçilir. | ";
 
             var requestBody = new
             {
@@ -88,7 +89,6 @@ namespace CreateMyRoute.Pages
             HttpResponseMessage response;
             string responseString;
 
-            // burada sıkıntı var yaniii ekrana uygun rota aranıyo yazmıyor, 503 geçene dek while döngüsü doğru çalışıyor mu emin değilim kotam doldu, test edemedim detaylıca:)
             // 429 hatası çok token yiyor so while döngüsünü dzetlmemm gerek=> while da sıkıntı var
 
             const int maxAttempts = 3;

@@ -17,8 +17,8 @@ namespace CreateMyRoute.Pages
 
             if (isError || !GeminiResult.TrimStart().StartsWith("|"))
             {
-                GeminiResultHtml = $"<div class='error-message'>{System.Net.WebUtility.HtmlEncode(GeminiResult)}</div>";
-            }
+                GeminiResultHtml = $"<p class='text-danger'>{System.Net.WebUtility.HtmlEncode(GeminiResult)}</p>";
+            } 
             else
             {
                 GeminiResultHtml = MarkdownTableToHtml(GeminiResult);
@@ -49,7 +49,6 @@ namespace CreateMyRoute.Pages
             sb.Append("</tr>");
 
             bool headerSkipped = false;
-            int[] columnMap = null;
 
             foreach (var line in lines)
             {
