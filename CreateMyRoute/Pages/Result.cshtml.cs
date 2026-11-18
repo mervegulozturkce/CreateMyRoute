@@ -10,14 +10,14 @@ namespace CreateMyRoute.Pages
         public string GeminiResultHtml { get; set; } = "";
         public void OnGet()
         {
-            GeminiResult = TempData["GeminiResult"] as string ?? "Herhangi bir sonuç bulunamadı.";
+            GeminiResult = HttpContext.Session.GetString("GeminiResult") ?? "Herhangi bir sonuç bulunamadı.";
+            bool isError = HttpContext.Session.GetString("GeminiIsError") != "0";
 
-            // Buraya ekle
             GeminiResult = GeminiResult.Replace("```markdown", "").Replace("```", "").Trim();
 
-            if (GeminiResult.Contains("bulunamadı") || GeminiResult.Contains("KOTA_DOLDU") || !GeminiResult.TrimStart().StartsWith("|"))
+            if (isError || !GeminiResult.TrimStart().StartsWith("|"))
             {
-                GeminiResultHtml = $"<p class='text-danger'>{System.Net.WebUtility.HtmlEncode(GeminiResult)}</p>";
+                GeminiResultHtml = $"<div class='error-message'>{System.Net.WebUtility.HtmlEncode(GeminiResult)}</div>";
             }
             else
             {
