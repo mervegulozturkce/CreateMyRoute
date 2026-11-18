@@ -13,9 +13,13 @@ namespace CreateMyRoute.Pages
             GeminiResult = HttpContext.Session.GetString("GeminiResult") ?? "Herhangi bir sonuç bulunamadı.";
             bool isError = HttpContext.Session.GetString("GeminiIsError") != "0";
 
+            HttpContext.Session.Remove("GeminiResult");
+            HttpContext.Session.Remove("GeminiIsError");
+
             GeminiResult = GeminiResult.Replace("```markdown", "").Replace("```", "").Trim();
 
-            if (isError || !GeminiResult.TrimStart().StartsWith("|"))
+            bool hasTable = GeminiResult.Split('\n').Any(l => l.TrimStart().StartsWith("|"));
+            if (isError || !hasTable)
             {
                 GeminiResultHtml = $"<p class='text-danger'>{System.Net.WebUtility.HtmlEncode(GeminiResult)}</p>";
             } 
@@ -30,9 +34,18 @@ namespace CreateMyRoute.Pages
             {
                 var encoded = System.Net.WebUtility.HtmlEncode(text);
                 encoded = Regex.Replace(encoded, @"\*\*(.+?)\*\*", "<strong>$1</strong>");
-                encoded = encoded.Replace("→", "<strong>→</strong>")
-                                 .Replace("-&gt;", "<strong>→</strong>");
+                encoded = encoded.Replace("→", "<span class='ok-isareti'>→</span>")
+                .Replace("-&gt;", "<span class='ok-isareti'>→</span>");
                 return encoded;
+            }
+            string FormatDuration(string text)
+            {
+                var matches = Regex.Matches(text, @"(\d+)\s*(dk|dakika)");
+                if (matches.Count < 2)
+                    return FormatCell(text);   // beklenen biçimde değilse olduğu gibi göster
+
+                return $"Rota için gerekli toplam süre: {matches[0].Groups[1].Value}dk<br>" +
+                       $"Yol için gerekli ortalama süre: {matches[1].Groups[1].Value}dk";
             }
 
             var lines = markdown.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -66,14 +79,16 @@ namespace CreateMyRoute.Pages
                 if (!headerSkipped)
                 {
                     headerSkipped = true;
-                    continue;
+                    if (cells.Length > 0 && cells[0].Contains("Rota Adı"))
+                        continue;   // sadece gerçekten başlık satırıysa atla
                 }
 
                 sb.Append("<tr>");
                 for (int i = 0; i < constTitle.Length; i++)
                 {
                     string cell = i < cells.Length ? cells[i] : "";
-                    sb.Append($"<td>{FormatCell(cell)}</td>");
+                    string html = i == 3 ? FormatDuration(cell) : FormatCell(cell);   // 3 = Tahmini Süre sütunu
+                    sb.Append($"<td>{html}</td>");
                 }
                 sb.Append("</tr>");
 

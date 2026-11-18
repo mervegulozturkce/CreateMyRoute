@@ -3,7 +3,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddRazorPages();
 
-builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("Gemini", c => c.Timeout = TimeSpan.FromMinutes(3));
 builder.Services.AddDistributedMemoryCache(); // Session için gerekli
 builder.Services.AddSession();
 var app = builder.Build();

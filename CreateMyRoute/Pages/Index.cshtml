@@ -10,7 +10,8 @@
         {
             var option = Model.AllOptions[i];
             <div>
-                <input type="checkbox" name="SelectedOptions" value="@option" id="opt-@i" />
+                <input type="checkbox" name="SelectedOptions" value="@option" id="opt-@i"
+                       checked="@Model.SelectedOptions.Contains(option)" />
                 <label for="opt-@i">@option</label>
             </div>
         }
