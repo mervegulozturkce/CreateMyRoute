@@ -84,33 +84,26 @@ namespace CreateMyRoute.Pages
             string url = $"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key={apiKey}";
 
             var content = new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json");
-      
-            var response = await client.PostAsync(url, content);
-            var responseString = await response.Content.ReadAsStringAsync();
 
-// burada sıkıntı var yaniii ekrana uygun rota aranıyo yazmıyor, 503 geçene dek while döngüsü doğru çalışıyor mu emin değilim kotam doldu, test edemedim detaylıca:)
-// 429 hatası çok token yiyor so while döngüsünü dzetlmemm gerek=> while da sıkıntı var
+            HttpResponseMessage response;
+            string responseString;
 
-            while (true)
+            // burada sıkıntı var yaniii ekrana uygun rota aranıyo yazmıyor, 503 geçene dek while döngüsü doğru çalışıyor mu emin değilim kotam doldu, test edemedim detaylıca:)
+            // 429 hatası çok token yiyor so while döngüsünü dzetlmemm gerek=> while da sıkıntı var
+
+            const int maxAttempts = 3;
+            int attempt = 0;
+            do
             {
+                attempt++;
                 response = await client.PostAsync(url, content);
                 responseString = await response.Content.ReadAsStringAsync();
 
-                if (response.IsSuccessStatusCode)
-                    break; // başarılı, döngüden çık
-
-                if ((int)response.StatusCode == 429)
-                {
-                    System.Diagnostics.Debug.WriteLine("Kota doldu, tekrar denenmiyor.");
-                    break; // kota dolduysa tekrar denemenin anlamı yok, hemen çık
-                }
-
                 if (response.StatusCode != System.Net.HttpStatusCode.ServiceUnavailable)
-                    break; // 503 dışında bir hata, döngüden çık
+                    break;   // başarı, 429 veya başka hata: tekrar denemenin anlamı yok
 
-                System.Diagnostics.Debug.WriteLine("Uygun rota aranıyor...");
-                await Task.Delay(2000); // 503 ise bekle ve tekrar dene
-            }
+                await Task.Delay(2000 * attempt);   // 2sn, 4sn, 6sn
+            } while (attempt < maxAttempts);
 
             System.Diagnostics.Debug.WriteLine($"STATUS: {response.StatusCode}");
             System.Diagnostics.Debug.WriteLine($"BODY: {responseString}");
