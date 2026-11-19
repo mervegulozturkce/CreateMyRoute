@@ -1,39 +1,95 @@
 ﻿@page
 @model IndexModel
+@using CreateMyRoute.Models
 @{
-    ViewData["Title"] = "Home page";
+    ViewData["Title"] = "Rota Bul";
 }
 
-<div class="text-center">
-    <form method="post">
-        @for (int i = 0; i < Model.AllOptions.Count; i++)
-        {
-            var option = Model.AllOptions[i];
-            <div>
-                <input type="checkbox" name="SelectedOptions" value="@option" id="opt-@i"
-                       checked="@Model.SelectedOptions.Contains(option)" />
-                <label for="opt-@i">@option</label>
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <h1 class="h3 mb-3">İstanbul'da rota bul</h1>
+
+        <form method="post" class="card card-body mb-4" autocomplete="off">
+            <div class="mb-3">
+                <label asp-for="From" class="form-label">Nereden</label>
+                <input asp-for="From" class="form-control stop-input" list="stop-suggestions" placeholder="Örn. Kadıköy" />
+                <span asp-validation-for="From" class="text-danger small"></span>
             </div>
+
+            <div class="mb-3">
+                <label asp-for="To" class="form-label">Nereye</label>
+                <input asp-for="To" class="form-control stop-input" list="stop-suggestions" placeholder="Örn. Taksim" />
+                <span asp-validation-for="To" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Criterion" class="form-label">Rotaları neye göre sıralayalım?</label>
+                <select asp-for="Criterion" class="form-select">
+                    @foreach (var (value, label) in RouteCriteria.All)
+                    {
+                        <option value="@value" selected="@(value == Model.Criterion)">@label</option>
+                    }
+                </select>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Rota bul</button>
+
+            <datalist id="stop-suggestions"></datalist>
+        </form>
+
+        <h2 class="h5">Favori rotalarım</h2>
+        @if (Model.Favorites.Count == 0)
+        {
+            <p class="text-muted">Henüz favori rota yok. Sonuç sayfasında bir rotayı favorilere ekleyebilirsin.</p>
         }
-
-        <div style="margin-top:15px;">
-            <label for="From">Başlangıç Noktası:</label>
-            <input type="text" asp-for="From" id="From" placeholder="Buraya yazabilirsiniz" />
-            <span asp-validation-for="From" class="text-danger"></span>
-        </div>
-
-        <div style="margin-top:15px;">
-            <label for="To">Varış Noktası:</label>
-            <input type="text" asp-for="To" id="To" placeholder="Buraya yazabilirsiniz" />
-            <span asp-validation-for="To" class="text-danger"></span>
-        </div>
-
-        <div style="margin-top:15px;">
-            <label for="ApiKey">API Key:</label>
-            <input type="password" asp-for="ApiKey" id="ApiKey" placeholder="API key'inizi girin" />
-            <span asp-validation-for="ApiKey" class="text-danger"></span>
-        </div>
-
-        <button type="submit">Gönder</button>
-    </form>
+        else
+        {
+            <ul class="list-group">
+                @for (int i = 0; i < Model.Favorites.Count; i++)
+                {
+                    var fav = Model.Favorites[i];
+                    <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                        <div>
+                            <a asp-page="/Result" asp-route-from="@fav.Query.From" asp-route-to="@fav.Query.To"
+                               asp-route-criterion="@fav.Query.Criterion">
+                                @fav.Query.From → @fav.Query.To
+                            </a>
+                            <div class="small text-muted">
+                                @fav.Label · ~@fav.EstimatedMinutes dk · @fav.TransferCount aktarma · @fav.SavedAt.ToString("dd.MM.yyyy HH:mm")
+                            </div>
+                        </div>
+                        <form method="post" asp-page-handler="DeleteFavorite" asp-route-index="@i">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
 </div>
+
+@section Scripts {
+    <script>
+        // Kutulara yazdıkça sunucudaki Trie'den öneri iste, listeyi doldur
+        const suggestionList = document.getElementById('stop-suggestions');
+        let suggestTimer;
+
+        for (const input of document.querySelectorAll('.stop-input')) {
+            input.addEventListener('input', () => {
+                clearTimeout(suggestTimer);
+                const q = input.value.trim();
+                if (!q) return;
+
+                suggestTimer = setTimeout(async () => {
+                    const response = await fetch(`?handler=Suggest&q=${encodeURIComponent(q)}`);
+                    const names = await response.json();
+                    suggestionList.replaceChildren(...names.map(name => {
+                        const option = document.createElement('option');
+                        option.value = name;
+                        return option;
+                    }));
+                }, 150);
+            });
+        }
+    </script>
+}

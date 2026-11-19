@@ -1,101 +1,84 @@
+using CreateMyRoute.Models;
+using CreateMyRoute.Services;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using System.Text.RegularExpressions;
 
 namespace CreateMyRoute.Pages
-{                             
-    public class ResultModel : PageModel
+{
+    public class ResultModel(RoutePlanner planner, StopIndex stops, FavoriteStore favorites) : PageModel
     {
-        public string GeminiResult { get; set; } = "";
+        private const string HistoryKey = "SearchHistory";
 
-        public string GeminiResultHtml { get; set; } = "";
-        public void OnGet()
+        [BindProperty(SupportsGet = true)]
+        public string From { get; set; } = "";
+
+        [BindProperty(SupportsGet = true)]
+        public string To { get; set; } = "";
+
+        [BindProperty(SupportsGet = true)]
+        public RouteCriterion Criterion { get; set; } = RouteCriterion.Fastest;
+
+        [TempData]
+        public string? Message { get; set; }
+
+        public List<RouteResult> Routes { get; private set; } = new();
+        public string? Error { get; private set; }
+        public bool CanUndo { get; private set; }
+        public bool CanRedo { get; private set; }
+
+        public IActionResult OnGet()
         {
-            GeminiResult = HttpContext.Session.GetString("GeminiResult") ?? "Herhangi bir sonuç bulunamadı.";
-            bool isError = HttpContext.Session.GetString("GeminiIsError") != "0";
-
-            HttpContext.Session.Remove("GeminiResult");
-            HttpContext.Session.Remove("GeminiIsError");
-
-            GeminiResult = GeminiResult.Replace("```markdown", "").Replace("```", "").Trim();
-
-            bool hasTable = GeminiResult.Split('\n').Any(l => l.TrimStart().StartsWith("|"));
-            if (isError || !hasTable)
+            string? from = stops.Resolve(From);
+            string? to = stops.Resolve(To);
+            if (from == null || to == null)
             {
-                GeminiResultHtml = $"<p class='text-danger'>{System.Net.WebUtility.HtmlEncode(GeminiResult)}</p>";
-            } 
-            else
-            {
-                GeminiResultHtml = MarkdownTableToHtml(GeminiResult);
+                Error = "Durak bulunamadı. Lütfen ana sayfadan yeniden arayın.";
+                return Page();
             }
+            From = from;
+            To = to;
+
+            // Her yeni arama geçmişe eklenir (geri al / yinele için)
+            var history = LoadHistory();
+            history.Visit(new RouteQuery(From, To, Criterion));
+            SaveHistory(history);
+            CanUndo = history.CanUndo;
+            CanRedo = history.CanRedo;
+
+            Routes = planner.Plan(From, To, Criterion);
+            if (Routes.Count == 0)
+                Error = "Bu iki durak arasında rota bulunamadı.";
+
+            return Page();
         }
-        private string MarkdownTableToHtml(string markdown)
+
+        public IActionResult OnPostUndo() => MoveInHistory(h => h.Undo());
+
+        public IActionResult OnPostRedo() => MoveInHistory(h => h.Redo());
+
+        public IActionResult OnPostSave(int index)
         {
-            string FormatCell(string text)
+            var routes = planner.Plan(From, To, Criterion);
+            if (index >= 0 && index < routes.Count)
             {
-                var encoded = System.Net.WebUtility.HtmlEncode(text);
-                encoded = Regex.Replace(encoded, @"\*\*(.+?)\*\*", "<strong>$1</strong>");
-                encoded = encoded.Replace("→", "<span class='ok-isareti'>→</span>")
-                .Replace("-&gt;", "<span class='ok-isareti'>→</span>");
-                return encoded;
+                favorites.Add(SavedRoute.From(new RouteQuery(From, To, Criterion), routes[index]));
+                Message = "Rota favorilere eklendi.";
             }
-            string FormatDuration(string text)
-            {
-                var matches = Regex.Matches(text, @"(\d+)\s*(dk|dakika)");
-                if (matches.Count < 2)
-                    return FormatCell(text);   // beklenen biçimde değilse olduğu gibi göster
-
-                return $"Rota için gerekli toplam süre: {matches[0].Groups[1].Value}dk<br>" +
-                       $"Yol için gerekli ortalama süre: {matches[1].Groups[1].Value}dk";
-            }
-
-            var lines = markdown.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            var sb = new System.Text.StringBuilder();
-            sb.Append("<table class='route-table'>");
-
-            // Sabit başlıklar - AI ne yazarsa yazsın bunlar değişmeyecek
-            string[] constTitle = { "Rota Adı", "Ulaşım Araçları ve Güzergah", "Duraklar", "Tahmini Süre", "Rota Anlatımı" };
-            sb.Append("<tr>");
-            foreach (var title in constTitle)
-            {
-                sb.Append($"<th>{System.Net.WebUtility.HtmlEncode(title)}</th>");
-            }
-            sb.Append("</tr>");
-
-            bool headerSkipped = false;
-
-            foreach (var line in lines)
-            {
-                var trimmed = line.Trim();
-                if (!trimmed.StartsWith("|")) continue;
-
-                // Ayırıcı satırı (| :--- | :--- |) atla
-
-                if (trimmed.Replace("|", "").Replace("-", "").Replace(":", "").Trim() == "")
-                    continue;
-
-                var cells = trimmed.Trim('|').Split('|').Select(c => c.Trim()).ToArray();
-
-                // AI'nin kendi header satırını atla
-                if (!headerSkipped)
-                {
-                    headerSkipped = true;
-                    if (cells.Length > 0 && cells[0].Contains("Rota Adı"))
-                        continue;   // sadece gerçekten başlık satırıysa atla
-                }
-
-                sb.Append("<tr>");
-                for (int i = 0; i < constTitle.Length; i++)
-                {
-                    string cell = i < cells.Length ? cells[i] : "";
-                    string html = i == 3 ? FormatDuration(cell) : FormatCell(cell);   // 3 = Tahmini Süre sütunu
-                    sb.Append($"<td>{html}</td>");
-                }
-                sb.Append("</tr>");
-
-            }
-
-            sb.Append("</table>");
-            return sb.ToString();
+            return RedirectToPage(new { from = From, to = To, criterion = Criterion });
         }
+
+        private IActionResult MoveInHistory(Func<SearchHistory, RouteQuery?> move)
+        {
+            var history = LoadHistory();
+            var query = move(history);
+            SaveHistory(history);
+
+            query ??= new RouteQuery(From, To, Criterion);   // gidilecek yer yoksa olduğu yerde kal
+            return RedirectToPage(new { from = query.From, to = query.To, criterion = query.Criterion });
+        }
+
+        private SearchHistory LoadHistory() => SearchHistory.FromJson(HttpContext.Session.GetString(HistoryKey));
+
+        private void SaveHistory(SearchHistory history) => HttpContext.Session.SetString(HistoryKey, history.ToJson());
     }
 }

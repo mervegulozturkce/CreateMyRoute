@@ -53,6 +53,35 @@ namespace CreateMyRoute.Models
 
         public static bool IsRail(string vehicle) => RailVehicles.Contains(vehicle);
 
+        // Art arda aynı hatla gidilen adımları tek parçada birleştirir (ekranda göstermek için)
+        public List<RouteLeg> GetLegs()
+        {
+            var legs = new List<RouteLeg>();
+            foreach (var s in Steps)
+            {
+                var last = legs.Count > 0 ? legs[^1] : null;
+                if (last != null && last.Line == s.Line && last.Vehicle == s.Vehicle)
+                {
+                    last.To = s.To;
+                    last.StopCount++;
+                    last.Minutes += s.DurationMin;
+                }
+                else
+                {
+                    legs.Add(new RouteLeg
+                    {
+                        Vehicle = s.Vehicle,
+                        Line = s.Line,
+                        From = s.From,
+                        To = s.To,
+                        StopCount = 1,
+                        Minutes = s.DurationMin
+                    });
+                }
+            }
+            return legs;
+        }
+
         public override string ToString()
         {
             if (Steps.Count == 0)

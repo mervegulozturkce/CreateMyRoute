@@ -1,36 +1,99 @@
 ﻿@page
 @model CreateMyRoute.Pages.ResultModel
+@using CreateMyRoute.Models
+@{
+    ViewData["Title"] = $"{Model.From} → {Model.To}";
+}
 
-<style>
-    .route-table {
-        width: 100%;
-        border-collapse: collapse;
-        table-layout: fixed;
-    }
-    .route-table th, .route-table td {
-        border: 1px solid #ccc;
-        padding: 8px;
-        white-space: normal;
-        word-wrap: break-word;
-        vertical-align: top;
-        text-align: left;
-    }
-    .route-table th {
-        background-color: #f2f2f2;
-    }
-    .route-table th:nth-child(4) {
-        width: 25%; /* Tahmini Süre sütunu */
-    }
-</style>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">@Model.From → @Model.To</h1>
 
-@* bunu o ok işareti için daha belirgin gözükmesi için yaptım teste ihtiyaç var çünü tokeım doldu şimdilik *@
-<style>
-    .ok-isareti {
-        color: #0d6efd;
-        font-size: 1.15em;
-    }
-</style>
+    <div class="d-flex gap-2">
+        <form method="post" asp-page-handler="Undo">
+            <input type="hidden" asp-for="From" />
+            <input type="hidden" asp-for="To" />
+            <input type="hidden" asp-for="Criterion" />
+            <button type="submit" class="btn btn-outline-secondary btn-sm" disabled="@(!Model.CanUndo)">← Geri al</button>
+        </form>
+        <form method="post" asp-page-handler="Redo">
+            <input type="hidden" asp-for="From" />
+            <input type="hidden" asp-for="To" />
+            <input type="hidden" asp-for="Criterion" />
+            <button type="submit" class="btn btn-outline-secondary btn-sm" disabled="@(!Model.CanRedo)">Yinele →</button>
+        </form>
+        <a asp-page="/Index" class="btn btn-outline-primary btn-sm">Yeni arama</a>
+    </div>
+</div>
 
-<h1>Önerilen Rota</h1>
+@if (Model.Message != null)
+{
+    <div class="alert alert-success py-2">@Model.Message</div>
+}
 
-@Html.Raw(Model.GeminiResultHtml)
+@if (Model.Error != null)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+    return;
+}
+
+<form method="get" class="d-flex align-items-center gap-2 mb-3">
+    <input type="hidden" name="from" value="@Model.From" />
+    <input type="hidden" name="to" value="@Model.To" />
+    <label for="criterion" class="text-nowrap">Sıralama:</label>
+    <select id="criterion" name="criterion" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+        @foreach (var (value, label) in RouteCriteria.All)
+        {
+            <option value="@value" selected="@(value == Model.Criterion)">@label</option>
+        }
+    </select>
+    <noscript><button type="submit" class="btn btn-sm btn-secondary">Uygula</button></noscript>
+</form>
+
+@for (int i = 0; i < Model.Routes.Count; i++)
+{
+    var route = Model.Routes[i];
+    <div class="card mb-3 @(i == 0 ? "border-primary" : "")">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <strong>@(i + 1). @route.Label</strong>
+                <span class="text-muted ms-2">~@route.EstimatedMinutes dk</span>
+            </div>
+            <form method="post" asp-page-handler="Save" asp-route-index="@i">
+                <input type="hidden" asp-for="From" />
+                <input type="hidden" asp-for="To" />
+                <input type="hidden" asp-for="Criterion" />
+                <button type="submit" class="btn btn-sm btn-outline-warning">☆ Favorilere ekle</button>
+            </form>
+        </div>
+
+        <div class="card-body">
+            <div class="d-flex flex-wrap gap-2 mb-3 small">
+                <span class="badge text-bg-light">@route.TransferCount aktarma</span>
+                <span class="badge text-bg-light">@route.StopCount durak</span>
+                <span class="badge text-bg-light">@route.VehicleTypeCount araç türü</span>
+                <span class="badge text-bg-light">@route.WalkingMinutes dk yürüme</span>
+                <span class="badge text-bg-light">%@route.RailPercent raylı sistem</span>
+                <span class="badge text-bg-light">@route.FerryMinutes dk vapur</span>
+            </div>
+
+            <ol class="list-unstyled mb-0">
+                @foreach (var leg in route.GetLegs())
+                {
+                    <li class="d-flex gap-2 mb-2">
+                        <span class="badge text-bg-primary align-self-start" style="min-width: 5.5rem;">
+                            @(leg.Line == "" ? leg.Vehicle : $"{leg.Vehicle} {leg.Line}")
+                        </span>
+                        <span>
+                            @leg.From → <strong>@leg.To</strong>
+                            <span class="text-muted small">(@leg.StopCount durak, @leg.Minutes dk)</span>
+                        </span>
+                    </li>
+                }
+            </ol>
+        </div>
+    </div>
+}
+
+<p class="text-muted small">
+    Süreler yaklaşıktır; her aktarma için @RouteResult.TransferMinutes dk yürüme ve bekleme eklenmiştir.
+</p>
