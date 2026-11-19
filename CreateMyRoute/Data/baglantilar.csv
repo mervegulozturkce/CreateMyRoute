@@ -1,0 +1,326 @@
+Kaynak,Hedef,Arac,Hat,SureDk
+Halkalı,Mustafa Kemal,Marmaray,Marmaray,3
+Mustafa Kemal,Küçükçekmece,Marmaray,Marmaray,3
+Küçükçekmece,Florya,Marmaray,Marmaray,3
+Florya,Florya Akvaryum,Marmaray,Marmaray,3
+Florya Akvaryum,Yeşilköy,Marmaray,Marmaray,3
+Yeşilköy,Yeşilyurt,Marmaray,Marmaray,3
+Yeşilyurt,Ataköy,Marmaray,Marmaray,3
+Ataköy,Bakırköy,Marmaray,Marmaray,3
+Bakırköy,Yenimahalle,Marmaray,Marmaray,3
+Yenimahalle,Zeytinburnu,Marmaray,Marmaray,3
+Zeytinburnu,Kazlıçeşme,Marmaray,Marmaray,3
+Kazlıçeşme,Yenikapı,Marmaray,Marmaray,3
+Yenikapı,Sirkeci,Marmaray,Marmaray,4
+Sirkeci,Üsküdar,Marmaray,Marmaray,4
+Üsküdar,Ayrılık Çeşmesi,Marmaray,Marmaray,3
+Ayrılık Çeşmesi,Söğütlüçeşme,Marmaray,Marmaray,3
+Söğütlüçeşme,Feneryolu,Marmaray,Marmaray,3
+Feneryolu,Göztepe,Marmaray,Marmaray,3
+Göztepe,Erenköy,Marmaray,Marmaray,3
+Erenköy,Suadiye,Marmaray,Marmaray,3
+Suadiye,Bostancı,Marmaray,Marmaray,3
+Bostancı,Küçükyalı,Marmaray,Marmaray,3
+Küçükyalı,İdealtepe,Marmaray,Marmaray,3
+İdealtepe,Süreyya Plajı,Marmaray,Marmaray,3
+Süreyya Plajı,Maltepe,Marmaray,Marmaray,3
+Maltepe,Cevizli,Marmaray,Marmaray,3
+Cevizli,Atalar,Marmaray,Marmaray,3
+Atalar,Başak,Marmaray,Marmaray,3
+Başak,Kartal,Marmaray,Marmaray,3
+Kartal,Yunus,Marmaray,Marmaray,3
+Yunus,Pendik,Marmaray,Marmaray,3
+Pendik,Kaynarca,Marmaray,Marmaray,3
+Kaynarca,Tersane,Marmaray,Marmaray,3
+Tersane,Güzelyalı,Marmaray,Marmaray,3
+Güzelyalı,Aydıntepe,Marmaray,Marmaray,3
+Aydıntepe,İçmeler,Marmaray,Marmaray,3
+İçmeler,Tuzla,Marmaray,Marmaray,3
+Tuzla,Çayırova,Marmaray,Marmaray,3
+Çayırova,Fatih (Gebze),Marmaray,Marmaray,3
+Fatih (Gebze),Osmangazi,Marmaray,Marmaray,3
+Osmangazi,Darıca,Marmaray,Marmaray,3
+Darıca,Gebze,Marmaray,Marmaray,3
+Yenikapı,Aksaray,Metro,M1A,2
+Aksaray,Emniyet-Fatih,Metro,M1A,2
+Emniyet-Fatih,Topkapı,Metro,M1A,2
+Topkapı,Bayrampaşa-Maltepe,Metro,M1A,2
+Bayrampaşa-Maltepe,Sağmalcılar,Metro,M1A,2
+Sağmalcılar,Kocatepe,Metro,M1A,2
+Kocatepe,Otogar,Metro,M1A,2
+Otogar,Terazidere,Metro,M1A,2
+Terazidere,Davutpaşa-YTÜ,Metro,M1A,2
+Davutpaşa-YTÜ,Merter,Metro,M1A,2
+Merter,Zeytinburnu,Metro,M1A,2
+Zeytinburnu,İncirli,Metro,M1A,2
+İncirli,Bahçelievler,Metro,M1A,2
+Bahçelievler,Şirinevler,Metro,M1A,2
+Şirinevler,Yenibosna,Metro,M1A,2
+Yenibosna,DTM-İstanbul Fuar Merkezi,Metro,M1A,2
+DTM-İstanbul Fuar Merkezi,Atatürk Havalimanı,Metro,M1A,2
+Otogar,Esenler,Metro,M1B,2
+Esenler,Menderes,Metro,M1B,2
+Menderes,Üçyüzlü,Metro,M1B,2
+Üçyüzlü,Bağcılar Meydan,Metro,M1B,2
+Bağcılar Meydan,Kirazlı,Metro,M1B,2
+Yenikapı,Vezneciler,Metro,M2,2
+Vezneciler,Haliç,Metro,M2,2
+Haliç,Şişhane,Metro,M2,2
+Şişhane,Taksim,Metro,M2,2
+Taksim,Osmanbey,Metro,M2,2
+Osmanbey,Mecidiyeköy,Metro,M2,2
+Mecidiyeköy,Gayrettepe,Metro,M2,2
+Gayrettepe,Levent,Metro,M2,2
+Levent,4.Levent,Metro,M2,2
+4.Levent,Sanayi Mahallesi,Metro,M2,2
+Sanayi Mahallesi,İTÜ-Ayazağa,Metro,M2,2
+İTÜ-Ayazağa,Atatürk Oto Sanayi,Metro,M2,2
+Atatürk Oto Sanayi,Darüşşafaka,Metro,M2,2
+Darüşşafaka,Hacıosman,Metro,M2,3
+Sanayi Mahallesi,Seyrantepe,Metro,M2,3
+Bakırköy İDO,Özgürlük Meydanı,Metro,M3,2
+Özgürlük Meydanı,İncirli,Metro,M3,2
+İncirli,Haznedar,Metro,M3,2
+Haznedar,İlkyuva,Metro,M3,2
+İlkyuva,Molla Gürani,Metro,M3,2
+Molla Gürani,Yıldıztepe,Metro,M3,2
+Yıldıztepe,Kirazlı,Metro,M3,2
+Kirazlı,Halkalı Caddesi,Metro,M3,2
+Halkalı Caddesi,Atatürk Mahallesi,Metro,M3,2
+Atatürk Mahallesi,Bahariye,Metro,M3,2
+Bahariye,MASKO,Metro,M3,2
+MASKO,İkitelli Sanayi,Metro,M3,2
+İkitelli Sanayi,Turgut Özal,Metro,M3,2
+Turgut Özal,Siteler,Metro,M3,2
+Siteler,Başak Konutları,Metro,M3,2
+Başak Konutları,Başakşehir,Metro,M3,2
+Başakşehir,Onurkent,Metro,M3,2
+Onurkent,Şehir Hastanesi,Metro,M3,2
+Şehir Hastanesi,Toplu Konutlar,Metro,M3,2
+Toplu Konutlar,Kayaşehir Merkez,Metro,M3,2
+Kadıköy,Ayrılık Çeşmesi,Metro,M4,2
+Ayrılık Çeşmesi,Acıbadem,Metro,M4,2
+Acıbadem,Ünalan,Metro,M4,2
+Ünalan,Göztepe,Metro,M4,2
+Göztepe,Yenisahra,Metro,M4,2
+Yenisahra,Kozyatağı,Metro,M4,2
+Kozyatağı,Bostancı,Metro,M4,2
+Bostancı,Küçükyalı,Metro,M4,2
+Küçükyalı,Maltepe,Metro,M4,2
+Maltepe,Huzurevi,Metro,M4,2
+Huzurevi,Gülsuyu,Metro,M4,2
+Gülsuyu,Esenkent,Metro,M4,2
+Esenkent,Hastane-Adliye,Metro,M4,2
+Hastane-Adliye,Soğanlık,Metro,M4,2
+Soğanlık,Kartal,Metro,M4,2
+Kartal,Yakacık-Adnan Kahveci,Metro,M4,2
+Yakacık-Adnan Kahveci,Pendik,Metro,M4,2
+Pendik,Tavşantepe,Metro,M4,2
+Tavşantepe,Fevzi Çakmak-Hastane,Metro,M4,2
+Fevzi Çakmak-Hastane,Yayalar-Şeyhli,Metro,M4,2
+Yayalar-Şeyhli,Kurtköy,Metro,M4,2
+Kurtköy,Sabiha Gökçen Havalimanı,Metro,M4,3
+Üsküdar,Fıstıkağacı,Metro,M5,2
+Fıstıkağacı,Bağlarbaşı,Metro,M5,2
+Bağlarbaşı,Altunizade,Metro,M5,2
+Altunizade,Kısıklı,Metro,M5,2
+Kısıklı,Bulgurlu,Metro,M5,2
+Bulgurlu,Ümraniye,Metro,M5,2
+Ümraniye,Çarşı,Metro,M5,2
+Çarşı,Yamanevler,Metro,M5,2
+Yamanevler,Çakmak,Metro,M5,2
+Çakmak,Ihlamurkuyu,Metro,M5,2
+Ihlamurkuyu,Altınşehir,Metro,M5,2
+Altınşehir,İmam Hatip Lisesi,Metro,M5,2
+İmam Hatip Lisesi,Dudullu,Metro,M5,2
+Dudullu,Necip Fazıl,Metro,M5,2
+Necip Fazıl,Çekmeköy,Metro,M5,2
+Çekmeköy,Meclis,Metro,M5,2
+Meclis,Sarıgazi,Metro,M5,2
+Sarıgazi,Sancaktepe,Metro,M5,2
+Sancaktepe,Samandıra Merkez,Metro,M5,2
+Levent,Nispetiye,Metro,M6,2
+Nispetiye,Etiler,Metro,M6,2
+Etiler,Boğaziçi Üniversitesi,Metro,M6,2
+Mecidiyeköy,Çağlayan,Metro,M7,2
+Çağlayan,Kağıthane,Metro,M7,2
+Kağıthane,Nurtepe,Metro,M7,2
+Nurtepe,Alibeyköy,Metro,M7,2
+Alibeyköy,Çırçır Mahallesi,Metro,M7,2
+Çırçır Mahallesi,Veysel Karani-Akşemsettin,Metro,M7,2
+Veysel Karani-Akşemsettin,Yeşilpınar,Metro,M7,2
+Yeşilpınar,Kazım Karabekir,Metro,M7,2
+Kazım Karabekir,Yenimahalle (Bağcılar),Metro,M7,2
+Yenimahalle (Bağcılar),Karadeniz Mahallesi,Metro,M7,2
+Karadeniz Mahallesi,Tekstilkent-Giyimkent,Metro,M7,2
+Tekstilkent-Giyimkent,Oruç Reis,Metro,M7,2
+Oruç Reis,Göztepe Mahallesi,Metro,M7,2
+Göztepe Mahallesi,Mahmutbey,Metro,M7,2
+Bostancı,Emin Ali Paşa,Metro,M8,2
+Emin Ali Paşa,Ayşekadın,Metro,M8,2
+Ayşekadın,Kozyatağı,Metro,M8,2
+Kozyatağı,Küçükbakkalköy,Metro,M8,2
+Küçükbakkalköy,İçerenköy,Metro,M8,2
+İçerenköy,Kayışdağı,Metro,M8,2
+Kayışdağı,Mevlana,Metro,M8,2
+Mevlana,İMES,Metro,M8,2
+İMES,MODOKO,Metro,M8,2
+MODOKO,Dudullu,Metro,M8,2
+Dudullu,Huzur,Metro,M8,2
+Huzur,Parseller,Metro,M8,2
+Gayrettepe,Kağıthane,Metro,M11,4
+Kağıthane,Hasdal,Metro,M11,4
+Hasdal,Kemerburgaz,Metro,M11,5
+Kemerburgaz,Göktürk,Metro,M11,4
+Göktürk,İhsaniye,Metro,M11,5
+İhsaniye,İstanbul Havalimanı,Metro,M11,8
+Kabataş,Fındıklı,Tramvay,T1,2
+Fındıklı,Tophane,Tramvay,T1,2
+Tophane,Karaköy,Tramvay,T1,2
+Karaköy,Eminönü,Tramvay,T1,2
+Eminönü,Sirkeci,Tramvay,T1,2
+Sirkeci,Gülhane,Tramvay,T1,2
+Gülhane,Sultanahmet,Tramvay,T1,2
+Sultanahmet,Çemberlitaş,Tramvay,T1,2
+Çemberlitaş,Beyazıt,Tramvay,T1,2
+Beyazıt,Laleli,Tramvay,T1,2
+Laleli,Aksaray,Tramvay,T1,2
+Aksaray,Yusufpaşa,Tramvay,T1,2
+Yusufpaşa,Haseki,Tramvay,T1,2
+Haseki,Fındıkzade,Tramvay,T1,2
+Fındıkzade,Çapa,Tramvay,T1,2
+Çapa,Pazartekke,Tramvay,T1,2
+Pazartekke,Topkapı,Tramvay,T1,2
+Topkapı,Cevizlibağ,Tramvay,T1,2
+Cevizlibağ,Merkezefendi,Tramvay,T1,2
+Merkezefendi,Seyitnizam,Tramvay,T1,2
+Seyitnizam,Mithatpaşa,Tramvay,T1,2
+Mithatpaşa,Zeytinburnu,Tramvay,T1,2
+Zeytinburnu,Mehmet Akif,Tramvay,T1,2
+Mehmet Akif,Merter Tekstil Merkezi,Tramvay,T1,2
+Merter Tekstil Merkezi,Güngören,Tramvay,T1,2
+Güngören,Akıncılar,Tramvay,T1,2
+Akıncılar,Soğanlı,Tramvay,T1,2
+Soğanlı,Bağcılar Meydan,Tramvay,T1,2
+Taksim,Galatasaray,Tramvay,T2,3
+Galatasaray,Tünel,Tramvay,T2,3
+Kadıköy,Moda,Tramvay,T3,10
+Topkapı,Fetihkapı,Tramvay,T4,2
+Fetihkapı,Vatan,Tramvay,T4,2
+Vatan,Edirnekapı,Tramvay,T4,2
+Edirnekapı,Şehitlik,Tramvay,T4,2
+Şehitlik,Demirkapı,Tramvay,T4,2
+Demirkapı,Topçular,Tramvay,T4,2
+Topçular,Rami,Tramvay,T4,2
+Rami,Uluyol Bereç,Tramvay,T4,2
+Uluyol Bereç,Sağmalcılar,Tramvay,T4,2
+Sağmalcılar,Bosna Çukurçeşme,Tramvay,T4,2
+Bosna Çukurçeşme,Ali Fuat Başgil,Tramvay,T4,2
+Ali Fuat Başgil,Taşköprü,Tramvay,T4,2
+Taşköprü,Karadeniz,Tramvay,T4,2
+Karadeniz,Kiptaş Venezia,Tramvay,T4,2
+Kiptaş Venezia,Cumhuriyet Mahallesi,Tramvay,T4,2
+Cumhuriyet Mahallesi,50. Yıl-Baştabya,Tramvay,T4,2
+50. Yıl-Baştabya,Hacı Şükrü,Tramvay,T4,2
+Hacı Şükrü,Sultançiftliği,Tramvay,T4,2
+Eminönü,Küçükpazar,Tramvay,T5,3
+Küçükpazar,Cibali,Tramvay,T5,3
+Cibali,Fener,Tramvay,T5,3
+Fener,Balat,Tramvay,T5,3
+Balat,Ayvansaray,Tramvay,T5,3
+Ayvansaray,Feshane,Tramvay,T5,3
+Feshane,Eyüpsultan,Tramvay,T5,3
+Eyüpsultan,Alibeyköy,Tramvay,T5,3
+Kabataş,Taksim,Füniküler,F1,3
+Karaköy,Tünel,Füniküler,F2,2
+Maçka,Taşkışla,Teleferik,TF1,4
+Eyüpsultan,Piyer Loti,Teleferik,TF2,3
+Beylikdüzü Sondurak,Hadımköy,Metrobüs,34,3
+Hadımköy,Cumhuriyet Mahallesi (Beylikdüzü),Metrobüs,34,3
+Cumhuriyet Mahallesi (Beylikdüzü),Beylikdüzü Belediye,Metrobüs,34,3
+Beylikdüzü Belediye,Beykent,Metrobüs,34,3
+Beykent,Güzelyurt,Metrobüs,34,3
+Güzelyurt,Haramidere,Metrobüs,34,3
+Haramidere,Haramidere Sanayi,Metrobüs,34,3
+Haramidere Sanayi,Saadetdere Mahallesi,Metrobüs,34,3
+Saadetdere Mahallesi,Mustafa Kemal Paşa,Metrobüs,34,3
+Mustafa Kemal Paşa,Cihangir Üniversite Mahallesi,Metrobüs,34,3
+Cihangir Üniversite Mahallesi,Avcılar Merkez,Metrobüs,34,3
+Avcılar Merkez,Şükrübey,Metrobüs,34,3
+Şükrübey,İBB Sosyal Tesisler,Metrobüs,34,3
+İBB Sosyal Tesisler,Küçükçekmece,Metrobüs,34,3
+Küçükçekmece,Cennet Mahallesi,Metrobüs,34,3
+Cennet Mahallesi,Florya,Metrobüs,34,3
+Florya,Beşyol,Metrobüs,34,3
+Beşyol,Sefaköy,Metrobüs,34,3
+Sefaköy,Yenibosna,Metrobüs,34,3
+Yenibosna,Şirinevler,Metrobüs,34,3
+Şirinevler,Bahçelievler,Metrobüs,34,3
+Bahçelievler,İncirli,Metrobüs,34,3
+İncirli,Zeytinburnu,Metrobüs,34,3
+Zeytinburnu,Merkezefendi,Metrobüs,34,3
+Merkezefendi,Cevizlibağ,Metrobüs,34,3
+Cevizlibağ,Topkapı,Metrobüs,34,3
+Topkapı,Bayrampaşa-Maltepe,Metrobüs,34,3
+Bayrampaşa-Maltepe,Vatan,Metrobüs,34,3
+Vatan,Edirnekapı,Metrobüs,34,3
+Edirnekapı,Ayvansaray,Metrobüs,34,3
+Ayvansaray,Halıcıoğlu,Metrobüs,34,3
+Halıcıoğlu,Okmeydanı,Metrobüs,34,3
+Okmeydanı,Darülaceze-Perpa,Metrobüs,34,3
+Darülaceze-Perpa,Okmeydanı Hastane,Metrobüs,34,3
+Okmeydanı Hastane,Çağlayan,Metrobüs,34,3
+Çağlayan,Mecidiyeköy,Metrobüs,34,3
+Mecidiyeköy,Zincirlikuyu,Metrobüs,34,3
+Zincirlikuyu,Burhaniye,Metrobüs,34,6
+Burhaniye,Altunizade,Metrobüs,34,3
+Altunizade,Acıbadem,Metrobüs,34,3
+Acıbadem,Uzunçayır,Metrobüs,34,3
+Uzunçayır,Fikirtepe,Metrobüs,34,3
+Fikirtepe,Söğütlüçeşme,Metrobüs,34,3
+Kabataş,Kınalıada,Vapur,Adalar,35
+Kınalıada,Burgazada,Vapur,Adalar,15
+Burgazada,Heybeliada,Vapur,Adalar,15
+Heybeliada,Büyükada,Vapur,Adalar,15
+Kabataş,Beşiktaş,Otobüs,Sahil,8
+Beşiktaş,Ortaköy,Otobüs,Sahil,6
+Ortaköy,Kuruçeşme,Otobüs,Sahil,4
+Kuruçeşme,Arnavutköy,Otobüs,Sahil,5
+Arnavutköy,Bebek,Otobüs,Sahil,5
+Bebek,Rumelihisarı,Otobüs,Sahil,5
+Rumelihisarı,Emirgan,Otobüs,Sahil,6
+Emirgan,İstinye,Otobüs,Sahil,6
+İstinye,Yeniköy,Otobüs,Sahil,6
+Yeniköy,Tarabya,Otobüs,Sahil,6
+Tarabya,Sarıyer,Otobüs,Sahil,10
+Üsküdar,Kuzguncuk,Otobüs,Sahil,6
+Kuzguncuk,Beylerbeyi,Otobüs,Sahil,4
+Beylerbeyi,Çengelköy,Otobüs,Sahil,5
+Çengelköy,Kandilli,Otobüs,Sahil,5
+Kandilli,Anadolu Hisarı,Otobüs,Sahil,5
+Anadolu Hisarı,Kanlıca,Otobüs,Sahil,5
+Kanlıca,Çubuklu,Otobüs,Sahil,6
+Çubuklu,Paşabahçe,Otobüs,Sahil,5
+Paşabahçe,Beykoz,Otobüs,Sahil,6
+Kadıköy,Eminönü,Vapur,Kadıköy-Eminönü,25
+Kadıköy,Karaköy,Vapur,Kadıköy-Karaköy,20
+Kadıköy,Beşiktaş,Vapur,Kadıköy-Beşiktaş,20
+Üsküdar,Eminönü,Vapur,Üsküdar-Eminönü,20
+Üsküdar,Karaköy,Vapur,Üsküdar-Karaköy,15
+Üsküdar,Beşiktaş,Vapur,Üsküdar-Beşiktaş,15
+Üsküdar,Kabataş,Vapur,Üsküdar-Kabataş,15
+Bostancı,Büyükada,Vapur,Bostancı-Adalar,30
+Hacıosman,Sarıyer,Otobüs,Sarıyer,15
+Boğaziçi Üniversitesi,Rumelihisarı,Otobüs,Hisarüstü,8
+Beşiktaş,Taksim,Otobüs,Dolmabahçe,15
+Beşiktaş,Maçka,Otobüs,Maçka,10
+Kadıköy,Üsküdar,Otobüs,Sahil,20
+Eminönü,Sirkeci,Yürüme,,5
+Vezneciler,Beyazıt,Yürüme,,5
+Kadıköy,Söğütlüçeşme,Yürüme,,15
+Zincirlikuyu,Gayrettepe,Yürüme,,8
+Tünel,Şişhane,Yürüme,,3
+Taşkışla,Taksim,Yürüme,,5
+Bakırköy,Bakırköy İDO,Yürüme,,8
+Bakırköy,İncirli,Yürüme,,20
+Uzunçayır,Ünalan,Yürüme,,3
