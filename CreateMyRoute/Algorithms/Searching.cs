@@ -1,3 +1,5 @@
+//binary search (ikili arama) algoritmasının bulunduğu dosya. Searching.cs
+//Tek bir metodu var: BinarySearch.Sıralı bir listede aradığın şeyin yerini buluyor.
 namespace CreateMyRoute.Algorithms
 {
     public static class Searching

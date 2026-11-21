@@ -1,3 +1,4 @@
+//en az durakla giden rotayı bulan algoritma. burası çok işe yarıyor:)
 using CreateMyRoute.DataStructures;
 using CreateMyRoute.Models;
 

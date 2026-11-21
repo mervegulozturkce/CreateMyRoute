@@ -1,8 +1,48 @@
-﻿@page
+﻿@*sonuc sayfası*@
+@page
 @model CreateMyRoute.Pages.ResultModel
 @using CreateMyRoute.Models
+@using CreateMyRoute.Services
 @{
     ViewData["Title"] = $"{Model.From} → {Model.To}";
+
+    // Formlarda aramanın tamamını (kategori ve yerler dahil) taşıyan gizli alanlar
+    void HiddenQuery(bool includePlaces = true)
+    {
+        <input type="hidden" name="From" value="@Model.From" />
+        <input type="hidden" name="To" value="@Model.To" />
+        <input type="hidden" name="Criterion" value="@Model.Criterion" />
+        foreach (var category in Model.Categories)
+        {
+            <input type="hidden" name="Categories" value="@category" />
+        }
+        if (includePlaces)
+        {
+            foreach (var place in Model.Places)
+            {
+                <input type="hidden" name="Places" value="@place" />
+            }
+        }
+    }
+
+    // Bir rotanın hat hat güzergâhı
+    void RouteLegs(RouteResult route)
+    {
+        <ol class="list-unstyled mb-0">
+            @foreach (var leg in route.GetLegs())
+            {
+                <li class="d-flex gap-2 mb-2">
+                    <span class="badge text-bg-primary align-self-start" style="min-width: 5.5rem;">
+                        @(leg.Line == "" || leg.Line == leg.Vehicle ? leg.Vehicle : $"{leg.Vehicle} {leg.Line}")
+                    </span>
+                    <span>
+                        @leg.From → <strong>@leg.To</strong>
+                        <span class="text-muted small">(@leg.StopCount durak, @Duration.Format(leg.Minutes))</span>
+                    </span>
+                </li>
+            }
+        </ol>
+    }
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -10,15 +50,11 @@
 
     <div class="d-flex gap-2">
         <form method="post" asp-page-handler="Undo">
-            <input type="hidden" asp-for="From" />
-            <input type="hidden" asp-for="To" />
-            <input type="hidden" asp-for="Criterion" />
+            @{ HiddenQuery(); }
             <button type="submit" class="btn btn-outline-secondary btn-sm" disabled="@(!Model.CanUndo)">← Geri al</button>
         </form>
         <form method="post" asp-page-handler="Redo">
-            <input type="hidden" asp-for="From" />
-            <input type="hidden" asp-for="To" />
-            <input type="hidden" asp-for="Criterion" />
+            @{ HiddenQuery(); }
             <button type="submit" class="btn btn-outline-secondary btn-sm" disabled="@(!Model.CanRedo)">Yinele →</button>
         </form>
         <a asp-page="/Index" class="btn btn-outline-primary btn-sm">Yeni arama</a>
@@ -36,18 +72,105 @@
     return;
 }
 
-<form method="get" class="d-flex align-items-center gap-2 mb-3">
-    <input type="hidden" name="from" value="@Model.From" />
-    <input type="hidden" name="to" value="@Model.To" />
-    <label for="criterion" class="text-nowrap">Sıralama:</label>
-    <select id="criterion" name="criterion" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
-        @foreach (var (value, label) in RouteCriteria.All)
-        {
-            <option value="@value" selected="@(value == Model.Criterion)">@label</option>
-        }
-    </select>
-    <noscript><button type="submit" class="btn btn-sm btn-secondary">Uygula</button></noscript>
-</form>
+@* ---------- Gezilecek yer seçimi ---------- *@
+@if (Model.Candidates.Count > 0)
+{
+    <form method="get" class="card mb-4">
+        <div class="card-header"><strong>Yol üstünde gezilecek yerler</strong></div>
+        <div class="card-body">
+            @{ HiddenQuery(includePlaces: false); }
+            <p class="small text-muted">
+                Yolunu en fazla @TourPlanner.MaxDetourMinutes dk uzatan yerler, yola ekledikleri süreye göre sıralandı. En fazla @TourPlanner.MaxPlaces yer seçebilirsin;
+            </p>
+            <div class="row">
+                @foreach (var (category, candidates) in Model.Candidates)
+                {
+                    <div class="col-md-6 mb-3">
+                        <h3 class="h6">@category</h3>
+                        @if (candidates.Count == 0)
+                        {
+                            <p class="small text-muted">Bu kategoride yoluna yakın bir yer yok.</p>
+                        }
+                        @foreach (var c in candidates)
+                        {
+                            var id = "place-" + c.Place.Name.GetHashCode();
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="Places" value="@c.Place.Name" id="@id"
+                                       checked="@Model.Places.Contains(c.Place.Name)" />
+                                <label class="form-check-label" for="@id">
+                                    @c.Place.Name
+                                    <span class="text-muted small">(@c.Place.Stop · +@Duration.Format(c.DetourMinutes) yol · ~@Duration.Format(c.Place.VisitMinutes) gezi)</span>
+                                </label>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+            <button type="submit" class="btn btn-primary">Bu yerlere uğrayarak rota oluştur</button>
+            @if (Model.Places.Count > 0)
+            {
+                <a class="btn btn-link" href="@ResultLinks.For(Model.Query with { Places = "" })">Seçimi temizle</a>
+            }
+        </div>
+    </form>
+}
+
+@* ---------- Gezi rotası ---------- *@
+@if (Model.TourError != null)
+{
+    <div class="alert alert-warning">@Model.TourError</div>
+}
+
+@if (Model.Tour != null)
+{
+    var tour = Model.Tour;
+    <div class="card mb-4 border-success">
+        <div class="card-header d-flex flex-wrap justify-content-between gap-2">
+            <strong>Gezi rotan</strong>
+            <span class="text-muted">
+                ~@Duration.Format(tour.TravelMinutes) yol + ~@Duration.Format(tour.VisitMinutes) gezi =
+                <strong>~@Duration.Format(tour.TotalMinutes)</strong>
+            </span>
+        </div>
+        <div class="card-body">
+            <div class="mb-2"><span class="badge text-bg-dark">Başlangıç</span> @Model.From</div>
+            @foreach (var leg in tour.Legs)
+            {
+                <div class="ms-3 ps-3 border-start mb-2">
+                    @if (leg.Route.Steps.Count == 0)
+                    {
+                        <div class="text-muted small mb-2">Aynı durakta, yürüyerek geç.</div>
+                    }
+                    else
+                    {
+                        RouteLegs(leg.Route);
+                    }
+                </div>
+
+                @if (leg.Visit != null)
+                {
+                    <div class="mb-2">
+                        <span class="badge text-bg-success">Gez</span>
+                        <strong>@leg.Visit.Name</strong>
+                        <span class="text-muted small">(@leg.Visit.Category · @leg.Visit.Stop durağı · ~@Duration.Format(leg.Visit.VisitMinutes))</span>
+                    </div>
+                }
+                else
+                {
+                    <div><span class="badge text-bg-dark">Varış</span> @Model.To</div>
+                }
+            }
+        </div>
+    </div>
+}
+
+@* ---------- Sadece ulaşım rotaları ---------- *@
+<h2 class="h5 mb-3">@(Model.Tour != null ? "Doğrudan gitmek istersen" : "Ulaşım rotaları")</h2>
+
+@if (Model.Criterion == RouteCriterion.MostFerry && Model.Routes.All(r => r.FerryMinutes == 0))
+{
+    <div class="alert alert-info py-2">Bu yolculukta makul sürede vapurla giden bir rota yok.</div>
+}
 
 @for (int i = 0; i < Model.Routes.Count; i++)
 {
@@ -56,12 +179,10 @@
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
                 <strong>@(i + 1). @route.Label</strong>
-                <span class="text-muted ms-2">~@route.EstimatedMinutes dk</span>
+                <span class="text-muted ms-2">~@Duration.Format(route.EstimatedMinutes)</span>
             </div>
             <form method="post" asp-page-handler="Save" asp-route-index="@i">
-                <input type="hidden" asp-for="From" />
-                <input type="hidden" asp-for="To" />
-                <input type="hidden" asp-for="Criterion" />
+                @{ HiddenQuery(); }
                 <button type="submit" class="btn btn-sm btn-outline-warning">☆ Favorilere ekle</button>
             </form>
         </div>
@@ -71,25 +192,11 @@
                 <span class="badge text-bg-light">@route.TransferCount aktarma</span>
                 <span class="badge text-bg-light">@route.StopCount durak</span>
                 <span class="badge text-bg-light">@route.VehicleTypeCount araç türü</span>
-                <span class="badge text-bg-light">@route.WalkingMinutes dk yürüme</span>
+                <span class="badge text-bg-light">@Duration.Format(route.WalkingMinutes) yürüme</span>
                 <span class="badge text-bg-light">%@route.RailPercent raylı sistem</span>
-                <span class="badge text-bg-light">@route.FerryMinutes dk vapur</span>
+                <span class="badge text-bg-light">@Duration.Format(route.FerryMinutes) vapur</span>
             </div>
-
-            <ol class="list-unstyled mb-0">
-                @foreach (var leg in route.GetLegs())
-                {
-                    <li class="d-flex gap-2 mb-2">
-                        <span class="badge text-bg-primary align-self-start" style="min-width: 5.5rem;">
-                            @(leg.Line == "" ? leg.Vehicle : $"{leg.Vehicle} {leg.Line}")
-                        </span>
-                        <span>
-                            @leg.From → <strong>@leg.To</strong>
-                            <span class="text-muted small">(@leg.StopCount durak, @leg.Minutes dk)</span>
-                        </span>
-                    </li>
-                }
-            </ol>
+            @{ RouteLegs(route); }
         </div>
     </div>
 }

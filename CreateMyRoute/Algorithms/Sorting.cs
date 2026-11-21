@@ -1,3 +1,5 @@
+//merge sort ve quick sort algoritmalarını içerir.
+
 namespace CreateMyRoute.Algorithms
 {
     public static class Sorting

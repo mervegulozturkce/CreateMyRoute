@@ -1,4 +1,7 @@
-﻿namespace CreateMyRoute.DataStructures
+﻿//LIFO var
+//Dizi tabanlı yığın
+//Yolu toparlamak için (PathBuilder) lazım
+namespace CreateMyRoute.DataStructures
 {
     // Dizi tabanlı yığın: son giren ilk çıkar (LIFO)
     public class MyStack<T>

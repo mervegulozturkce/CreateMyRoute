@@ -1,3 +1,6 @@
+// RouteLeg: rotanın aynı hatla gidilen parçası. Ekranda durak durak değil,
+// "M2 ile Yenikapı → Taksim, 6 durak" diye göstermek için GetLegs() bunları oluşturur.
+
 namespace CreateMyRoute.Models
 {
     // Rotanın aynı hatla gidilen bir parçası: "Kadıköy → Ayrılık Çeşmesi, M4, 1 durak, 2 dk"

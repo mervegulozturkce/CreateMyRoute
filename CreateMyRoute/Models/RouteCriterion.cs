@@ -1,3 +1,5 @@
+//Tek bir "en iyi" rota yok; kime göre en iyi olduğuna bağlı.
+//kullanıcının "rotaları neye göre sıralayayım?" seçimi.
 namespace CreateMyRoute.Models
 {
     // Kullanıcının seçebileceği sıralama ölçütleri

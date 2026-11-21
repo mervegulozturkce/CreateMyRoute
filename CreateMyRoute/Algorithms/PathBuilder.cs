@@ -1,3 +1,5 @@
+// rotayı tersten gelebiliriz, stack gerekli
+//beşiktaş-> kadıköy ile kaıköy->beşiktaş gibi
 using CreateMyRoute.DataStructures;
 using CreateMyRoute.Models;
 

@@ -1,3 +1,6 @@
+//favorilere ekle2ye tıklayınca burası çalışır.Favori rotaları
+//bir JSON dosyasında saklar (Data/favoriler.json). Dosya tüm kullanıcılar
+//için ortaktır; aynı anda iki istek yazmasın diye kilit kullanılır.
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;

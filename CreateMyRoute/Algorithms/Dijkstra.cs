@@ -1,3 +1,5 @@
+//BFS adım sayıyordu, Dijkstra dakika sayar
+//Henüz kesinleşmemiş durakların içinden, başlangıca en yakın olanı al. Onun süresi artık kesindir. Komşularına "benim üzerimden gelirsen şu kadar sürer" diye haber ver. Tekrarla.
 using CreateMyRoute.DataStructures;
 using CreateMyRoute.Models;
 
@@ -53,18 +55,20 @@ namespace CreateMyRoute.Algorithms
                     if (allow != null && !allow(c))
                         continue;   // bu bağlantı türü bu aramada kullanılmıyor
 
-                    // Bir hattan başka bir hatta (yürüme dahil) geçmek aktarmadır.
-                    // Yürüyüşten sonra binmek ceza almaz; yürümeye geçerken zaten ödendi.
-                    bool isTransfer = line != "" && c.Line != line;
+                    // Aktarma = araçtan inip farklı hatta bir araca binmek. Yürüme hat sayılmaz:
+                    // yürürken en son binilen hat akılda kalır (RouteResult.TransferCount ile aynı kural).
+                    bool isWalk = c.Line == "";
+                    string nextLine = isWalk ? line : c.Line;
+                    bool isTransfer = !isWalk && line != "" && c.Line != line;
                     int stepCost = cost?.Invoke(c) ?? c.DurationMin;
                     int newTime = time + stepCost + (isTransfer ? transferPenaltyMin : 0);
-                    string nextKey = Key(c.To, c.Line);
+                    string nextKey = Key(c.To, nextLine);
 
                     if (!bestTime.TryGetValue(nextKey, out int oldTime) || newTime < oldTime)
                     {
                         bestTime[nextKey] = newTime;   // daha kısa bir yol bulundu
                         cameBy[nextKey] = (c, key);
-                        heap.Push((c.To, c.Line), newTime);
+                        heap.Push((c.To, nextLine), newTime);
                     }
                 }
             }
@@ -73,6 +77,49 @@ namespace CreateMyRoute.Algorithms
                 return null;   // varışa giden yol yok
 
             return PathBuilder.Build(cameBy, startKey, endKey);
+        }
+
+        // Tek bir başlangıçtan BÜTÜN duraklara en kısa süre (aktarma cezası dahil).
+        // FindFastest ile aynı algoritma; farkı, varışta durmayıp tüm grafı gezmesi.
+        // Gezi planında kullanılır: "her yer başlangıca / varışa kaç dakika?" sorusunu tek seferde cevaplar.
+        // Zaman: O(E log E), bellek: O(E)
+        public static Dictionary<string, int> AllTimesFrom(Graph graph, string from, int transferPenaltyMin = RouteResult.TransferMinutes)
+        {
+            var result = new Dictionary<string, int>();   // durak → en kısa süre
+            if (!graph.HasStop(from))
+                return result;
+
+            var bestTime = new Dictionary<string, int> { [Key(from, "")] = 0 };
+            var done = new HashSet<string>();
+            var heap = new MinHeap<(string Stop, string Line)>();
+            heap.Push((from, ""), 0);
+
+            while (!heap.IsEmpty)
+            {
+                var ((stop, line), time) = heap.Pop();
+                if (!done.Add(Key(stop, line)))
+                    continue;
+
+                // Bir durağa ilk kesinleşen durum (hangi hatla gelinirse gelinsin) o durağın en kısasıdır
+                result.TryAdd(stop, time);
+
+                foreach (var c in graph.GetNeighbors(stop))
+                {
+                    bool isWalk = c.Line == "";
+                    string nextLine = isWalk ? line : c.Line;
+                    bool isTransfer = !isWalk && line != "" && c.Line != line;
+                    int newTime = time + c.DurationMin + (isTransfer ? transferPenaltyMin : 0);
+                    string nextKey = Key(c.To, nextLine);
+
+                    if (!bestTime.TryGetValue(nextKey, out int oldTime) || newTime < oldTime)
+                    {
+                        bestTime[nextKey] = newTime;
+                        heap.Push((c.To, nextLine), newTime);
+                    }
+                }
+            }
+
+            return result;
         }
 
         private static string Key(string stop, string line) => $"{stop}|{line}";

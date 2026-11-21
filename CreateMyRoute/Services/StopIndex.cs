@@ -1,20 +1,32 @@
+// kullancısının yazdığı yer isimlerini aslında çevirir, kAdıkÖy => Kadıköy
 using CreateMyRoute.Algorithms;
 using CreateMyRoute.DataStructures;
 
 namespace CreateMyRoute.Services
 {
     // Durak adlarının alfabetik sıralı listesi.
-    // Kullanıcının yazdığı adı ("kadikoy", "ÜSKÜDAR") gerçek durak adına ("Kadıköy", "Üsküdar") çevirir.
+    // Kullanıcının yazdığı adı gerçek durak adına çevirir: durak ("kadikoy" → Kadıköy),
+    // gezi yeri ("Ayasofya" → Sultanahmet) ya da bölge ("Talatpaşa" → Gültepe).
     public class StopIndex
     {
         // Key: Türkçe karakter / büyük harf farkı silinmiş ad, Name: CSV'deki gerçek ad
         private readonly List<(string Key, string Name)> _sorted;
-
-        public StopIndex(Graph graph)
+        public StopIndex(Graph graph, PlaceStore places, AreaStore areas)
         {
-            _sorted = graph.Stops.Select(s => (Trie.Normalize(s), s)).ToList();
+            // Durak, gezi yeri ve bölge adlarının hepsi → durak. Aynı ad birden çok yerde varsa durak kazanır.
+            var entries = new Dictionary<string, string>();   // normalize ad → gerçek durak adı
+            foreach (var stop in graph.Stops)
+                entries.TryAdd(Trie.Normalize(stop), stop);
+            foreach (var place in places.All)
+                entries.TryAdd(Trie.Normalize(place.Name), place.Stop);
+            foreach (var (name, stop) in areas.All)
+                entries.TryAdd(Trie.Normalize(name), stop);
+
+            _sorted = entries.Select(e => (e.Key, e.Value)).ToList();
             Sorting.QuickSort(_sorted, (a, b) => string.CompareOrdinal(a.Key, b.Key));   // O(n log n), bir kez
-            Names = _sorted.Select(x => x.Name).ToList();
+
+            // Sadece gerçek durak adları (anahtarı kendi adından gelenler), alfabetik
+            Names = _sorted.Where(x => x.Key == Trie.Normalize(x.Name)).Select(x => x.Name).ToList();
         }
 
         // Alfabetik sıralı durak adları (ekrandaki listeler için)

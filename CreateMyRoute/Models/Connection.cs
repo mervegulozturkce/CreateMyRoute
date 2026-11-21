@@ -1,3 +1,5 @@
+//iki durak arasındaki tek bir bağlantı.
+//Grafın kenarı (edge). Projenin en temel veri parçası.
 namespace CreateMyRoute.Models
 {
     // İki durak arasındaki tek bir bağlantı (metro, vapur, otobüs...)

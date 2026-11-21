@@ -1,4 +1,6 @@
-﻿@page
+﻿@* Ekranda görünen kısım: HTML ve araya karışmış C#	form, kutular, düğmeler *@
+
+@page
 @model IndexModel
 @using CreateMyRoute.Models
 @{
@@ -12,18 +14,18 @@
         <form method="post" class="card card-body mb-4" autocomplete="off">
             <div class="mb-3">
                 <label asp-for="From" class="form-label">Nereden</label>
-                <input asp-for="From" class="form-control stop-input" list="stop-suggestions" placeholder="Örn. Kadıköy" />
+                <input asp-for="From" class="form-control stop-input" list="stop-suggestions" placeholder="Durak, semt ya da yer: Kadıköy, Talatpaşa, Ayasofya" />
                 <span asp-validation-for="From" class="text-danger small"></span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="To" class="form-label">Nereye</label>
-                <input asp-for="To" class="form-control stop-input" list="stop-suggestions" placeholder="Örn. Taksim" />
+                <input asp-for="To" class="form-control stop-input" list="stop-suggestions" placeholder="Durak, semt ya da yer: Taksim, Bağdat Caddesi" />
                 <span asp-validation-for="To" class="text-danger small"></span>
             </div>
 
-            <div class="mb-3">
-                <label asp-for="Criterion" class="form-label">Rotaları neye göre sıralayalım?</label>
+            <div class="mb-3">                         
+                <label asp-for="Criterion" class="form-label">Senin için en önemli olan ne?</label>
                 <select asp-for="Criterion" class="form-select">
                     @foreach (var (value, label) in RouteCriteria.All)
                     {
@@ -31,6 +33,22 @@
                     }
                 </select>
             </div>
+
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6">Yol üstünde gezmek ister misin? <span class="text-muted small">(isteğe bağlı)</span></legend>
+                <div class="d-flex flex-wrap gap-3">
+                    @for (int i = 0; i < Model.AllCategories.Count; i++)
+                    {
+                        var category = Model.AllCategories[i];
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="Categories" value="@category" id="cat-@i"
+                                   checked="@Model.Categories.Contains(category)" />
+                            <label class="form-check-label" for="cat-@i">@category</label>
+                        </div>
+                    }
+                </div>
+                <div class="form-text">Seçersen sonuç sayfasında güzergâhına yakın yerler önerilir, istediklerini işaretleyip gezi rotası oluşturabilirsin.</div>
+            </fieldset>
 
             <button type="submit" class="btn btn-primary">Rota bul</button>
 
@@ -55,7 +73,7 @@
                                 @fav.Query.From → @fav.Query.To
                             </a>
                             <div class="small text-muted">
-                                @fav.Label · ~@fav.EstimatedMinutes dk · @fav.TransferCount aktarma · @fav.SavedAt.ToString("dd.MM.yyyy HH:mm")
+                                @fav.Label · ~@Duration.Format(fav.EstimatedMinutes) · @fav.TransferCount aktarma · @fav.SavedAt.ToString("dd.MM.yyyy HH:mm")
                             </div>
                         </div>
                         <form method="post" asp-page-handler="DeleteFavorite" asp-route-index="@i">

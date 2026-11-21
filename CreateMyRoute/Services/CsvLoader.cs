@@ -1,4 +1,5 @@
-﻿using CreateMyRoute.DataStructures;
+﻿// csv'yi okur grafı kurar, csv tablo = virgülle ayrılmış tablo
+using CreateMyRoute.DataStructures;
 using CreateMyRoute.Models;
 
 namespace CreateMyRoute.Services

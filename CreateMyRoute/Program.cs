@@ -1,3 +1,10 @@
+// bu uygulamada iki sıralama algoritması =>merge sort-quick sort
+// arama algoritması => binary search var
+//BFS - dijkstra var
+//Trie de var
+
+
+//kodu çalıştırınca çalışan ilk sayfa
 using CreateMyRoute.DataStructures;
 using CreateMyRoute.Services;
 
@@ -22,6 +29,10 @@ builder.Services.AddSingleton(sp =>
     var trie = new Trie();
     foreach (var stop in sp.GetRequiredService<Graph>().Stops)
         trie.Insert(stop);
+    foreach (var place in sp.GetRequiredService<PlaceStore>().All)
+        trie.Insert(place.Name);       // gezi yerleri: "Ayasofya"
+    foreach (var (name, _) in sp.GetRequiredService<AreaStore>().All)
+        trie.Insert(name);             // bölgeler: "Talatpaşa"
     return trie;
 });
 
@@ -36,11 +47,34 @@ builder.Services.AddSingleton(sp =>
     return new FavoriteStore(Path.Combine(env.ContentRootPath, "Data", "favoriler.json"));
 });
 
+// Gezilecek yerler (Data/yerler.csv) ve gezi planlayıcı
+builder.Services.AddSingleton(sp =>
+{
+    var env = sp.GetRequiredService<IWebHostEnvironment>();
+    return new PlaceStore(Path.Combine(env.ContentRootPath, "Data", "yerler.csv"));
+});
+
+// İlçe / semt / mahalle adları → en yakın durak (Data/semtler.csv)
+builder.Services.AddSingleton(sp =>
+{
+    var env = sp.GetRequiredService<IWebHostEnvironment>();
+    return new AreaStore(Path.Combine(env.ContentRootPath, "Data", "semtler.csv"));
+});
+
+builder.Services.AddSingleton<TourPlanner>();
+
+// Listede olmayan yer adı için en yakın durağı AI'a sorar (key yoksa devre dışı)
+builder.Services.AddHttpClient(AiStopMatcher.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddSingleton<AiStopMatcher>();
+
 var app = builder.Build();
 
 // Graf açılışta yüklensin: CSV'de hata varsa uygulama ilk istekte değil, hemen başlarken hata versin
 var graph = app.Services.GetRequiredService<Graph>();
 Console.WriteLine($"Graf yüklendi: {graph.StopCount} durak, {graph.ConnectionCount} bağlantı");
+Console.WriteLine(app.Services.GetRequiredService<AiStopMatcher>().IsEnabled
+    ? "Yapay zekâ ile durak eşleştirme açık"
+    : "Yapay zekâ kapalı (User Secrets'ta Gemini:ApiKey1 yok), sadece kendi listemiz kullanılıyor");
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

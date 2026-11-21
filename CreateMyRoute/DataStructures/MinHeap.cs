@@ -1,3 +1,4 @@
+//en küçüğü hep elinde tutan yapı
 namespace CreateMyRoute.DataStructures
 {
     // Dizi tabanlı ikili min-yığın (öncelik kuyruğu): her zaman en küçük öncelikli eleman en üstte

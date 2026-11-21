@@ -1,0 +1,95 @@
+// TourPlanner: güzergâha yakın gezi yerlerini önerir ve seçilen yerlere
+// en kısa sırayla uğrayan gezi rotasını kurar. Süreleri saklamaz, her aramada hesaplar.
+
+using CreateMyRoute.Algorithms;
+using CreateMyRoute.DataStructures;
+using CreateMyRoute.Models;
+
+namespace CreateMyRoute.Services
+{
+    // "Gezerek git": başlangıçla varış arasında uğranacak yerleri önerir ve gezi rotasını kurar
+    public class TourPlanner(Graph graph, PlaceStore places)
+    {
+        public const int MaxPlaces = 5;
+
+        // Yolu bundan fazla uzatan yerler önerilmez (her kategoride 5 yer olsun diye uzak yerler gelmesin)
+        public const int MaxDetourMinutes = 20;
+
+        // Seçilen kategorilerden, güzergâha en az sapma ekleyen yerler (kategori başına en fazla perCategory tane).
+        // Sapma = (başlangıç → yer) + (yer → varış) − (başlangıç → varış)
+        // İki Dijkstra (başlangıçtan ve varıştan bütün duraklara) yeter: O(E log E) + yerleri sıralamak O(n log n)
+        public Dictionary<string, List<PlaceCandidate>> FindCandidates(string from, string to, IEnumerable<string> categories, int perCategory = 5)
+        {
+            var fromTimes = Dijkstra.AllTimesFrom(graph, from);
+            var toTimes = Dijkstra.AllTimesFrom(graph, to);   // graf iki yönlü: varıştan yere = yerden varışa
+            int direct = fromTimes.GetValueOrDefault(to);
+
+            var result = new Dictionary<string, List<PlaceCandidate>>();
+            foreach (var category in categories)
+            {
+                var candidates = new List<PlaceCandidate>();
+                foreach (var place in places.All)
+                {
+                    if (place.Category != category)
+                        continue;
+                    if (!fromTimes.TryGetValue(place.Stop, out int a) || !toTimes.TryGetValue(place.Stop, out int b))
+                        continue;   // bu yere ulaşılamıyor
+
+                    int detour = Math.Max(0, a + b - direct);
+                    if (detour > MaxDetourMinutes)
+                        continue;   // yoldan çok sapıyor, önerme
+
+                    candidates.Add(new PlaceCandidate(place, detour));
+                }
+
+                var sorted = Sorting.MergeSort(candidates, (x, y) => x.DetourMinutes.CompareTo(y.DetourMinutes));
+                result[category] = sorted.Take(perCategory).ToList();
+            }
+            return result;
+        }
+
+        // Seçilen yerlere en kısa toplam yolu verecek sırayla uğrayan gezi
+        public TourResult? PlanTour(string from, string to, List<Place> selected)
+        {
+            if (selected.Count == 0 || selected.Count > MaxPlaces)
+                return null;
+
+            // Noktalar: 0 = başlangıç, 1..k = yerlerin durakları, k+1 = varış
+            var points = new List<string> { from };
+            points.AddRange(selected.Select(p => p.Stop));
+            points.Add(to);
+
+            // Her noktadan her noktaya süre tablosu: k+2 kez Dijkstra
+            int n = points.Count;
+            var times = new int[n, n];
+            for (int i = 0; i < n; i++)
+            {
+                var fromHere = Dijkstra.AllTimesFrom(graph, points[i]);
+                for (int j = 0; j < n; j++)
+                {
+                    if (!fromHere.TryGetValue(points[j], out int t))
+                        return null;   // bir noktaya ulaşılamıyor
+                    times[i, j] = t;
+                }
+            }
+
+            int[] order = BestOrder.Find(times, selected.Count);
+
+            // Sıraya göre parça parça gerçek rotaları kur
+            var tour = new TourResult();
+            string current = from;
+            foreach (int index in order)
+            {
+                var place = selected[index - 1];
+                tour.Legs.Add(new TourLeg(RouteBetween(current, place.Stop), place));
+                current = place.Stop;
+            }
+            tour.Legs.Add(new TourLeg(RouteBetween(current, to), null));
+            return tour;
+        }
+
+        // Aynı duraktaki iki yer arasında (örn. Ayasofya → Sultanahmet Camii) ulaşım gerekmez: boş rota
+        private RouteResult RouteBetween(string a, string b) =>
+            Dijkstra.FindFastest(graph, a, b) ?? new RouteResult();
+    }
+}

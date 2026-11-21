@@ -1,3 +1,4 @@
+//aramalrın geçmişini tutar, geri al / yinele işlevselliği sağlar
 using System.Text.Json;
 using CreateMyRoute.DataStructures;
 using CreateMyRoute.Models;

@@ -1,4 +1,8 @@
-﻿namespace CreateMyRoute.DataStructures
+﻿//FIFO var
+//Bağlı liste tabanlı kuyruk
+//BFS için gerekli - en az duraklı yol
+
+namespace CreateMyRoute.DataStructures
 {
     // Bağlı liste tabanlı kuyruk: ilk giren ilk çıkar (FIFO)
     public class MyQueue<T>

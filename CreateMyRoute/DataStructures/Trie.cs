@@ -1,3 +1,6 @@
+//Kullanıcı "Nereden" kutusuna yazmaya başlıyor: ka. Altta hemen öneriler
+//çıkmalı: Kadıköy, Kabataş, Karaköy, Kartal, Kazlıçeşme... Her harf
+//basışında bu tekrar ediyor: kad yazınca Kadıköy, Kadırga... kalıyor.
 using System.Globalization;
 using System.Text;
 

@@ -85,11 +85,10 @@ Haznedar,İlkyuva,Metro,M3,2
 İlkyuva,Molla Gürani,Metro,M3,2
 Molla Gürani,Yıldıztepe,Metro,M3,2
 Yıldıztepe,Kirazlı,Metro,M3,2
-Kirazlı,Halkalı Caddesi,Metro,M3,2
-Halkalı Caddesi,Atatürk Mahallesi,Metro,M3,2
-Atatürk Mahallesi,Bahariye,Metro,M3,2
-Bahariye,MASKO,Metro,M3,2
-MASKO,İkitelli Sanayi,Metro,M3,2
+Kirazlı,Yenimahalle (Bağcılar),Metro,M3,2
+Yenimahalle (Bağcılar),Mahmutbey,Metro,M3,2
+Mahmutbey,İSTOÇ,Metro,M3,2
+İSTOÇ,İkitelli Sanayi,Metro,M3,2
 İkitelli Sanayi,Turgut Özal,Metro,M3,2
 Turgut Özal,Siteler,Metro,M3,2
 Siteler,Başak Konutları,Metro,M3,2
@@ -204,7 +203,9 @@ Akıncılar,Soğanlı,Tramvay,T1,2
 Soğanlı,Bağcılar Meydan,Tramvay,T1,2
 Taksim,Galatasaray,Tramvay,T2,3
 Galatasaray,Tünel,Tramvay,T2,3
-Kadıköy,Moda,Tramvay,T3,10
+Kadıköy,Altıyol,Tramvay,T3,3
+Altıyol,Bahariye Caddesi,Tramvay,T3,3
+Bahariye Caddesi,Moda,Tramvay,T3,4
 Topkapı,Fetihkapı,Tramvay,T4,2
 Fetihkapı,Vatan,Tramvay,T4,2
 Vatan,Edirnekapı,Tramvay,T4,2
@@ -302,6 +303,715 @@ Anadolu Hisarı,Kanlıca,Otobüs,Sahil,5
 Kanlıca,Çubuklu,Otobüs,Sahil,6
 Çubuklu,Paşabahçe,Otobüs,Sahil,5
 Paşabahçe,Beykoz,Otobüs,Sahil,6
+Ataköy,Yenibosna,Metro,M9,2
+Yenibosna,Çobançeşme,Metro,M9,2
+Çobançeşme,29 Ekim Cumhuriyet,Metro,M9,2
+29 Ekim Cumhuriyet,Doğu Sanayi,Metro,M9,2
+Doğu Sanayi,Mimar Sinan,Metro,M9,2
+Mimar Sinan,15 Temmuz,Metro,M9,2
+15 Temmuz,Halkalı Caddesi,Metro,M9,2
+Halkalı Caddesi,Atatürk Mahallesi,Metro,M9,2
+Atatürk Mahallesi,Bahariye,Metro,M9,2
+Bahariye,MASKO,Metro,M9,2
+MASKO,İkitelli Sanayi,Metro,M9,2
+İkitelli Sanayi,Ziya Gökalp Mahallesi,Metro,M9,2
+Ziya Gökalp Mahallesi,Olimpiyat,Metro,M9,2
+Üsküdar,Karaköy,Vapur,Haliç,15
+Karaköy,Kasımpaşa,Vapur,Haliç,8
+Kasımpaşa,Fener,Vapur,Haliç,7
+Fener,Hasköy,Vapur,Haliç,4
+Hasköy,Balat,Vapur,Haliç,4
+Balat,Ayvansaray,Vapur,Haliç,5
+Ayvansaray,Sütlüce,Vapur,Haliç,5
+Sütlüce,Eyüpsultan,Vapur,Haliç,5
+Eminönü,Beşiktaş,Vapur,Boğaz,15
+Beşiktaş,Kanlıca,Vapur,Boğaz,30
+Kanlıca,Sarıyer,Vapur,Boğaz,20
+Sarıyer,Rumeli Kavağı,Vapur,Boğaz,10
+Rumeli Kavağı,Anadolu Kavağı,Vapur,Boğaz,5
+Kadıköy,Kızıltoprak,Otobüs,Bağdat Caddesi,8
+Kızıltoprak,Selamiçeşme,Otobüs,Bağdat Caddesi,6
+Selamiçeşme,Caddebostan,Otobüs,Bağdat Caddesi,4
+Caddebostan,Şaşkınbakkal,Otobüs,Bağdat Caddesi,4
+Şaşkınbakkal,Suadiye,Otobüs,Bağdat Caddesi,4
+Suadiye,Bostancı,Otobüs,Bağdat Caddesi,5
+Kızıltoprak,Kalamış,Otobüs,Fenerbahçe,4
+Kalamış,Fenerbahçe,Otobüs,Fenerbahçe,4
+Üsküdar,Salacak,Otobüs,Harem,4
+Salacak,Harem,Otobüs,Harem,4
+Harem,Haydarpaşa,Otobüs,Harem,6
+Haydarpaşa,Kadıköy,Otobüs,Harem,5
+Bağlarbaşı,Küçük Çamlıca,Otobüs,Çamlıca,6
+Küçük Çamlıca,Büyük Çamlıca,Otobüs,Çamlıca,6
+Büyük Çamlıca,Kısıklı,Otobüs,Çamlıca,5
+Kozyatağı,Ataşehir,Otobüs,Ataşehir,6
+Ataşehir,Kayışdağı,Otobüs,Ataşehir,5
+Kayışdağı,Batı Ataşehir,Otobüs,Ataşehir,6
+Batı Ataşehir,Ümraniye,Otobüs,Ataşehir,5
+Anadolu Hisarı,Kavacık,Otobüs,Kavacık,5
+Kavacık,Ümraniye,Otobüs,Kavacık,12
+Çekmeköy,Taşdelen,Otobüs,Şile,10
+Taşdelen,Alemdağ,Otobüs,Şile,10
+Alemdağ,Ömerli,Otobüs,Şile,15
+Ömerli,Şile,Otobüs,Şile,30
+Beykoz,Anadolu Kavağı,Otobüs,Riva,10
+Anadolu Kavağı,Poyrazköy,Otobüs,Riva,10
+Poyrazköy,Riva,Otobüs,Riva,20
+Beykoz,Polonezköy,Otobüs,Polonezköy,25
+Samandıra Merkez,Sultanbeyli,Otobüs,Sultanbeyli,10
+Sultanbeyli,Kurtköy,Otobüs,Sultanbeyli,10
+Tuzla,Aydınlı,Otobüs,Tuzla,8
+Aydınlı,Orhanlı,Otobüs,Tuzla,8
+Yenikapı,Kumkapı,Otobüs,Sahil Yolu,5
+Kumkapı,Samatya,Otobüs,Sahil Yolu,5
+Samatya,Yedikule,Otobüs,Sahil Yolu,5
+Yedikule,Kazlıçeşme,Otobüs,Sahil Yolu,4
+Aksaray,Cerrahpaşa,Otobüs,Cerrahpaşa,5
+Cerrahpaşa,Samatya,Otobüs,Cerrahpaşa,5
+Eminönü,Unkapanı,Otobüs,Fatih,4
+Unkapanı,Saraçhane,Otobüs,Fatih,4
+Saraçhane,Fatih,Otobüs,Fatih,4
+Fatih,Edirnekapı,Otobüs,Fatih,5
+Edirnekapı,Rami,Otobüs,Gaziosmanpaşa,6
+Rami,Gaziosmanpaşa,Otobüs,Gaziosmanpaşa,6
+Gaziosmanpaşa,Yeşilpınar,Otobüs,Gaziosmanpaşa,5
+Yeşilpınar,Sultangazi,Otobüs,Gaziosmanpaşa,8
+Sultangazi,Cebeci,Otobüs,Gaziosmanpaşa,6
+Cebeci,Habipler,Otobüs,Gaziosmanpaşa,6
+Habipler,Bolluca,Otobüs,Arnavutköy,10
+Bolluca,Arnavutköy Merkez,Otobüs,Arnavutköy,10
+Arnavutköy Merkez,İstanbul Havalimanı,Otobüs,Arnavutköy,20
+Taksim,Kurtuluş,Otobüs,Kurtuluş,5
+Kurtuluş,Feriköy,Otobüs,Kurtuluş,5
+Feriköy,Osmanbey,Otobüs,Kurtuluş,5
+Beşiktaş,Yıldız,Otobüs,Yıldız,4
+Yıldız,Balmumcu,Otobüs,Yıldız,4
+Balmumcu,Zincirlikuyu,Otobüs,Yıldız,4
+Bebek,Etiler,Otobüs,Etiler,10
+4.Levent,Maslak,Otobüs,Maslak,5
+Maslak,Darüşşafaka,Otobüs,Maslak,6
+Kağıthane,Gültepe,Otobüs,Gültepe,5
+Gültepe,Çeliktepe,Otobüs,Gültepe,5
+Çeliktepe,Levent,Otobüs,Gültepe,5
+Sarıyer,Zekeriyaköy,Otobüs,Kilyos,15
+Zekeriyaköy,Kilyos,Otobüs,Kilyos,10
+Sarıyer,Rumeli Kavağı,Otobüs,Garipçe,10
+Rumeli Kavağı,Garipçe,Otobüs,Garipçe,12
+Sarıyer,Bahçeköy,Otobüs,Belgrad Ormanı,10
+Bahçeköy,Kemerburgaz,Otobüs,Belgrad Ormanı,12
+Esenler,Atışalanı,Otobüs,Esenler,6
+Atışalanı,Güngören,Otobüs,Esenler,6
+Bahçelievler,Kocasinan,Otobüs,Kocasinan,6
+Kocasinan,Bağcılar Meydan,Otobüs,Kocasinan,6
+Bağcılar Meydan,Güneşli,Otobüs,Güneşli,7
+Güneşli,Mahmutbey,Otobüs,Güneşli,7
+Haramidere,Esenyurt Meydan,Otobüs,Esenyurt,8
+Esenyurt Meydan,Kıraç,Otobüs,Esenyurt,10
+Avcılar Merkez,Ambarlı,Otobüs,Ambarlı,6
+Ambarlı,Beylikdüzü Belediye,Otobüs,Ambarlı,8
+Beylikdüzü Belediye,Yakuplu,Otobüs,Gürpınar,6
+Yakuplu,Gürpınar,Otobüs,Gürpınar,6
+Beylikdüzü Sondurak,Mimarsinan (Büyükçekmece),Otobüs,Silivri,12
+Mimarsinan (Büyükçekmece),Büyükçekmece,Otobüs,Silivri,8
+Büyükçekmece,Selimpaşa,Otobüs,Silivri,15
+Selimpaşa,Silivri,Otobüs,Silivri,15
+Büyükçekmece,Çatalca,Otobüs,Çatalca,25
+Sultanbeyli,Aydos Ormanı,Otobüs,Aydos,10
+Aydos Ormanı,Yakacık-Adnan Kahveci,Otobüs,Aydos,12
+Sultanbeyli,Paşaköy,Otobüs,Paşaköy,8
+Kartal,Uğurmumcu,Otobüs,Uğurmumcu,5
+Uğurmumcu,Yakacık-Adnan Kahveci,Otobüs,Uğurmumcu,6
+Maltepe,Başıbüyük,Otobüs,Başıbüyük,8
+Başıbüyük,Esenkent,Otobüs,Başıbüyük,6
+Pendik,Yenişehir,Otobüs,Yenişehir,10
+Yenişehir,Kurtköy,Otobüs,Yenişehir,8
+Kadıköy,Hasanpaşa,Otobüs,Koşuyolu,5
+Hasanpaşa,Koşuyolu,Otobüs,Koşuyolu,5
+Koşuyolu,Acıbadem,Otobüs,Koşuyolu,4
+Ataşehir,Barbaros,Otobüs,Ferhatpaşa,4
+Barbaros,Ferhatpaşa,Otobüs,Ferhatpaşa,5
+Ferhatpaşa,Kayışdağı,Otobüs,Ferhatpaşa,5
+Ümraniye,Tepeüstü,Otobüs,Şerifali,6
+Tepeüstü,Şerifali,Otobüs,Şerifali,6
+Şerifali,Dudullu,Otobüs,Şerifali,5
+Sarıgazi,Taşdelen,Otobüs,Taşdelen,8
+Beykoz,Acarkent,Otobüs,Acarkent,10
+Acarkent,Kavacık,Otobüs,Acarkent,8
+Beylerbeyi,Burhaniye,Otobüs,Burhaniye,6
+Burhaniye,Altunizade,Otobüs,Burhaniye,5
+Kayaşehir Merkez,Bahçeşehir,Otobüs,Bahçeşehir,12
+Bahçeşehir,Esenyurt Meydan,Otobüs,Bahçeşehir,15
+Halkalı,Atakent,Otobüs,Atakent,5
+Atakent,İkitelli Sanayi,Otobüs,Atakent,10
+Küçükçekmece,Kanarya,Otobüs,Kanarya,5
+Kanarya,Sefaköy,Otobüs,Kanarya,6
+Eyüpsultan,İslambey,Otobüs,İslambey,4
+İslambey,Silahtarağa,Otobüs,İslambey,4
+Silahtarağa,Alibeyköy,Otobüs,İslambey,4
+Gültepe,Talatpaşa,Otobüs,Talatpaşa,4
+Talatpaşa,Okmeydanı,Otobüs,Talatpaşa,5
+Kağıthane,Gürsel,Otobüs,Gürsel,4
+Gürsel,Seyrantepe,Otobüs,Gürsel,6
+Mecidiyeköy,Fulya,Otobüs,Fulya,5
+Fulya,Balmumcu,Otobüs,Fulya,5
+Ortaköy,Ulus,Otobüs,Ulus,8
+Ulus,Etiler,Otobüs,Ulus,6
+Levent,Akatlar,Otobüs,Akatlar,5
+Akatlar,Etiler,Otobüs,Akatlar,4
+Taksim,Tarlabaşı,Otobüs,Tarlabaşı,4
+Tarlabaşı,Kasımpaşa,Otobüs,Tarlabaşı,8
+Gaziosmanpaşa,Küçükköy,Otobüs,Küçükköy,6
+Küçükköy,Cebeci,Otobüs,Küçükköy,6
+Sultangazi,Gazi Mahallesi,Otobüs,Gazi,8
+Zeytinburnu,Beştelsiz,Otobüs,Beştelsiz,5
+Beştelsiz,Seyitnizam,Otobüs,Beştelsiz,5
+Şirinevler,Siyavuşpaşa,Otobüs,Siyavuşpaşa,5
+Arnavutköy Merkez,Taşoluk,Otobüs,Arnavutköy 1,6
+Taşoluk,Haraççı,Otobüs,Arnavutköy 1,6
+Haraççı,Hadımköy,Otobüs,Arnavutköy 1,8
+Arnavutköy Merkez,Boyalık,Otobüs,Arnavutköy 2,7
+Boyalık,Baklalı,Otobüs,Arnavutköy 2,7
+Baklalı,Durusu,Otobüs,Arnavutköy 2,12
+Durusu,Karaburun,Otobüs,Arnavutköy 2,12
+İstanbul Havalimanı,Tayakadın,Otobüs,Arnavutköy 3,8
+Tayakadın,Yeniköy (Arnavutköy),Otobüs,Arnavutköy 3,7
+Yeniköy (Arnavutköy),Sazlıbosna,Otobüs,Arnavutköy 3,7
+Sazlıbosna,Dursunköy,Otobüs,Arnavutköy 3,7
+Dursunköy,Arnavutköy Merkez,Otobüs,Arnavutköy 3,7
+Bolluca,Yeşilbayır,Otobüs,Arnavutköy 4,6
+Yeşilbayır,Hastane (Arnavutköy),Otobüs,Arnavutköy 4,6
+Hastane (Arnavutköy),Arnavutköy Merkez,Otobüs,Arnavutköy 4,6
+Ataşehir,Atatürk (Ataşehir),Otobüs,Ataşehir 1,4
+Atatürk (Ataşehir),Aşık Veysel,Otobüs,Ataşehir 1,4
+Aşık Veysel,Esatpaşa,Otobüs,Ataşehir 1,4
+Esatpaşa,Kayışdağı,Otobüs,Ataşehir 1,4
+Batı Ataşehir,Fetih (Ataşehir),Otobüs,Ataşehir 2,4
+Fetih (Ataşehir),İnönü (Ataşehir),Otobüs,Ataşehir 2,4
+İnönü (Ataşehir),Yeni Çamlıca,Otobüs,Ataşehir 2,4
+Yeni Çamlıca,Örnek,Otobüs,Ataşehir 2,4
+Örnek,Ümraniye,Otobüs,Ataşehir 2,4
+Avcılar Merkez,Denizköşkler,Otobüs,Avcılar 1,4
+Denizköşkler,Gümüşpala,Otobüs,Avcılar 1,4
+Gümüşpala,Firuzköy,Otobüs,Avcılar 1,4
+Firuzköy,Üniversite (Avcılar),Otobüs,Avcılar 1,4
+Üniversite (Avcılar),Ambarlı,Otobüs,Avcılar 1,4
+Avcılar Merkez,Tahtakale (Avcılar),Otobüs,Avcılar 2,4
+Tahtakale (Avcılar),Yeşilkent,Otobüs,Avcılar 2,4
+Yeşilkent,Saadetdere Mahallesi,Otobüs,Avcılar 2,4
+Bağcılar Meydan,Kemalpaşa,Otobüs,Bağcılar 1,4
+Kemalpaşa,Yavuzselim,Otobüs,Bağcılar 1,4
+Yavuzselim,Hürriyet (Bağcılar),Otobüs,Bağcılar 1,4
+Hürriyet (Bağcılar),Güneşli,Otobüs,Bağcılar 1,4
+Kirazlı,Bağlar,Otobüs,Bağcılar 2,4
+Bağlar,Çınar (Bağcılar),Otobüs,Bağcılar 2,4
+Çınar (Bağcılar),Evren,Otobüs,Bağcılar 2,4
+Evren,Yenigün,Otobüs,Bağcılar 2,4
+Yenigün,Mahmutbey,Otobüs,Bağcılar 2,4
+Bağcılar Meydan,Fevzi Çakmak (Bağcılar),Otobüs,Bağcılar 3,4
+Fevzi Çakmak (Bağcılar),100. Yıl,Otobüs,Bağcılar 3,4
+100. Yıl,Demirkapı,Otobüs,Bağcılar 3,4
+Bahçelievler,Zafer (Bahçelievler),Otobüs,Bahçelievler,4
+Zafer (Bahçelievler),Cumhuriyet (Bahçelievler),Otobüs,Bahçelievler,4
+Cumhuriyet (Bahçelievler),Hürriyet (Bahçelievler),Otobüs,Bahçelievler,4
+Hürriyet (Bahçelievler),Yenibosna,Otobüs,Bahçelievler,4
+Bakırköy,Zuhuratbaba,Otobüs,Bakırköy 1,4
+Zuhuratbaba,Cevizlik,Otobüs,Bakırköy 1,4
+Cevizlik,Kartaltepe,Otobüs,Bakırköy 1,4
+Kartaltepe,Osmaniye,Otobüs,Bakırköy 1,4
+Osmaniye,Merter,Otobüs,Bakırköy 1,4
+Bakırköy,Sakızağacı,Otobüs,Bakırköy 2,4
+Sakızağacı,Zeytinlik,Otobüs,Bakırköy 2,4
+Zeytinlik,Şenlikköy,Otobüs,Bakırköy 2,4
+Şenlikköy,Basınköy,Otobüs,Bakırköy 2,4
+Basınköy,Florya,Otobüs,Bakırköy 2,4
+Başakşehir,Altınşehir (Başakşehir),Otobüs,Başakşehir 1,5
+Altınşehir (Başakşehir),Güvercintepe,Otobüs,Başakşehir 1,5
+Güvercintepe,Şahintepe,Otobüs,Başakşehir 1,5
+Şahintepe,Kayabaşı,Otobüs,Başakşehir 1,5
+Kayabaşı,Kayaşehir Merkez,Otobüs,Başakşehir 1,5
+Kayaşehir Merkez,Şamlar,Otobüs,Başakşehir 2,8
+Bayrampaşa-Maltepe,Yıldırım,Otobüs,Bayrampaşa 1,4
+Yıldırım,Muratpaşa,Otobüs,Bayrampaşa 1,4
+Muratpaşa,İsmetpaşa,Otobüs,Bayrampaşa 1,4
+İsmetpaşa,Kocatepe,Otobüs,Bayrampaşa 1,4
+Sağmalcılar,Altıntepsi,Otobüs,Bayrampaşa 2,4
+Altıntepsi,Cevatpaşa,Otobüs,Bayrampaşa 2,4
+Cevatpaşa,Yenidoğan (Bayrampaşa),Otobüs,Bayrampaşa 2,4
+Yenidoğan (Bayrampaşa),Terazidere,Otobüs,Bayrampaşa 2,4
+Beşiktaş,Sinanpaşa,Otobüs,Beşiktaş 1,3
+Sinanpaşa,Cihannüma,Otobüs,Beşiktaş 1,3
+Cihannüma,Türkali,Otobüs,Beşiktaş 1,3
+Türkali,Vişnezade,Otobüs,Beşiktaş 1,3
+Vişnezade,Dikilitaş,Otobüs,Beşiktaş 1,3
+Dikilitaş,Balmumcu,Otobüs,Beşiktaş 1,3
+Beşiktaş,Abbasağa,Otobüs,Beşiktaş 2,3
+Abbasağa,Mecidiye,Otobüs,Beşiktaş 2,3
+Mecidiye,Muradiye,Otobüs,Beşiktaş 2,3
+Muradiye,Yıldız,Otobüs,Beşiktaş 2,3
+Gayrettepe,Levazım,Otobüs,Beşiktaş 3,4
+Levazım,Kültür,Otobüs,Beşiktaş 3,4
+Kültür,Ulus,Otobüs,Beşiktaş 3,4
+4.Levent,Konaklar,Otobüs,Beşiktaş 4,4
+Beykoz,Yalıköy,Otobüs,Beykoz 1,5
+Yalıköy,Ortaçeşme,Otobüs,Beykoz 1,5
+Ortaçeşme,Soğuksu,Otobüs,Beykoz 1,5
+Soğuksu,Akbaba,Otobüs,Beykoz 1,8
+Akbaba,Göllü,Otobüs,Beykoz 1,8
+Göllü,Polonezköy,Otobüs,Beykoz 1,10
+Kavacık,Rüzgarlıbahçe,Otobüs,Beykoz 2,4
+Rüzgarlıbahçe,Çiğdem,Otobüs,Beykoz 2,4
+Çiğdem,İncirköy,Otobüs,Beykoz 2,4
+İncirköy,Çubuklu,Otobüs,Beykoz 2,4
+Paşabahçe,Çengeldere,Otobüs,Beykoz 3,5
+Çengeldere,Tokatköy,Otobüs,Beykoz 3,5
+Tokatköy,Alibahadır,Otobüs,Beykoz 3,8
+Alibahadır,Paşamandıra,Otobüs,Beykoz 3,8
+Paşamandıra,Riva,Otobüs,Beykoz 3,15
+Kavacık,Göksu,Otobüs,Beykoz 4,4
+Göksu,Anadolu Hisarı,Otobüs,Beykoz 4,4
+Beylikdüzü Belediye,Barış,Otobüs,Beylikdüzü 1,4
+Barış,Büyükşehir,Otobüs,Beylikdüzü 1,4
+Büyükşehir,Kavaklı,Otobüs,Beylikdüzü 1,4
+Kavaklı,Dereağzı,Otobüs,Beylikdüzü 1,4
+Dereağzı,Beylikdüzü Sondurak,Otobüs,Beylikdüzü 1,4
+Beylikdüzü Belediye,Marmara (Beylikdüzü),Otobüs,Beylikdüzü 2,4
+Marmara (Beylikdüzü),Sahil (Beylikdüzü),Otobüs,Beylikdüzü 2,4
+Sahil (Beylikdüzü),Adnan Kahveci (Beylikdüzü),Otobüs,Beylikdüzü 2,4
+Adnan Kahveci (Beylikdüzü),Yakuplu,Otobüs,Beylikdüzü 2,4
+Taksim,Gümüşsuyu,Otobüs,Beyoğlu 1,4
+Gümüşsuyu,Firuzağa,Otobüs,Beyoğlu 1,4
+Firuzağa,Kılıçali Paşa,Otobüs,Beyoğlu 1,4
+Kılıçali Paşa,Tophane,Otobüs,Beyoğlu 1,4
+Şişhane,Asmalımescit,Otobüs,Beyoğlu 2,3
+Asmalımescit,Tomtom,Otobüs,Beyoğlu 2,3
+Tomtom,Galatasaray,Otobüs,Beyoğlu 2,3
+Taksim,Dolapdere,Otobüs,Beyoğlu 3,4
+Dolapdere,Hacıahmet,Otobüs,Beyoğlu 3,4
+Hacıahmet,Piyalepaşa,Otobüs,Beyoğlu 3,4
+Piyalepaşa,Okmeydanı,Otobüs,Beyoğlu 3,4
+Kasımpaşa,Kulaksız,Otobüs,Beyoğlu 4,4
+Kulaksız,Kaptanpaşa,Otobüs,Beyoğlu 4,4
+Kaptanpaşa,Fetihtepe,Otobüs,Beyoğlu 4,4
+Fetihtepe,Örnektepe,Otobüs,Beyoğlu 4,4
+Örnektepe,Sütlüce,Otobüs,Beyoğlu 4,4
+Taksim,Kalyoncu Kulluğu,Otobüs,Beyoğlu 5,3
+Kalyoncu Kulluğu,Tarlabaşı,Otobüs,Beyoğlu 5,3
+Büyükçekmece,Dizdariye,Otobüs,Büyükçekmece 1,5
+Dizdariye,Pınartepe,Otobüs,Büyükçekmece 1,5
+Pınartepe,Batıköy,Otobüs,Büyükçekmece 1,5
+Batıköy,Kumburgaz,Otobüs,Büyükçekmece 1,6
+Kumburgaz,Selimpaşa,Otobüs,Büyükçekmece 1,8
+Büyükçekmece,Alkent 2000,Otobüs,Büyükçekmece 2,6
+Alkent 2000,Türkoba,Otobüs,Büyükçekmece 2,6
+Türkoba,Muratbey,Otobüs,Büyükçekmece 2,6
+Muratbey,Karaağaç,Otobüs,Büyükçekmece 2,6
+Kumburgaz,Kamiloba,Otobüs,Büyükçekmece 3,5
+Kamiloba,Sinanoba,Otobüs,Büyükçekmece 3,5
+Çatalca,Ovayenice,Otobüs,Çatalca 1,8
+Ovayenice,Subaşı,Otobüs,Çatalca 1,10
+Çatalca,Gökçeali,Otobüs,Çatalca 2,10
+Gökçeali,İnceğiz,Otobüs,Çatalca 2,10
+Çekmeköy,Hamidiye (Çekmeköy),Otobüs,Çekmeköy 1,4
+Hamidiye (Çekmeköy),Nişantepe,Otobüs,Çekmeköy 1,4
+Nişantepe,Çatalmeşe,Otobüs,Çekmeköy 1,4
+Çatalmeşe,Alemdağ,Otobüs,Çekmeköy 1,4
+Çekmeköy,Ekşioğlu,Otobüs,Çekmeköy 2,4
+Ekşioğlu,Hüseyinli,Otobüs,Çekmeköy 2,4
+Hüseyinli,Kirazlıdere,Otobüs,Çekmeköy 2,4
+Kirazlıdere,Taşdelen,Otobüs,Çekmeköy 2,4
+Alemdağ,Reşadiye,Otobüs,Çekmeköy 3,8
+Reşadiye,Sırapınar,Otobüs,Çekmeköy 3,8
+Sırapınar,Ömerli,Otobüs,Çekmeköy 3,8
+Taşdelen,Soğukpınar,Otobüs,Çekmeköy 4,4
+Soğukpınar,Çamlık (Çekmeköy),Otobüs,Çekmeköy 4,4
+Çamlık (Çekmeköy),Aydınlar,Otobüs,Çekmeköy 4,4
+Aydınlar,Çekmeköy,Otobüs,Çekmeköy 4,4
+Esenler,Tuna,Otobüs,Esenler 1,4
+Tuna,Turgutreis (Esenler),Otobüs,Esenler 1,4
+Turgutreis (Esenler),Nine Hatun,Otobüs,Esenler 1,4
+Nine Hatun,Havaalanı (Esenler),Otobüs,Esenler 1,4
+Havaalanı (Esenler),Atışalanı,Otobüs,Esenler 1,4
+Menderes,Birlik,Otobüs,Esenler 2,4
+Birlik,Namık Kemal (Esenler),Otobüs,Esenler 2,4
+Namık Kemal (Esenler),Kemer (Esenler),Otobüs,Esenler 2,4
+Kemer (Esenler),Davutpaşa-YTÜ,Otobüs,Esenler 2,4
+Esenyurt Meydan,İncirtepe,Otobüs,Esenyurt 1,4
+İncirtepe,Battalgazi,Otobüs,Esenyurt 1,4
+Battalgazi,Orhan Gazi,Otobüs,Esenyurt 1,4
+Orhan Gazi,Selahaddin Eyyubi,Otobüs,Esenyurt 1,4
+Selahaddin Eyyubi,Kıraç,Otobüs,Esenyurt 1,4
+Esenyurt Meydan,Akevler,Otobüs,Esenyurt 2,4
+Akevler,Ardıçlı,Otobüs,Esenyurt 2,4
+Ardıçlı,Gökevler,Otobüs,Esenyurt 2,4
+Gökevler,Yenikent,Otobüs,Esenyurt 2,4
+Yenikent,Bahçeşehir,Otobüs,Esenyurt 2,4
+Haramidere,Bağlarçeşme,Otobüs,Esenyurt 3,4
+Bağlarçeşme,Balıkyolu,Otobüs,Esenyurt 3,4
+Balıkyolu,Koza,Otobüs,Esenyurt 3,4
+Koza,Pınar (Esenyurt),Otobüs,Esenyurt 3,4
+Pınar (Esenyurt),Esenyurt Meydan,Otobüs,Esenyurt 3,4
+Esenyurt Meydan,Mehterçeşme,Otobüs,Esenyurt 4,4
+Mehterçeşme,Piri Reis,Otobüs,Esenyurt 4,4
+Piri Reis,Sultaniye,Otobüs,Esenyurt 4,4
+Sultaniye,Üçevler,Otobüs,Esenyurt 4,4
+Üçevler,Akçaburgaz,Otobüs,Esenyurt 4,4
+Akçaburgaz,Kıraç,Otobüs,Esenyurt 4,4
+Eyüpsultan,Defterdar,Otobüs,Eyüpsultan 1,4
+Defterdar,Nişancı,Otobüs,Eyüpsultan 1,4
+Nişancı,Düğmeciler,Otobüs,Eyüpsultan 1,4
+Düğmeciler,Rami,Otobüs,Eyüpsultan 1,4
+Alibeyköy,Karadolap,Otobüs,Eyüpsultan 2,4
+Karadolap,Güzeltepe,Otobüs,Eyüpsultan 2,4
+Güzeltepe,Akpınar (Eyüpsultan),Otobüs,Eyüpsultan 2,4
+Akpınar (Eyüpsultan),Göktürk,Otobüs,Eyüpsultan 2,8
+Alibeyköy,Emniyettepe,Otobüs,Eyüpsultan 3,4
+Emniyettepe,Yeşilpınar,Otobüs,Eyüpsultan 3,4
+Kemerburgaz,Odayeri,Otobüs,Eyüpsultan 4,8
+Odayeri,Ağaçlı,Otobüs,Eyüpsultan 4,10
+Göktürk,Pirinççi,Otobüs,Eyüpsultan 5,6
+Pirinççi,Işıklar,Otobüs,Eyüpsultan 5,6
+Işıklar,Kemerburgaz,Otobüs,Eyüpsultan 5,6
+Rami,Sakarya (Eyüpsultan),Otobüs,Eyüpsultan 6,4
+Sakarya (Eyüpsultan),Topçular,Otobüs,Eyüpsultan 6,4
+Eminönü,Tahtakale,Otobüs,Fatih 1,3
+Tahtakale,Süleymaniye,Otobüs,Fatih 1,3
+Süleymaniye,Mercan,Otobüs,Fatih 1,3
+Mercan,Beyazıt,Otobüs,Fatih 1,3
+Unkapanı,Zeyrek,Otobüs,Fatih 2,3
+Zeyrek,Atikali,Otobüs,Fatih 2,3
+Atikali,Çarşamba,Otobüs,Fatih 2,3
+Çarşamba,Fener,Otobüs,Fatih 2,3
+Fatih,Karagümrük,Otobüs,Fatih 3,3
+Karagümrük,Draman,Otobüs,Fatih 3,3
+Draman,Edirnekapı,Otobüs,Fatih 3,3
+Fatih,Hırka-i Şerif,Otobüs,Fatih 4,3
+Hırka-i Şerif,Seyyid Ömer,Otobüs,Fatih 4,3
+Seyyid Ömer,Fındıkzade,Otobüs,Fatih 4,3
+Sultanahmet,Cankurtaran,Otobüs,Fatih 5,3
+Cankurtaran,Küçük Ayasofya,Otobüs,Fatih 5,3
+Küçük Ayasofya,Kadırga,Otobüs,Fatih 5,3
+Kadırga,Kumkapı,Otobüs,Fatih 5,3
+Çemberlitaş,Binbirdirek,Otobüs,Fatih 6,3
+Binbirdirek,Küçük Ayasofya,Otobüs,Fatih 6,3
+Cerrahpaşa,Kocamustafapaşa,Otobüs,Fatih 7,4
+Kocamustafapaşa,Silivrikapı,Otobüs,Fatih 7,4
+Silivrikapı,Mevlanakapı,Otobüs,Fatih 7,4
+Mevlanakapı,Topkapı,Otobüs,Fatih 7,4
+Pazartekke,Şehremini,Otobüs,Fatih 8,3
+Şehremini,Silivrikapı,Otobüs,Fatih 8,3
+Gaziosmanpaşa,Pazariçi,Otobüs,Gaziosmanpaşa 1,4
+Pazariçi,Şemsipaşa,Otobüs,Gaziosmanpaşa 1,4
+Şemsipaşa,Yıldıztabya,Otobüs,Gaziosmanpaşa 1,4
+Yıldıztabya,Karlıtepe,Otobüs,Gaziosmanpaşa 1,4
+Karlıtepe,Küçükköy,Otobüs,Gaziosmanpaşa 1,4
+Gaziosmanpaşa,Sarıgöl,Otobüs,Gaziosmanpaşa 2,4
+Sarıgöl,Karayolları,Otobüs,Gaziosmanpaşa 2,4
+Karayolları,Karadeniz Mahallesi,Otobüs,Gaziosmanpaşa 2,4
+Güngören,Gençosman,Otobüs,Güngören 1,4
+Gençosman,Mareşal Çakmak,Otobüs,Güngören 1,4
+Mareşal Çakmak,Güneştepe,Otobüs,Güngören 1,4
+Güneştepe,Güven,Otobüs,Güngören 1,4
+Güven,Tozkoparan,Otobüs,Güngören 1,4
+Tozkoparan,Merter,Otobüs,Güngören 1,4
+Haznedar,Mehmet Nesih Özmen,Otobüs,Güngören 2,4
+Mehmet Nesih Özmen,Güngören,Otobüs,Güngören 2,4
+Kadıköy,Osmanağa,Otobüs,Kadıköy 1,3
+Osmanağa,Rasimpaşa,Otobüs,Kadıköy 1,3
+Rasimpaşa,Yeldeğirmeni,Otobüs,Kadıköy 1,3
+Yeldeğirmeni,Haydarpaşa,Otobüs,Kadıköy 1,3
+Kızıltoprak,Zühtüpaşa,Otobüs,Kadıköy 2,4
+Zühtüpaşa,Söğütlüçeşme,Otobüs,Kadıköy 2,4
+Göztepe,Merdivenköy,Otobüs,Kadıköy 3,4
+Merdivenköy,Sahrayıcedit,Otobüs,Kadıköy 3,4
+Sahrayıcedit,Kozyatağı,Otobüs,Kadıköy 3,4
+Fikirtepe,Dumlupınar,Otobüs,Kadıköy 4,4
+Dumlupınar,Eğitim,Otobüs,Kadıköy 4,4
+Eğitim,Hasanpaşa,Otobüs,Kadıköy 4,4
+Kağıthane,Hamidiye (Kağıthane),Otobüs,Kağıthane 1,4
+Hamidiye (Kağıthane),Yahya Kemal,Otobüs,Kağıthane 1,4
+Yahya Kemal,Telsizler,Otobüs,Kağıthane 1,4
+Telsizler,Şirintepe,Otobüs,Kağıthane 1,4
+Şirintepe,Nurtepe,Otobüs,Kağıthane 1,4
+Gültepe,Ortabayır,Otobüs,Kağıthane 2,4
+Ortabayır,Harmantepe,Otobüs,Kağıthane 2,4
+Harmantepe,Emniyetevleri,Otobüs,Kağıthane 2,4
+Emniyetevleri,Seyrantepe,Otobüs,Kağıthane 2,4
+Çağlayan,Yeşilce,Otobüs,Kağıthane 3,4
+Yeşilce,Sultan Selim,Otobüs,Kağıthane 3,4
+Sultan Selim,Seyrantepe,Otobüs,Kağıthane 3,4
+Kartal,Kordonboyu,Otobüs,Kartal 1,4
+Kordonboyu,Yalı (Kartal),Otobüs,Kartal 1,4
+Yalı (Kartal),Orhantepe,Otobüs,Kartal 1,4
+Orhantepe,Cevizli,Otobüs,Kartal 1,4
+Kartal,Topselvi,Otobüs,Kartal 2,4
+Topselvi,Çavuşoğlu,Otobüs,Kartal 2,4
+Çavuşoğlu,Petrol İş,Otobüs,Kartal 2,4
+Petrol İş,Esentepe (Kartal),Otobüs,Kartal 2,4
+Esentepe (Kartal),Uğurmumcu,Otobüs,Kartal 2,4
+Yakacık-Adnan Kahveci,Gümüşpınar,Otobüs,Kartal 3,4
+Gümüşpınar,Karlıktepe,Otobüs,Kartal 3,4
+Karlıktepe,Soğanlık,Otobüs,Kartal 3,4
+Küçükçekmece,İnönü (Küçükçekmece),Otobüs,Küçükçekmece 1,4
+İnönü (Küçükçekmece),Tevfikbey,Otobüs,Küçükçekmece 1,4
+Tevfikbey,Sefaköy,Otobüs,Küçükçekmece 1,4
+Halkalı,Sultanmurat,Otobüs,Küçükçekmece 2,5
+Sultanmurat,Yeşilova,Otobüs,Küçükçekmece 2,5
+Yeşilova,Yarımburgaz,Otobüs,Küçükçekmece 2,8
+Maltepe,Feyzullah,Otobüs,Maltepe 1,4
+Feyzullah,Altayçeşme,Otobüs,Maltepe 1,4
+Altayçeşme,Girne,Otobüs,Maltepe 1,4
+Girne,Altıntepe,Otobüs,Maltepe 1,4
+Altıntepe,Küçükyalı,Otobüs,Maltepe 1,4
+Maltepe,Yalı (Maltepe),Otobüs,Maltepe 2,5
+Yalı (Maltepe),Büyükbakkalköy,Otobüs,Maltepe 2,6
+Büyükbakkalköy,Zümrütevler,Otobüs,Maltepe 2,5
+Zümrütevler,Gülsuyu,Otobüs,Maltepe 2,5
+Küçükyalı,Aydınevler,Otobüs,Maltepe 3,4
+Aydınevler,Büyükbakkalköy,Otobüs,Maltepe 3,4
+Gülsuyu,Gülensu,Otobüs,Maltepe 4,4
+Gülensu,Başıbüyük,Otobüs,Maltepe 4,4
+Pendik,Ramazanoğlu,Otobüs,Pendik 1,4
+Ramazanoğlu,Yeşilbağlar,Otobüs,Pendik 1,4
+Yeşilbağlar,Velibaba,Otobüs,Pendik 1,4
+Velibaba,Dolayoba,Otobüs,Pendik 1,4
+Dolayoba,Fevzi Çakmak-Hastane,Otobüs,Pendik 1,4
+Pendik,Çamçeşme,Otobüs,Pendik 2,4
+Çamçeşme,Esenyalı,Otobüs,Pendik 2,4
+Esenyalı,Güzelyalı,Otobüs,Pendik 2,4
+Kurtköy,Ahmet Yesevi,Otobüs,Pendik 3,4
+Ahmet Yesevi,Sülüntepe,Otobüs,Pendik 3,4
+Sülüntepe,Sapanbağları,Otobüs,Pendik 3,4
+Sapanbağları,Çınardere,Otobüs,Pendik 3,4
+Çınardere,Pendik,Otobüs,Pendik 3,4
+Kurtköy,Harmandere,Otobüs,Pendik 4,5
+Harmandere,Kavakpınar,Otobüs,Pendik 4,5
+Kavakpınar,Güllübağlar,Otobüs,Pendik 4,5
+Güllübağlar,Kaynarca,Otobüs,Pendik 4,5
+Sancaktepe,Hilal,Otobüs,Sancaktepe 1,4
+Hilal,Kemal Türkler,Otobüs,Sancaktepe 1,4
+Kemal Türkler,Merve,Otobüs,Sancaktepe 1,4
+Merve,Yenidoğan (Sancaktepe),Otobüs,Sancaktepe 1,4
+Yenidoğan (Sancaktepe),Sarıgazi,Otobüs,Sancaktepe 1,4
+Samandıra Merkez,Emek (Sancaktepe),Otobüs,Sancaktepe 2,4
+Emek (Sancaktepe),Safa,Otobüs,Sancaktepe 2,4
+Safa,Yunus Emre (Sancaktepe),Otobüs,Sancaktepe 2,4
+Yunus Emre (Sancaktepe),Sancaktepe,Otobüs,Sancaktepe 2,4
+Tarabya,Kireçburnu,Otobüs,Sarıyer 1,4
+Kireçburnu,Büyükdere,Otobüs,Sarıyer 1,4
+Büyükdere,Sarıyer,Otobüs,Sarıyer 1,4
+İstinye,Reşitpaşa,Otobüs,Sarıyer 2,5
+Reşitpaşa,Çamlıtepe,Otobüs,Sarıyer 2,5
+Çamlıtepe,Pınar (Sarıyer),Otobüs,Sarıyer 2,5
+Pınar (Sarıyer),Maslak,Otobüs,Sarıyer 2,5
+Emirgan,Baltalimanı,Otobüs,Sarıyer 3,4
+Baltalimanı,Rumelihisarı,Otobüs,Sarıyer 3,4
+İTÜ-Ayazağa,Ayazağa,Otobüs,Sarıyer 4,5
+Ayazağa,PTT Evleri,Otobüs,Sarıyer 4,5
+PTT Evleri,Ferahevler,Otobüs,Sarıyer 4,5
+Ferahevler,Maden (Sarıyer),Otobüs,Sarıyer 4,5
+Maden (Sarıyer),Sarıyer,Otobüs,Sarıyer 4,5
+Sarıyer,Kocataş,Otobüs,Sarıyer 5,6
+Kocataş,Gümüşdere,Otobüs,Sarıyer 5,10
+Gümüşdere,Kilyos,Otobüs,Sarıyer 5,6
+Rumeli Kavağı,Rumelifeneri,Otobüs,Sarıyer 6,8
+Rumelifeneri,Garipçe,Otobüs,Sarıyer 6,8
+Zekeriyaköy,Uskumruköy,Otobüs,Sarıyer 7,7
+Uskumruköy,Demirciköy,Otobüs,Sarıyer 7,7
+Demirciköy,Kilyos,Otobüs,Sarıyer 7,7
+Maslak,Poligon,Otobüs,Sarıyer 8,4
+Poligon,İstinye,Otobüs,Sarıyer 8,4
+Silivri,Alibey (Silivri),Otobüs,Silivri 1,5
+Alibey (Silivri),Alipaşa,Otobüs,Silivri 1,5
+Alipaşa,Piri Mehmet Paşa,Otobüs,Silivri 1,5
+Piri Mehmet Paşa,Semizkumlar,Otobüs,Silivri 1,5
+Semizkumlar,Selimpaşa,Otobüs,Silivri 1,5
+Silivri,Gümüşyaka,Otobüs,Silivri 2,12
+Silivri,Değirmenköy,Otobüs,Silivri 3,15
+Değirmenköy,Kınalı,Otobüs,Silivri 3,12
+Kınalı,Çanta,Otobüs,Silivri 3,12
+Silivri,Gazitepe,Otobüs,Silivri 4,6
+Sultanbeyli,Abdurrahmangazi,Otobüs,Sultanbeyli 1,4
+Abdurrahmangazi,Adil,Otobüs,Sultanbeyli 1,4
+Adil,Mehmet Akif (Sultanbeyli),Otobüs,Sultanbeyli 1,4
+Mehmet Akif (Sultanbeyli),Hasanpaşa (Sultanbeyli),Otobüs,Sultanbeyli 1,4
+Hasanpaşa (Sultanbeyli),Aydos Ormanı,Otobüs,Sultanbeyli 1,8
+Sultanbeyli,Mecidiye (Sultanbeyli),Otobüs,Sultanbeyli 2,4
+Mecidiye (Sultanbeyli),Orhangazi (Sultanbeyli),Otobüs,Sultanbeyli 2,4
+Orhangazi (Sultanbeyli),Turgut Reis (Sultanbeyli),Otobüs,Sultanbeyli 2,4
+Turgut Reis (Sultanbeyli),Kurtköy,Otobüs,Sultanbeyli 2,8
+Sultangazi,75. Yıl,Otobüs,Sultangazi 1,4
+75. Yıl,Malkoçoğlu,Otobüs,Sultangazi 1,4
+Malkoçoğlu,Zübeyde Hanım,Otobüs,Sultangazi 1,4
+Zübeyde Hanım,Habipler,Otobüs,Sultangazi 1,4
+Sultangazi,Yayla (Sultangazi),Otobüs,Sultangazi 2,4
+Yayla (Sultangazi),Eski Habipler,Otobüs,Sultangazi 2,4
+Eski Habipler,Gazi Mahallesi,Otobüs,Sultangazi 2,4
+Şile,Kumbaba,Otobüs,Şile 1,8
+Şile,Ağva,Otobüs,Şile 2,40
+Osmanbey,Halaskargazi,Otobüs,Şişli 1,3
+Halaskargazi,Bomonti,Otobüs,Şişli 1,3
+Bomonti,Feriköy,Otobüs,Şişli 1,3
+Mecidiyeköy,Esentepe,Otobüs,Şişli 2,4
+Esentepe,Gayrettepe,Otobüs,Şişli 2,4
+Mecidiyeköy,Kuştepe,Otobüs,Şişli 3,4
+Kuştepe,Mahmut Şevket Paşa,Otobüs,Şişli 3,4
+Mahmut Şevket Paşa,Okmeydanı,Otobüs,Şişli 3,4
+Mecidiyeköy,Gülbahar,Otobüs,Şişli 4,4
+Gülbahar,Eskişehir,Otobüs,Şişli 4,4
+Eskişehir,Teşvikiye,Otobüs,Şişli 4,4
+Teşvikiye,Nişantaşı,Otobüs,Şişli 4,4
+Feriköy,Ergenekon,Otobüs,Şişli 5,3
+Ergenekon,Duatepe,Otobüs,Şişli 5,3
+Duatepe,Bozkurt,Otobüs,Şişli 5,3
+Bozkurt,Kurtuluş,Otobüs,Şişli 5,3
+Çağlayan,Halide Edip Adıvar,Otobüs,Şişli 6,4
+Halide Edip Adıvar,İzzetpaşa,Otobüs,Şişli 6,4
+İzzetpaşa,Mecidiyeköy,Otobüs,Şişli 6,4
+Harbiye,Pangaltı,Otobüs,Şişli 7,3
+Pangaltı,Osmanbey,Otobüs,Şişli 7,3
+Tuzla,Postane,Otobüs,Tuzla 1,4
+Postane,Evliya Çelebi (Tuzla),Otobüs,Tuzla 1,4
+Evliya Çelebi (Tuzla),Mescit,Otobüs,Tuzla 1,4
+Mescit,Şifa,Otobüs,Tuzla 1,4
+Şifa,İçmeler,Otobüs,Tuzla 1,4
+Orhanlı,Akfırat,Otobüs,Tuzla 2,8
+Akfırat,Tepeören,Otobüs,Tuzla 2,8
+Ümraniye,Atakent (Ümraniye),Otobüs,Ümraniye 1,4
+Atakent (Ümraniye),Esenşehir,Otobüs,Ümraniye 1,4
+Esenşehir,Esenevler,Otobüs,Ümraniye 1,4
+Esenevler,Tatlısu,Otobüs,Ümraniye 1,4
+Tatlısu,Necip Fazıl,Otobüs,Ümraniye 1,4
+Çarşı,Adem Yavuz,Otobüs,Ümraniye 2,4
+Adem Yavuz,Armağanevler,Otobüs,Ümraniye 2,4
+Armağanevler,Cemil Meriç,Otobüs,Ümraniye 2,4
+Cemil Meriç,Dudullu,Otobüs,Ümraniye 2,4
+Bulgurlu,Elmalıkent,Otobüs,Ümraniye 3,4
+Elmalıkent,İnkılap,Otobüs,Ümraniye 3,4
+İnkılap,Hekimbaşı,Otobüs,Ümraniye 3,4
+Hekimbaşı,Ümraniye,Otobüs,Ümraniye 3,4
+Yamanevler,Madenler,Otobüs,Ümraniye 4,4
+Madenler,Saray (Ümraniye),Otobüs,Ümraniye 4,4
+Saray (Ümraniye),Site (Ümraniye),Otobüs,Ümraniye 4,4
+Site (Ümraniye),Tantavi,Otobüs,Ümraniye 4,4
+Tantavi,Topağacı,Otobüs,Ümraniye 4,4
+Topağacı,Çakmak,Otobüs,Ümraniye 4,4
+Üsküdar,Ahmediye,Otobüs,Üsküdar 1,3
+Ahmediye,Selamiali,Otobüs,Üsküdar 1,3
+Selamiali,Zeynep Kamil,Otobüs,Üsküdar 1,3
+Zeynep Kamil,Murat Reis,Otobüs,Üsküdar 1,3
+Murat Reis,Bağlarbaşı,Otobüs,Üsküdar 1,3
+Üsküdar,Doğancılar,Otobüs,Üsküdar 2,3
+Doğancılar,Selimiye,Otobüs,Üsküdar 2,3
+Selimiye,Harem,Otobüs,Üsküdar 2,3
+Kuzguncuk,Sultantepe,Otobüs,Üsküdar 3,4
+Sultantepe,İcadiye,Otobüs,Üsküdar 3,4
+İcadiye,Bağlarbaşı,Otobüs,Üsküdar 3,4
+Beylerbeyi,Küplüce,Otobüs,Üsküdar 4,4
+Küplüce,Kirazlıtepe,Otobüs,Üsküdar 4,4
+Kirazlıtepe,Ferah,Otobüs,Üsküdar 4,4
+Ferah,Büyük Çamlıca,Otobüs,Üsküdar 4,4
+Çengelköy,Kuleli,Otobüs,Üsküdar 5,4
+Kuleli,Kandilli,Otobüs,Üsküdar 5,4
+Kandilli,Küçüksu,Otobüs,Üsküdar 5,4
+Küçüksu,Anadolu Hisarı,Otobüs,Üsküdar 5,4
+Ünalan,Yavuz Türk,Otobüs,Üsküdar 6,4
+Yavuz Türk,Bulgurlu,Otobüs,Üsküdar 6,4
+Zeytinburnu,Sümer,Otobüs,Zeytinburnu 1,4
+Sümer,Nuripaşa,Otobüs,Zeytinburnu 1,4
+Nuripaşa,Gökalp,Otobüs,Zeytinburnu 1,4
+Gökalp,Merkezefendi,Otobüs,Zeytinburnu 1,4
+Kazlıçeşme,Telsiz,Otobüs,Zeytinburnu 2,4
+Telsiz,Yeşiltepe,Otobüs,Zeytinburnu 2,4
+Yeşiltepe,Çırpıcı,Otobüs,Zeytinburnu 2,4
+Çırpıcı,Veliefendi,Otobüs,Zeytinburnu 2,4
+Veliefendi,Merter,Otobüs,Zeytinburnu 2,4
+Büyükada,Maden (Büyükada),Otobüs,Büyükada,6
+Maden (Büyükada),Nizam,Otobüs,Büyükada,6
+Kadıköy,Kuşdili,Otobüs,Kadıköy 5,3
+Kuşdili,Caferağa,Otobüs,Kadıköy 5,3
+Caferağa,Moda,Otobüs,Kadıköy 5,3
+Suadiye,Çiftehavuzlar,Otobüs,Kadıköy 6,4
+Çiftehavuzlar,Caddebostan,Otobüs,Kadıköy 6,4
+Bahçelievler,Fevzi Çakmak (Bahçelievler),Otobüs,Bahçelievler 2,4
+Fevzi Çakmak (Bahçelievler),Siyavuşpaşa,Otobüs,Bahçelievler 2,4
+Sefaköy,Atatürk (Küçükçekmece),Otobüs,Küçükçekmece 3,4
+Atatürk (Küçükçekmece),Fatih (Küçükçekmece),Otobüs,Küçükçekmece 3,4
+Fatih (Küçükçekmece),Cumhuriyet (Küçükçekmece),Otobüs,Küçükçekmece 3,4
+Cumhuriyet (Küçükçekmece),Halkalı,Otobüs,Küçükçekmece 3,4
+Küçükçekmece,Gültepe (Küçükçekmece),Otobüs,Küçükçekmece 4,4
+Gültepe (Küçükçekmece),Söğütlüçeşme (Küçükçekmece),Otobüs,Küçükçekmece 4,4
+Söğütlüçeşme (Küçükçekmece),Kartaltepe (Küçükçekmece),Otobüs,Küçükçekmece 4,4
+Kartaltepe (Küçükçekmece),Sefaköy,Otobüs,Küçükçekmece 4,4
+Halkalı,Mehmet Akif (Küçükçekmece),Otobüs,Küçükçekmece 5,4
+Mehmet Akif (Küçükçekmece),İstasyon (Küçükçekmece),Otobüs,Küçükçekmece 5,4
+İstasyon (Küçükçekmece),Kemalpaşa (Küçükçekmece),Otobüs,Küçükçekmece 5,4
+Kemalpaşa (Küçükçekmece),Atakent,Otobüs,Küçükçekmece 5,4
+Bağcılar Meydan,Merkez (Bağcılar),Otobüs,Bağcılar 4,4
+Merkez (Bağcılar),Sancaktepe (Bağcılar),Otobüs,Bağcılar 4,4
+Sancaktepe (Bağcılar),Göztepe Mahallesi,Otobüs,Bağcılar 4,4
+Güneşli,Barbaros (Bağcılar),Otobüs,Bağcılar 5,4
+Barbaros (Bağcılar),İnönü (Bağcılar),Otobüs,Bağcılar 5,4
+İnönü (Bağcılar),Kirazlı,Otobüs,Bağcılar 5,4
+Esenyurt Meydan,Cumhuriyet (Esenyurt),Otobüs,Esenyurt 5,4
+Cumhuriyet (Esenyurt),Atatürk (Esenyurt),Otobüs,Esenyurt 5,4
+Atatürk (Esenyurt),Fatih (Esenyurt),Otobüs,Esenyurt 5,4
+Fatih (Esenyurt),İnönü (Esenyurt),Otobüs,Esenyurt 5,4
+İnönü (Esenyurt),Saadetdere Mahallesi,Otobüs,Esenyurt 5,4
+Kıraç,Yunus Emre (Esenyurt),Otobüs,Esenyurt 6,4
+Yunus Emre (Esenyurt),Zafer (Esenyurt),Otobüs,Esenyurt 6,4
+Zafer (Esenyurt),Namık Kemal (Esenyurt),Otobüs,Esenyurt 6,4
+Namık Kemal (Esenyurt),Mevlana (Esenyurt),Otobüs,Esenyurt 6,4
+Mevlana (Esenyurt),Esenyurt Meydan,Otobüs,Esenyurt 6,4
+Esenyurt Meydan,Aşık Veysel (Esenyurt),Otobüs,Esenyurt 7,4
+Aşık Veysel (Esenyurt),Akşemsettin (Esenyurt),Otobüs,Esenyurt 7,4
+Akşemsettin (Esenyurt),Şehitler,Otobüs,Esenyurt 7,4
+Şehitler,Barbaros Hayrettin Paşa (Esenyurt),Otobüs,Esenyurt 7,4
+Barbaros Hayrettin Paşa (Esenyurt),İstiklal (Esenyurt),Otobüs,Esenyurt 7,4
+Ataşehir,Mimar Sinan (Ataşehir),Otobüs,Ataşehir 3,4
+Mimar Sinan (Ataşehir),Mustafa Kemal (Ataşehir),Otobüs,Ataşehir 3,4
+Mustafa Kemal (Ataşehir),Yenişehir (Ataşehir),Otobüs,Ataşehir 3,4
+Yenişehir (Ataşehir),Kozyatağı,Otobüs,Ataşehir 3,4
+Tuzla,Cami (Tuzla),Otobüs,Tuzla 3,4
+Cami (Tuzla),Fatih (Tuzla),Otobüs,Tuzla 3,4
+Fatih (Tuzla),Mimar Sinan (Tuzla),Otobüs,Tuzla 3,4
+Mimar Sinan (Tuzla),Yayla (Tuzla),Otobüs,Tuzla 3,4
+Yayla (Tuzla),Aydınlı,Otobüs,Tuzla 3,4
+İçmeler,İstasyon (Tuzla),Otobüs,Tuzla 4,4
+İstasyon (Tuzla),Orta (Tuzla),Otobüs,Tuzla 4,4
+Pendik,Batı (Pendik),Otobüs,Pendik 5,4
+Batı (Pendik),Doğu (Pendik),Otobüs,Pendik 5,4
+Doğu (Pendik),Orta (Pendik),Otobüs,Pendik 5,4
+Orta (Pendik),Kaynarca,Otobüs,Pendik 5,4
+Pendik,Bahçelievler (Pendik),Otobüs,Pendik 6,4
+Bahçelievler (Pendik),Dumlupınar (Pendik),Otobüs,Pendik 6,4
+Dumlupınar (Pendik),Orhangazi (Pendik),Otobüs,Pendik 6,4
+Orhangazi (Pendik),Yenişehir,Otobüs,Pendik 6,4
+Kartal,Cumhuriyet (Kartal),Otobüs,Kartal 4,4
+Cumhuriyet (Kartal),Hürriyet (Kartal),Otobüs,Kartal 4,4
+Hürriyet (Kartal),Yukarı (Kartal),Otobüs,Kartal 4,4
+Yukarı (Kartal),Ortamahalle (Kartal),Otobüs,Kartal 4,4
+Ortamahalle (Kartal),Yakacık-Adnan Kahveci,Otobüs,Kartal 4,4
+Yakacık-Adnan Kahveci,Yakacık Çarşı,Otobüs,Kartal 5,3
+Yakacık Çarşı,Yakacık Yeni,Otobüs,Kartal 5,3
+Maltepe,Bağlarbaşı (Maltepe),Otobüs,Maltepe 5,4
+Bağlarbaşı (Maltepe),Fındıklı (Maltepe),Otobüs,Maltepe 5,4
+Fındıklı (Maltepe),Çınar (Maltepe),Otobüs,Maltepe 5,4
+Çınar (Maltepe),Başıbüyük,Otobüs,Maltepe 5,4
+Ümraniye,İstiklal (Ümraniye),Otobüs,Ümraniye 5,4
+İstiklal (Ümraniye),Namık Kemal (Ümraniye),Otobüs,Ümraniye 5,4
+Namık Kemal (Ümraniye),Kazım Karabekir (Ümraniye),Otobüs,Ümraniye 5,4
+Kazım Karabekir (Ümraniye),Mehmet Akif (Ümraniye),Otobüs,Ümraniye 5,4
+Mehmet Akif (Ümraniye),Yukarı Dudullu,Otobüs,Ümraniye 5,4
+Yukarı Dudullu,Dudullu,Otobüs,Ümraniye 5,4
+Necip Fazıl,Aşağı Dudullu,Otobüs,Ümraniye 6,4
+Aşağı Dudullu,Yeni Sanayi (Ümraniye),Otobüs,Ümraniye 6,4
+Gaziosmanpaşa,Merkez (Gaziosmanpaşa),Otobüs,Gaziosmanpaşa 3,4
+Merkez (Gaziosmanpaşa),Yenimahalle (Gaziosmanpaşa),Otobüs,Gaziosmanpaşa 3,4
+Yenimahalle (Gaziosmanpaşa),Bağlarbaşı (Gaziosmanpaşa),Otobüs,Gaziosmanpaşa 3,4
+Bağlarbaşı (Gaziosmanpaşa),Mevlana (Gaziosmanpaşa),Otobüs,Gaziosmanpaşa 3,4
+Mevlana (Gaziosmanpaşa),Hürriyet (Gaziosmanpaşa),Otobüs,Gaziosmanpaşa 3,4
+Hürriyet (Gaziosmanpaşa),Fevzi Çakmak (Gaziosmanpaşa),Otobüs,Gaziosmanpaşa 3,4
+Fevzi Çakmak (Gaziosmanpaşa),Karadeniz Mahallesi,Otobüs,Gaziosmanpaşa 3,4
 Kadıköy,Eminönü,Vapur,Kadıköy-Eminönü,25
 Kadıköy,Karaköy,Vapur,Kadıköy-Karaköy,20
 Kadıköy,Beşiktaş,Vapur,Kadıköy-Beşiktaş,20
@@ -320,6 +1030,23 @@ Vezneciler,Beyazıt,Yürüme,,5
 Kadıköy,Söğütlüçeşme,Yürüme,,15
 Zincirlikuyu,Gayrettepe,Yürüme,,8
 Tünel,Şişhane,Yürüme,,3
+Kabataş,Kadıköy,Vapur,Kabataş-Kadıköy,20
+Kartal,Büyükada,Vapur,Kartal-Adalar,30
+Esenyurt Meydan,Avcılar Merkez,Otobüs,Esenyurt,12
+Sancaktepe,Sultanbeyli,Otobüs,Sultanbeyli,10
+Osmanbey,Nişantaşı,Yürüme,,7
+Nişantaşı,Maçka,Yürüme,,8
+Taksim,Cihangir,Yürüme,,8
+Taksim,Harbiye,Yürüme,,7
+Harbiye,Taşkışla,Yürüme,,3
+Şişhane,Galata,Yürüme,,5
+Karaköy,Galata,Yürüme,,7
+Sultanahmet,Kumkapı,Yürüme,,12
+Seyrantepe,Vadistanbul,Yürüme,,5
+Kadıköy,Haydarpaşa,Yürüme,,10
+Moda,Kalamış,Yürüme,,15
+Kasımpaşa,Şişhane,Yürüme,,12
+Vezneciler,Saraçhane,Yürüme,,8
 Taşkışla,Taksim,Yürüme,,5
 Bakırköy,Bakırköy İDO,Yürüme,,8
 Bakırköy,İncirli,Yürüme,,20

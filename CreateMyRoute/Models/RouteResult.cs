@@ -1,4 +1,4 @@
-using System.Text;
+//bulunan bir rotanın kendisi. Algoritma bir yol bulunca sonucu bu sınıfa koyar; sayfa da ekranda gösterdiği her şeyi buradan alır.
 
 namespace CreateMyRoute.Models
 {
@@ -23,15 +23,22 @@ namespace CreateMyRoute.Models
         // Aktarmalarda geçen süre de eklenmiş, gerçeğe yakın toplam
         public int EstimatedMinutes => TotalMinutes + TransferCount * TransferMinutes;
 
-        // Art arda iki adımın hattı farklıysa bir aktarma yapılmış demektir
+        // Aktarma = araçtan inip farklı hatta bir araca binmek. Yürüme hat sayılmaz
+        // (Dijkstra'daki ceza kuralıyla aynı): M2 → yürü → T1 = 1 aktarma, yürü → Marmaray = 0.
         public int TransferCount
         {
             get
             {
                 int count = 0;
-                for (int i = 1; i < Steps.Count; i++)
-                    if (Steps[i].Line != Steps[i - 1].Line)
+                string? lastLine = null;   // en son binilen aracın hattı
+                foreach (var s in Steps)
+                {
+                    if (s.Line == "")
+                        continue;          // yürüme
+                    if (lastLine != null && s.Line != lastLine)
                         count++;
+                    lastLine = s.Line;
+                }
                 return count;
             }
         }
@@ -46,10 +53,6 @@ namespace CreateMyRoute.Models
 
         // Aynı rotayı iki strateji bulursa birini elemek için
         public string Signature => string.Join(";", Steps.Select(s => $"{s.From}>{s.To}>{s.Line}"));
-
-        public string Summary =>
-            $"{Label}: ~{EstimatedMinutes} dk, {TransferCount} aktarma, {StopCount} durak, " +
-            $"{VehicleTypeCount} araç türü, {WalkingMinutes} dk yürüme, %{RailPercent} raylı, {FerryMinutes} dk vapur";
 
         public static bool IsRail(string vehicle) => RailVehicles.Contains(vehicle);
 
@@ -80,18 +83,6 @@ namespace CreateMyRoute.Models
                 }
             }
             return legs;
-        }
-
-        public override string ToString()
-        {
-            if (Steps.Count == 0)
-                return "Başlangıç ve varış aynı.";
-
-            var sb = new StringBuilder(Steps[0].From);
-            foreach (var s in Steps)
-                sb.Append($" →({(s.Line == "" ? s.Vehicle : s.Line)}) {s.To}");
-            sb.Append($" | {StopCount} durak, {TotalMinutes} dk, {TransferCount} aktarma");
-            return sb.ToString();
         }
     }
 }
