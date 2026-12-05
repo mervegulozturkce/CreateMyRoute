@@ -2,10 +2,8 @@
   <Folder Name="/Solution Items/">
     <File Path="README.md" />
   </Folder>
-  <Folder Name="/tools/">
-    <File Path="tools/gen.py" />
-  </Folder>
   <Project Path="CreateMyRoute/CreateMyRoute.csproj" />
   <Project Path="CreateMyRoute.Tests/CreateMyRoute.Tests.csproj" />
   <Project Path="CreateMyRoute.Benchmarks/CreateMyRoute.Benchmarks.csproj" />
+  <Project Path="tools/CreateMyRoute.DataGen/CreateMyRoute.DataGen.csproj" />
 </Solution>

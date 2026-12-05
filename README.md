@@ -13,6 +13,8 @@
 
 **Yapay zekâ (isteğe bağlı):** Listede olmayan bir yer yazılınca en yakın durağı Gemini'ye sorar. Anahtar koda yazılmaz; **User Secrets**'ta `Gemini:ApiKey1` adıyla durur (projeye sağ tık → *Manage User Secrets*). Anahtar yoksa uygulama yapay zekâ olmadan çalışır.
 
+**Durak / bağlantı verisini yeniden üretmek:** Hatlar `tools/CreateMyRoute.DataGen/IstanbulLines.cs` dosyasında. Yeni hat ekledikten sonra depo kökünde `dotnet run --project tools/CreateMyRoute.DataGen` çalıştırılır; program bütün durakların birbirine bağlı olduğunu kontrol edip `CreateMyRoute/Data/duraklar.csv` ve `baglantilar.csv` dosyalarını yeniden yazar. Projenin tamamı C#; başka dil yok.
+
 **Canlı veri:** İnternet bağlantısı gerekir; anahtar gerekmez. Kaynaklara ulaşılamazsa uygulama canlı bilgi olmadan çalışmaya devam eder.
 
 ## Özellikler
@@ -38,7 +40,7 @@
 | `Models/` | `Connection`, `RouteResult`, `RouteLeg`, `RouteQuery`, `Place`... |
 | `Pages/` | `Index` (arama formu), `Result` (rota kartları) |
 | `Data/` | `duraklar.csv`, `baglantilar.csv`, `yerler.csv`, `semtler.csv` |
-| `tools/gen.py` | Durak ve bağlantı CSV'lerini üreten Python betiği |
+| `tools/CreateMyRoute.DataGen/` | Durak ve bağlantı CSV'lerini üreten program (hat listeleri `IstanbulLines.cs`'te) |
 | `CreateMyRoute.Tests/` | Birim testleri (xUnit, 99 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
@@ -48,7 +50,7 @@ Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçind
 
 | Kaynak | Ne için | Nasıl |
 |---|---|---|
-| [İBB Açık Veri: Minibüs Hatları](https://data.ibb.gov.tr) | Minibüs güzergâhları | `tools/gen.py` ile CSV'ye eklendi |
+| [İBB Açık Veri: Minibüs Hatları](https://data.ibb.gov.tr) | Minibüs güzergâhları | `IstanbulLines.cs`'e eklendi, `CreateMyRoute.DataGen` ile CSV'ye yazıldı |
 | [Metro İstanbul: Sefer Durumları](https://www.metro.istanbul) | Kapalı hat ve istasyonlar | Her aramada, 10 dk önbellek |
 | [Şehir Hatları: Duyurular](https://sehirhatlari.istanbul/tr/duyurular) | İptal edilen vapur hatları | Her aramada, 10 dk önbellek |
 | [İBB Trafik İndeksi](https://data.ibb.gov.tr/dataset/trafik-indeks-degeri-web-servisi) | Canlı yoğunluk puanı | Her aramada, 5 dk önbellek |
