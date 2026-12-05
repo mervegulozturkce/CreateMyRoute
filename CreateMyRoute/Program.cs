@@ -2,7 +2,7 @@
 // Program.cs — uygulamanın başlangıcı
 // İçindekiler:
 //   - Servislerin kaydı: graf, Trie, StopIndex, planlayıcılar, favoriler, gezi yerleri, semtler
-//   - Canlı veri servisleri: Metro İstanbul, Şehir Hatları, İBB trafik, yapay zekâ
+//   - Canlı veri servisleri: Metro İstanbul, Şehir Hatları, İETT, İBB trafik, yapay zekâ
 //   - Açılışta grafın yüklenmesi ve web uygulamasının ayarları
 // ============================================================
 // bu uygulamada iki sıralama algoritması =>merge sort-quick sort
@@ -86,6 +86,15 @@ builder.Services.AddHttpClient(FerryStatusService.HttpClientName, c =>
     c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0");
 });
 builder.Services.AddSingleton<FerryStatusService>();
+
+// İETT'nin bugünkü duyuruları (otobüs / metrobüs: çalışmayan hat, kapalı hat parçası, uğranmayan durak).
+// Liste + duyuru sayfaları okunduğu için 10 sn
+builder.Services.AddHttpClient(IettStatusService.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(10);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0");
+});
+builder.Services.AddSingleton<IettStatusService>();
 
 // İBB'nin canlı trafik indeksi (otobüs, minibüs, dolmuş süreleri trafiğe göre uzar)
 builder.Services.AddHttpClient(TrafficService.HttpClientName, c =>

@@ -1,0 +1,199 @@
+// ============================================================
+// IettStatusTests.cs — İETT duyurularının okunması ve hat parçası kapanışları
+// İçindekiler:
+//   - RemoveLineSegment / CloseLineAt / WithLineClosures: hattın sadece bir parçası kapanır, asıl graf bozulmaz
+//   - Analyze: gerçek İETT duyuru metinlerinden (Ekim 2026) kapanacak hat, hat parçası ve durak
+//   - IsActiveNow / Hours: duyurudaki saat aralığı
+//   - ReadList / ReadDetail: İETT sitesinin HTML'inden liste ve duyuru metni
+// ============================================================
+using CreateMyRoute.Algorithms;
+using CreateMyRoute.DataStructures;
+using CreateMyRoute.Services;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace CreateMyRoute.Tests
+{
+    public class LineClosureTests
+    {
+        // P ─98E─ Q ─98E─ R ─98E─ S, ayrıca Q ─M9─ R (başka hat)
+        private static Graph BusGraph()
+        {
+            var g = new Graph();
+            foreach (var s in new[] { "P", "Q", "R", "S" })
+                g.AddStop(s);
+            TestData.Add(g, "P", "Q", "Otobüs", "98E", 2);
+            TestData.Add(g, "Q", "R", "Otobüs", "98E", 2);
+            TestData.Add(g, "R", "S", "Otobüs", "98E", 2);
+            TestData.Add(g, "Q", "R", "Metro", "M9", 5);
+            return g;
+        }
+
+        [Fact]
+        public void RemoveLineSegment_SadeceO_ParçaKapanır()
+        {
+            var g = BusGraph();
+
+            Assert.True(g.RemoveLineSegment("98E", "Q", "S"));
+
+            Assert.Contains(g.GetNeighbors("P"), c => c.Line == "98E");            // P–Q çalışıyor
+            Assert.DoesNotContain(g.GetNeighbors("R"), c => c.Line == "98E");      // Q–R–S yok
+            Assert.Contains(g.GetNeighbors("Q"), c => c.Line == "M9");             // başka hat etkilenmez
+            Assert.Equal(2, g.ConnectionCount);
+        }
+
+        [Fact]
+        public void RemoveLineSegment_DurakHattaDeğilse_HiçbirŞeyDeğişmez()
+        {
+            var g = BusGraph();
+
+            Assert.False(g.RemoveLineSegment("98E", "P", "Yok"));
+            Assert.False(g.RemoveLineSegment("M9", "P", "S"));   // M9 P'ye uğramıyor
+            Assert.Equal(4, g.ConnectionCount);
+        }
+
+        [Fact]
+        public void CloseLineAt_HatDurağaUğramaz_KomşularBirleştirilmez()
+        {
+            var g = BusGraph();
+
+            g.CloseLineAt("98E", "Q");
+
+            Assert.DoesNotContain(g.GetNeighbors("Q"), c => c.Line == "98E");
+            Assert.DoesNotContain(g.GetNeighbors("P"), c => c.To == "R");   // süresi bilinmeyen bağlantı uydurulmaz
+            Assert.Contains(g.GetNeighbors("Q"), c => c.Line == "M9");
+        }
+
+        [Fact]
+        public void WithLineClosures_KopyayaUygulanır_AsılGrafBozulmaz()
+        {
+            var g = BusGraph();
+
+            var closed = g.WithLineClosures(new[] { ("98E", "P", "Q") }, new[] { ("98E", "S") });
+
+            Assert.Null(Dijkstra.FindFastest(closed, "P", "S"));
+            Assert.NotNull(Dijkstra.FindFastest(g, "P", "S"));
+            Assert.Same(g, g.WithLineClosures(Array.Empty<(string, string, string)>(), Array.Empty<(string, string)>()));
+        }
+    }
+
+    public class IettStatusTests
+    {
+        private static IettStatusService Service(Graph g) => new(null!, g, NullLogger<IettStatusService>.Instance);
+
+        // Gerçek duyuru (30 Ekim 2026, İstanbul Maratonu) — metrobüs hattımız 34'ün bir parçası kapanır
+        private const string Marathon =
+            "1 Kasım 2026 Pazar günü düzenlenecek olan Türkiye İş Bankası 48. İstanbul Maratonu nedeniyle, 15 Temmuz Şehitler Köprüsü, " +
+            "03.00–15.00 saatleri arasında araç trafiğine kapatılacaktır. Metrobüs araçlarımız Maraton boyunca Zincirlikuyu – Söğütlüçeşme " +
+            "istasyonları arasında hizmet veremeyecektir. Bu kapsamda metrobüs seferlerimiz; Söğütlüçeşme yönünde: Beylikdüzü Son Durak – " +
+            "Mecidiyeköy istasyonları arasında, Beylikdüzü yönünde: Zincirlikuyu – Beylikdüzü Son Durak istasyonları arasında hizmet verecektir.";
+
+        [Fact]
+        public void Metrobüs_İkiİstasyonArasıKapanır_GerisiÇalışır()
+        {
+            var effects = Service(TestData.RealGraph).Analyze(Marathon);
+
+            Assert.Equal(new[] { ("34", "Zincirlikuyu", "Söğütlüçeşme") }, effects.Segments);
+            Assert.Empty(effects.Lines);   // "hizmet verecektir" cümlesi hattı kapatmaz
+
+            var closed = TestData.RealGraph.WithLineClosures(effects.Segments, effects.Stops);
+            Assert.DoesNotContain(closed.GetNeighbors("Zincirlikuyu"), c => c.Line == "34" && c.To == "Burhaniye");
+            Assert.Contains(closed.GetNeighbors("Zincirlikuyu"), c => c.Line == "34" && c.To == "Mecidiyeköy");
+        }
+
+        [Fact]
+        public void GüzergahDışı_VeUğranmayanDurak_HatlaraUygulanır()
+        {
+            var g = new Graph();
+            foreach (var s in new[] { "Talatpaşa Bulvarı", "Ara", "İncirli (E-5)", "Bezmialem Dragos Hastanesi", "Son" })
+                g.AddStop(s);
+            TestData.Add(g, "Talatpaşa Bulvarı", "Ara", "Otobüs", "98E", 2);
+            TestData.Add(g, "Ara", "İncirli (E-5)", "Otobüs", "98E", 2);
+            TestData.Add(g, "Son", "Bezmialem Dragos Hastanesi", "Otobüs", "16D", 2);
+
+            // Gerçek duyurulardan (28 ve 23 Ekim 2026)
+            var detour = Service(g).Analyze(
+                "98E\nBakırköy yönünde Talatpaşa Bulvarı durağından güzergâh dışına çıkılarak dönüş yönündeki İncirli (E-5) durağından güzergâha girilecektir.");
+            var skip = Service(g).Analyze(
+                "16D HATTI Cemil Topuzlu Caddesi'nin kapatılması nedeniyle hattımız alternatif güzergâh üzerinden hizmet verecektir. " +
+                "Bezmialem Dragos Hastanesi durağı hizmet dışı kalacaktır.");
+
+            Assert.Equal(new[] { ("98E", "Talatpaşa Bulvarı", "İncirli (E-5)") }, detour.Segments);
+            Assert.Equal(new[] { ("16D", "Bezmialem Dragos Hastanesi") }, skip.Stops);
+            Assert.Empty(detour.Lines);
+            Assert.Empty(skip.Lines);
+        }
+
+        [Fact]
+        public void HatHizmetVeremeyecek_HatKapanır_TarihlerHatSanılmaz()
+        {
+            var g = new Graph();
+            g.AddStop("X");
+            g.AddStop("Y");
+            TestData.Add(g, "X", "Y", "Otobüs", "20", 5);
+            TestData.Add(g, "X", "Y", "Otobüs", "15D", 5);
+            TestData.Add(g, "X", "Y", "Otobüs", "500T", 5);
+
+            var effects = Service(g).Analyze(
+                "20 Eylül 2026 Pazar günü yarış nedeniyle bazı yollar kapatılacaktır. " +
+                "11ÇB, 15D, 20 ve 136Z hatlarımız: · Yarış güzergâhında uygulanacak trafik düzenlemesi nedeniyle hizmet veremeyecektir. " +
+                "E-3, 500T ve 622 hatlarımız: · 15 Temmuz Şehitler Köprüsü'nü kullanarak seferlerine devam edecektir.");
+
+            Assert.Equal(new[] { "15D", "20" }, effects.Lines);   // 500T devam ediyor; "20 Eylül" tarih, hat değil
+        }
+
+        [Fact]
+        public void BizimVerimizdeOlmayanHat_HiçbirŞeyKapatmaz()
+        {
+            var effects = Service(TestData.RealGraph).Analyze(
+                "11ÇB, 15D ve 136Z hatlarımız yarış nedeniyle hizmet veremeyecektir.");
+
+            Assert.Empty(effects.Lines);
+            Assert.Empty(effects.Applied);
+        }
+
+        [Theory]
+        [InlineData("18.00–20.00 saatleri arasında", 19, true)]
+        [InlineData("18.00–20.00 saatleri arasında", 21, false)]
+        [InlineData("saat 10.00’dan etkinlik bitimine kadar", 9, false)]
+        [InlineData("saat 10.00’dan etkinlik bitimine kadar", 23, true)]
+        [InlineData("saat belirtilmemiş, bütün gün", 3, true)]
+        [InlineData("17.10.2026 Cumartesi gününden itibaren", 3, true)]   // tarih saat sanılmaz
+        public void IsActiveNow_SaatAralığınaBakar(string text, int hour, bool expected)
+        {
+            Assert.Equal(expected, IettStatusService.IsActiveNow(text, TimeSpan.FromHours(hour)));
+        }
+
+        [Fact]
+        public void Hours_EkrandaGösterilecekSaatler()
+        {
+            Assert.Equal("03.00–15.00", IettStatusService.Hours(Marathon));
+            Assert.Null(IettStatusService.Hours("Saat yok."));
+        }
+
+        [Fact]
+        public void ReadList_VeReadDetail_SiteninHtmlYapısınıOkur()
+        {
+            string list = """
+                <a class="mini-news-row" href="/Announcement/Detail/3347" style="color: #000000;">
+                    <div class="date">
+                        30 Ekim 2026
+                    </div>
+                    <div class="info">
+                        T&#252;rkiye İş Bankası 48. İstanbul Maratonu
+                    </div>
+                </a>
+                """;
+            string detail = """
+                <div class="news-detail-date"><time>28 Ekim 2026</time></div>
+                <div class="news-detail-entry"><p>Sayın Yolcularımız,<br/><br/>98E Bakırköy yönünde &#252;st ge&#231;it.</p></div>
+                <div class="share-content">Paylaş</div>
+                """;
+
+            Assert.Equal(new[] { (3347, "Türkiye İş Bankası 48. İstanbul Maratonu") }, IettStatusService.ReadList(list));
+            var (published, body) = IettStatusService.ReadDetail(detail);
+            Assert.Equal(new DateTime(2026, 10, 28), published);
+            Assert.Contains("98E Bakırköy yönünde üst geçit.", body);
+            Assert.DoesNotContain("Paylaş", body);
+        }
+    }
+}

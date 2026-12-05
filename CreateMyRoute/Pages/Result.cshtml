@@ -132,6 +132,37 @@
     </div>
 }
 
+@if (Model.Iett.Notices.Count > 0)
+{
+    <div class="alert alert-info py-2">
+        <div class="mb-1"><strong>🚌 İETT bugünkü duyurular</strong> <span class="small text-muted">(@Model.Iett.CheckedAt.ToString("HH:mm") itibarıyla)</span></div>
+        <ul class="mb-0 small">
+            @foreach (var notice in Model.Iett.Notices)
+            {
+                <li>
+                    <a href="@notice.Url" target="_blank" rel="noopener">@notice.Title</a>
+                    @if (notice.Hours != null)
+                    {
+                        <span class="text-muted">(@notice.Hours)</span>
+                    }
+                    @if (notice.Applied.Count == 0)
+                    {
+                        <span class="text-muted">(duyurudaki hat / duraklar bizim verimizde yok, rotalar değişmedi; duyuruyu kontrol et)</span>
+                    }
+                    else if (!notice.ActiveNow)
+                    {
+                        <span class="text-muted">(şu an geçerli değil; saatleri gelince rotalarda uygulanır)</span>
+                    }
+                    else
+                    {
+                        <span class="badge text-bg-danger">Rotalarda kullanılmadı: @string.Join("; ", notice.Applied)</span>
+                    }
+                </li>
+            }
+        </ul>
+    </div>
+}
+
 @if (Model.Error != null)
 {
     <div class="alert alert-danger">@Model.Error</div>

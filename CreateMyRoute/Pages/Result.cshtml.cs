@@ -4,7 +4,7 @@
 //   - OnGetAsync: rotaları, gezi yeri önerilerini ve gezi rotasını hesaplar
 //   - OnPostUndo / OnPostRedo: arama geçmişinde geri al / yinele
 //   - OnPostSaveAsync: rotayı favorilere ekler
-//   - LoadStatusAsync: Metro İstanbul, Şehir Hatları ve İBB trafik verisini alır
+//   - LoadStatusAsync: Metro İstanbul, Şehir Hatları, İETT ve İBB trafik verisini alır
 //   - Network: kapanışlar ve trafik uygulanmış graf
 //   - LoadHistory / SaveHistory: arama geçmişini oturumda saklar
 // ============================================================
@@ -25,6 +25,7 @@ namespace CreateMyRoute.Pages
         Graph graph,
         MetroStatusService metroStatus,
         FerryStatusService ferryStatus,
+        IettStatusService iettStatus,
         TrafficService trafficService) : PageModel
     {
         private const string HistoryKey = "SearchHistory";
@@ -64,10 +65,13 @@ namespace CreateMyRoute.Pages
         // Şehir Hatları'nın bugünkü duyuruları: tamamen iptal edilen vapur hatları rotalarda kullanılmaz
         public FerryStatus Ferry { get; private set; } = FerryStatus.Unknown;
 
+        // İETT'nin bugünkü duyuruları: çalışmayan hatlar, hat parçaları ve uğranmayan duraklar rotalarda kullanılmaz
+        public IettStatus Iett { get; private set; } = IettStatus.Unknown;
+
         // İBB'nin canlı trafik indeksi: otobüs, minibüs ve dolmuş süreleri buna göre uzar
         public TrafficStatus Traffic { get; private set; } = TrafficStatus.Unknown;
 
-        public bool HasClosures => Metro.HasClosures || Ferry.ClosedLines.Count > 0;
+        public bool HasClosures => Metro.HasClosures || Ferry.ClosedLines.Count > 0 || Iett.HasClosures;
 
         public async Task<IActionResult> OnGetAsync()
         {
@@ -91,7 +95,7 @@ namespace CreateMyRoute.Pages
             }
             Places = selected.Select(p => p.Name).ToList();
 
-            // Metro İstanbul'un ve Şehir Hatları'nın kapalı dediği hat ve istasyonlar uygulanmış graf
+            // Metro İstanbul'un, Şehir Hatları'nın ve İETT'nin kapalı dediği hat ve duraklar uygulanmış graf
             await LoadStatusAsync();
             var network = Network();
 
@@ -146,20 +150,23 @@ namespace CreateMyRoute.Pages
             return LocalRedirect(ResultLinks.For(query ?? Query));   // gidilecek yer yoksa olduğu yerde kal
         }
 
-        // İki kaynağa aynı anda sorulur (önbellekteyse ikisi de hemen döner)
+        // Bütün kaynaklara aynı anda sorulur (önbellekteyse ikisi de hemen döner)
         private async Task LoadStatusAsync()
         {
             var metro = metroStatus.GetAsync();
             var ferry = ferryStatus.GetAsync();
+            var iett = iettStatus.GetAsync();
             var traffic = trafficService.GetAsync();
             Metro = await metro;
             Ferry = await ferry;
+            Iett = await iett;
             Traffic = await traffic;
         }
 
         // Bu aramanın grafı: bildirilen kapanış varsa kapanışlar uygulanmış kopya, yoksa asıl graf
         private Graph Network() =>
-            graph.WithClosures(Metro.ClosedLines.Concat(Ferry.ClosedLines).ToList(), Metro.ClosedStops)
+            graph.WithClosures(Metro.ClosedLines.Concat(Ferry.ClosedLines).Concat(Iett.ClosedLines).ToList(), Metro.ClosedStops)
+                 .WithLineClosures(Iett.ClosedSegments, Iett.SkippedStops)
                  .WithTraffic(Traffic.Factor);
 
         private SearchHistory LoadHistory() => SearchHistory.FromJson(HttpContext.Session.GetString(HistoryKey));

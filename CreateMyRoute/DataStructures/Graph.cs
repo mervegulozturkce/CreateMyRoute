@@ -4,6 +4,7 @@
 //   - Kurma: AddStop, AddConnection (her bağlantı iki yönlü eklenir)
 //   - Okuma: HasStop, GetNeighbors, GetLines
 //   - Kapanışlar (dinamik kenar kaldırma): WithClosures, RemoveLine, CloseStop
+//   - Hat parçası kapanışları (İETT): WithLineClosures, RemoveLineSegment, CloseLineAt, RemoveLink
 //   - Canlı trafik: WithTraffic (otobüs / minibüs / dolmuş sürelerini uzatır)
 //   - Clone: aramaya özel kopya (ortak graf bozulmasın)
 // ============================================================
@@ -74,6 +75,23 @@ namespace CreateMyRoute.DataStructures
             return copy;
         }
 
+        // Hat parçası kapanışları uygulanmış graf (İETT duyuruları). Yoksa grafın kendisi döner.
+        // segments: hat bu iki durak arasında çalışmıyor; lineStops: hat bu durağa uğramıyor.
+        // Zaman: O(V + E) kopya + her kapanış için O(V + E)
+        public Graph WithLineClosures(IEnumerable<(string Line, string From, string To)> segments,
+                                      IEnumerable<(string Line, string Stop)> lineStops)
+        {
+            if (!segments.Any() && !lineStops.Any())
+                return this;
+
+            var copy = Clone();
+            foreach (var (line, from, to) in segments)
+                copy.RemoveLineSegment(line, from, to);
+            foreach (var (line, stop) in lineStops)
+                copy.CloseLineAt(line, stop);
+            return copy;
+        }
+
         // Trafik uygulanmış graf: otobüs, minibüs ve dolmuş süreleri factor ile çarpılır (factor 1,4 → 20 dk 28 dk olur).
         // Bağlantı nesneleri ortak grafla paylaşıldığı için değiştirilmez, karayolu bağlantıları için yenisi oluşturulur.
         // Zaman: O(V + E)
@@ -117,6 +135,43 @@ namespace CreateMyRoute.DataStructures
             ConnectionCount -= removed / 2;   // her bağlantı iki yönde saklanıyor
         }
 
+        // Hattın iki durak arasındaki parçası kapalı ("Zincirlikuyu – Söğütlüçeşme arasında hizmet veremeyecek").
+        // Hattın kendi bağlantıları üzerinde BFS ile from'dan to'ya giden yol bulunur, yoldaki bağlantılar silinir.
+        // Hattın geri kalanı çalışmaya devam eder. Yol yoksa (durak o hatta değil) hiçbir şey değişmez. O(V + E)
+        public bool RemoveLineSegment(string line, string from, string to)
+        {
+            if (from == to || !HasStop(from) || !HasStop(to))
+                return false;
+
+            var previous = new Dictionary<string, string> { [from] = from };
+            var queue = new Queue<string>();
+            queue.Enqueue(from);
+            while (queue.Count > 0 && !previous.ContainsKey(to))
+            {
+                string stop = queue.Dequeue();
+                foreach (var c in _adjacency[stop])
+                    if (c.Line == line && previous.TryAdd(c.To, stop))
+                        queue.Enqueue(c.To);
+            }
+            if (!previous.ContainsKey(to))
+                return false;
+
+            for (string stop = to; stop != from; stop = previous[stop])
+                RemoveLink(line, previous[stop], stop);
+            return true;
+        }
+
+        // Hat bu durağa uğramıyor: hattın bu duraktaki bağlantıları silinir, diğer hatlar durmaya devam eder.
+        // CloseStop'tan farkı: komşular birbirine bağlanmaz, çünkü otobüs başka yoldan gider ve o yolun süresi bilinmiyor
+        // (tahmin edilmez). O(d), d = durağın bağlantı sayısı
+        public void CloseLineAt(string line, string stop)
+        {
+            if (!_adjacency.TryGetValue(stop, out var list))
+                return;
+            foreach (var c in list.Where(c => c.Line == line).ToList())
+                RemoveLink(line, stop, c.To);
+        }
+
         // Durak kapalı: araçlar durmadan geçer. O(d²), d = durağın bağlantı sayısı
         // 1) Durağa giren ve çıkan araç bağlantıları silinir: orada binilemez, inilemez.
         // 2) Aynı hattın iki komşusu birbirine bağlanır: Şişhane → Osmanbey (M2), süreler toplanır.
@@ -152,6 +207,14 @@ namespace CreateMyRoute.DataStructures
                         });
                     }
             }
+        }
+
+        // a ile b arasındaki hat bağlantısını iki yönde de siler
+        private void RemoveLink(string line, string a, string b)
+        {
+            int removed = _adjacency[a].RemoveAll(c => c.To == b && c.Line == line);
+            _adjacency[b].RemoveAll(c => c.To == a && c.Line == line);
+            ConnectionCount -= removed;
         }
     }
 }
