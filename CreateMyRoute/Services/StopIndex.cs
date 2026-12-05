@@ -24,13 +24,7 @@ namespace CreateMyRoute.Services
 
             _sorted = entries.Select(e => (e.Key, e.Value)).ToList();
             Sorting.QuickSort(_sorted, (a, b) => string.CompareOrdinal(a.Key, b.Key));   // O(n log n), bir kez
-
-            // Sadece gerçek durak adları (anahtarı kendi adından gelenler), alfabetik
-            Names = _sorted.Where(x => x.Key == Trie.Normalize(x.Name)).Select(x => x.Name).ToList();
         }
-
-        // Alfabetik sıralı durak adları (ekrandaki listeler için)
-        public IReadOnlyList<string> Names { get; }
 
         // O(log n): bulunamazsa null
         public string? Resolve(string input)

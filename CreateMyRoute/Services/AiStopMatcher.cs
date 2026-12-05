@@ -7,19 +7,23 @@
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CreateMyRoute.DataStructures;
 
 namespace CreateMyRoute.Services
 {
     // Listemizde olmayan bir yer yazılınca ("Vadistanbul AVM") yapay zekâya
-    // "bizim duraklarımızdan hangisi buna en yakın?" diye sorar.
-    // AI sadece isim eşleştirir; rotayı yine kendi grafımız ve algoritmalarımız bulur.
+    // "buna en yakın istasyon hangisi?" diye sorar, cevabı kendi durak listemizde arar.
+    // AI sadece isim söyler; rotayı yine kendi grafımız ve algoritmalarımız bulur.
     // API key yoksa hiç çalışmaz, uygulama eskisi gibi devam eder.
-    public class AiStopMatcher(IHttpClientFactory httpClientFactory, IConfiguration configuration, StopIndex stops)
+    //
+    // Token tasarrufu: durak listesini (791 ad, ~4.100 token) AI'a göndermiyoruz; kısa soru ~55 token.
+    // AI'ın verdiği adı listemize biz çeviriyoruz (binary search, olmazsa Trie).
+    public class AiStopMatcher(IHttpClientFactory httpClientFactory, IConfiguration configuration, StopIndex stops, Trie trie)
     {
         public const string HttpClientName = "Gemini";
 
-        // Sırayla denenir: ilki yoğunsa (503) yedeğe geçilir
+        // Sırayla denenir: ilki yoğunsa (503) ya da kotası dolduysa (429) yedeğe geçilir
         private static readonly string[] Models = { "gemini-3.5-flash-lite", "gemini-3.5-flash" };
 
         // Aynı yer için AI'a tekrar tekrar sorulmasın: normalize edilmiş ad → bulunan durak (null = bulunamadı)
@@ -41,22 +45,48 @@ namespace CreateMyRoute.Services
 
             string? answer = await AskAsync(BuildPrompt(placeName.Trim()));
 
-            // AI'ın cevabı ancak bizim listemizde varsa kabul edilir (binary search ile kontrol)
-            string? stop = answer == null ? null : stops.Resolve(answer.Trim().Trim('"', '.', '*'));
+            // AI'ın cevabı ancak bizim listemizde varsa kabul edilir
+            string? stop = answer == null ? null : ToStop(answer);
 
             if (answer != null)          // AI cevap verdiyse (bulsa da bulmasa da) sonucu hatırla
                 _cache[key] = stop;
             return stop;
         }
 
-        private string BuildPrompt(string placeName) =>
+        private static string BuildPrompt(string placeName) =>
             $"""
-            İstanbul'da "{placeName}" adlı yere toplu taşımayla gitmek için en yakın durak aşağıdaki listeden hangisi?
-            Sadece listedeki durak adını, listede yazdığı gibi yaz; başka hiçbir şey yazma.
-            Yer İstanbul'da değilse ya da listede yakın bir durak yoksa sadece YOK yaz.
-
-            Duraklar: {string.Join(", ", stops.Names)}
+            İstanbul'daki "{placeName}" için en yakın raylı sistem istasyonu, metrobüs durağı ya da vapur iskelesi hangisi?
+            Cümle kurma, açıklama yapma; sadece adını yaz, örneğin: Kadıköy. Bilmiyorsan ya da yer İstanbul'da değilse YOK yaz.
             """;
+
+        // AI'ın cevabını bizim durak adımıza çevirir. Örnekler:
+        // "Seyrantepe" → Seyrantepe (binary search ile birebir)
+        // "**Florya (Marmaray)** istasyonu" → Florya
+        // "Davutpaşa-Yıldız Teknik Üniversitesi" → listede yok → ilk kelimeyle Trie önerisi: Davutpaşa-YTÜ
+        private string? ToStop(string answer)
+        {
+            string text = answer.Trim();
+            var bold = Regex.Match(text, @"\*\*(.+?)\*\*");
+            if (bold.Success)
+                text = bold.Groups[1].Value;                                  // kalın yazılan ad
+            text = text.Split('\n')[0];
+            text = Regex.Replace(text, @"\(.*?\)", "");                       // parantez içi: (Marmaray)
+            text = Regex.Replace(text, @"\s+(metro\s+|tramvay\s+)?(istasyonu|durağı|iskelesi)\b.*$", "", RegexOptions.IgnoreCase);
+            text = text.Trim().Trim('"', '\'', '.', '*').Trim();
+
+            if (text.Length == 0 || text.Equals("YOK", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            string? stop = stops.Resolve(text);
+            if (stop != null)
+                return stop;
+
+            // Kısa bir adsa (cümle değilse) ilk kelimesiyle başlayan durağı dene
+            string[] words = text.Split(' ', '-', StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length > 4)
+                return null;
+            return trie.StartsWith(words[0], 1).Select(stops.Resolve).FirstOrDefault(s => s != null);
+        }
 
         // Gemini'ye sorar, metin cevabı döner; hata / zaman aşımı / boş cevapta null
         private async Task<string?> AskAsync(string prompt)
@@ -64,20 +94,26 @@ namespace CreateMyRoute.Services
             var body = new
             {
                 contents = new[] { new { parts = new[] { new { text = prompt } } } },
-                generationConfig = new { temperature = 0, maxOutputTokens = 1024 }
+                generationConfig = new { temperature = 0, maxOutputTokens = 64 }   // cevap tek bir ad: uzun cevaba izin verme
             };
             string json = JsonSerializer.Serialize(body);
             var client = httpClientFactory.CreateClient(HttpClientName);
 
             foreach (var model in Models)
             {
-                string url = $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={ApiKey}";
+                string url = $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent";
                 try
                 {
-                    using var response = await client.PostAsync(url, new StringContent(json, Encoding.UTF8, "application/json"));
+                    // Anahtar adreste değil başlıkta gider: adresler loglara düşebilir
+                    using var request = new HttpRequestMessage(HttpMethod.Post, url)
+                    {
+                        Content = new StringContent(json, Encoding.UTF8, "application/json")
+                    };
+                    request.Headers.Add("x-goog-api-key", ApiKey);
+                    using var response = await client.SendAsync(request);
 
-                    if (response.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable)
-                        continue;   // model yoğun, yedeği dene
+                    if (response.StatusCode is System.Net.HttpStatusCode.ServiceUnavailable or System.Net.HttpStatusCode.TooManyRequests)
+                        continue;   // model yoğun ya da bu modelin kotası doldu, yedeği dene
                     if (!response.IsSuccessStatusCode)
                         return null;   // key hatalı, kota doldu vb.: AI'sız devam
 

@@ -1,3 +1,4 @@
+using CreateMyRoute.DataStructures;
 using CreateMyRoute.Models;
 using CreateMyRoute.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +11,10 @@ namespace CreateMyRoute.Pages
         TourPlanner tourPlanner,
         StopIndex stops,
         PlaceStore places,
-        FavoriteStore favorites) : PageModel
+        FavoriteStore favorites,
+        Graph graph,
+        MetroStatusService metroStatus,
+        FerryStatusService ferryStatus) : PageModel
     {
         private const string HistoryKey = "SearchHistory";
 
@@ -43,7 +47,15 @@ namespace CreateMyRoute.Pages
 
         public RouteQuery Query => new(From, To, Criterion, string.Join(",", Categories), string.Join(",", Places));
 
-        public IActionResult OnGet()
+        // Metro İstanbul'un duyuruları: kapalı hatlar ve istasyonlar rotalarda kendiliğinden hesaba katılır
+        public MetroStatus Metro { get; private set; } = MetroStatus.Unknown;
+
+        // Şehir Hatları'nın bugünkü duyuruları: tamamen iptal edilen vapur hatları rotalarda kullanılmaz
+        public FerryStatus Ferry { get; private set; } = FerryStatus.Unknown;
+
+        public bool HasClosures => Metro.HasClosures || Ferry.ClosedLines.Count > 0;
+
+        public async Task<IActionResult> OnGetAsync()
         {
             string? from = stops.Resolve(From);
             string? to = stops.Resolve(To);
@@ -65,6 +77,10 @@ namespace CreateMyRoute.Pages
             }
             Places = selected.Select(p => p.Name).ToList();
 
+            // Metro İstanbul'un ve Şehir Hatları'nın kapalı dediği hat ve istasyonlar uygulanmış graf
+            await LoadStatusAsync();
+            var network = Network();
+
             // Her yeni arama geçmişe eklenir (geri al / yinele için)
             var history = LoadHistory();
             history.Visit(Query);
@@ -73,18 +89,20 @@ namespace CreateMyRoute.Pages
             CanRedo = history.CanRedo;
 
             if (Categories.Count > 0)
-                Candidates = tourPlanner.FindCandidates(From, To, Categories);
+                Candidates = tourPlanner.FindCandidates(From, To, Categories, network: network);
 
             if (selected.Count > 0)
             {
-                Tour = tourPlanner.PlanTour(From, To, selected);
+                Tour = tourPlanner.PlanTour(From, To, selected, network);
                 if (Tour == null)
                     TourError = "Seçilen yerlerle bir gezi rotası oluşturulamadı.";
             }
 
-            Routes = planner.Plan(From, To, Criterion);
+            Routes = planner.Plan(From, To, Criterion, network);
             if (Routes.Count == 0)
-                Error = "Bu iki durak arasında rota bulunamadı.";
+                Error = HasClosures
+                    ? "Kapalı yollar yüzünden bu iki durak arasında rota bulunamadı."
+                    : "Bu iki durak arasında rota bulunamadı.";
 
             return Page();
         }
@@ -93,9 +111,10 @@ namespace CreateMyRoute.Pages
 
         public IActionResult OnPostRedo() => MoveInHistory(h => h.Redo());
 
-        public IActionResult OnPostSave(int index)
+        public async Task<IActionResult> OnPostSaveAsync(int index)
         {
-            var routes = planner.Plan(From, To, Criterion);
+            await LoadStatusAsync();   // kart sırası sayfadakiyle aynı olsun: aynı kapanışlarla hesapla
+            var routes = planner.Plan(From, To, Criterion, Network());
             if (index >= 0 && index < routes.Count)
             {
                 favorites.Add(SavedRoute.From(new RouteQuery(From, To, Criterion), routes[index]));
@@ -112,6 +131,18 @@ namespace CreateMyRoute.Pages
 
             return LocalRedirect(ResultLinks.For(query ?? Query));   // gidilecek yer yoksa olduğu yerde kal
         }
+
+        // İki kaynağa aynı anda sorulur (önbellekteyse ikisi de hemen döner)
+        private async Task LoadStatusAsync()
+        {
+            var metro = metroStatus.GetAsync();
+            var ferry = ferryStatus.GetAsync();
+            Metro = await metro;
+            Ferry = await ferry;
+        }
+
+        // Bu aramanın grafı: bildirilen kapanış varsa kapanışlar uygulanmış kopya, yoksa asıl graf
+        private Graph Network() => graph.WithClosures(Metro.ClosedLines.Concat(Ferry.ClosedLines).ToList(), Metro.ClosedStops);
 
         private SearchHistory LoadHistory() => SearchHistory.FromJson(HttpContext.Session.GetString(HistoryKey));
 

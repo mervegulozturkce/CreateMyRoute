@@ -63,6 +63,23 @@ builder.Services.AddSingleton(sp =>
 
 builder.Services.AddSingleton<TourPlanner>();
 
+// Metro İstanbul'un resmî sefer durumu (kapalı hatlar rotalarda kullanılmaz); site yavaşsa en fazla 5 sn beklenir
+builder.Services.AddHttpClient(MetroStatusService.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(5);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0");
+});
+builder.Services.AddSingleton<MetroStatusService>();
+
+// Şehir Hatları'nın bugünkü duyuruları (tamamen iptal edilen vapur hatları rotalarda kullanılmaz).
+// Önce liste, sonra duyurular okunduğu için (iki adım) süre metrodan uzun: 10 sn
+builder.Services.AddHttpClient(FerryStatusService.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(10);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0");
+});
+builder.Services.AddSingleton<FerryStatusService>();
+
 // Listede olmayan yer adı için en yakın durağı AI'a sorar (key yoksa devre dışı)
 builder.Services.AddHttpClient(AiStopMatcher.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddSingleton<AiStopMatcher>();

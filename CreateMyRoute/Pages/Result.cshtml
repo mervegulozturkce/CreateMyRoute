@@ -66,6 +66,52 @@
     <div class="alert alert-success py-2">@Model.Message</div>
 }
 
+@if (Model.Metro.Notices.Count > 0)
+{
+    <div class="alert alert-info py-2">
+        <div class="mb-1"><strong>🚇 Metro İstanbul duyuruları</strong> <span class="small text-muted">(@Model.Metro.CheckedAt.ToString("HH:mm") itibarıyla)</span></div>
+        <ul class="mb-0 small">
+            @foreach (var notice in Model.Metro.Notices)
+            {
+                <li>
+                    <strong>@notice.Line</strong> @notice.LineName: @notice.Text
+                    @if (notice.LineClosed)
+                    {
+                        <span class="badge text-bg-danger">Hat kapalı, rotalarda kullanılmadı</span>
+                    }
+                    else if (notice.ClosedStops.Count > 0)
+                    {
+                        <span class="badge text-bg-warning">Kapalı: @string.Join(", ", notice.ClosedStops); araçlar bu istasyonlarda durmadan geçiyor</span>
+                    }
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+@if (Model.Ferry.Notices.Count > 0)
+{
+    <div class="alert alert-info py-2">
+        <div class="mb-1"><strong>⛴ Şehir Hatları bugünkü duyurular</strong> <span class="small text-muted">(@Model.Ferry.CheckedAt.ToString("HH:mm") itibarıyla)</span></div>
+        <ul class="mb-0 small">
+            @foreach (var notice in Model.Ferry.Notices)
+            {
+                <li>
+                    <a href="@notice.Url" target="_blank" rel="noopener">@notice.Title</a>
+                    @if (notice.ClosedLines.Count > 0)
+                    {
+                        <span class="badge text-bg-danger">İptal: @string.Join(", ", notice.ClosedLines); rotalarda kullanılmadı</span>
+                    }
+                    else
+                    {
+                        <span class="text-muted">(bazı seferleri etkiliyor olabilir, saatleri duyurudan kontrol et)</span>
+                    }
+                </li>
+            }
+        </ul>
+    </div>
+}
+
 @if (Model.Error != null)
 {
     <div class="alert alert-danger">@Model.Error</div>

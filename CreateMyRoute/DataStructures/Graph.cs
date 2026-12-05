@@ -40,5 +40,85 @@ namespace CreateMyRoute.DataStructures
 
         public List<Connection> GetNeighbors(string stop) =>
             _adjacency.TryGetValue(stop, out var list) ? list : new List<Connection>();
+
+        // Graftaki hatlar (araç türüyle); arayüzde "kapalı hat" seçimi için. O(E)
+        public List<(string Vehicle, string Line)> GetLines() =>
+            _adjacency.Values.SelectMany(list => list)
+                .Where(c => c.Line != "")
+                .Select(c => (c.Vehicle, c.Line))
+                .Distinct()
+                .ToList();
+
+        // Kapanışlar uygulanmış graf. Kapanış yoksa grafın kendisi döner (kopyalamaya gerek yok).
+        // Kopya alınır, çünkü bu graf bütün kullanıcıların ortak grafı: bir aramadaki kapanış diğerlerini etkilememeli.
+        // Zaman: O(V + E) kopya + kapanışlar
+        public Graph WithClosures(IEnumerable<string> closedLines, IEnumerable<string> closedStops)
+        {
+            if (!closedLines.Any() && !closedStops.Any())
+                return this;
+
+            var copy = Clone();
+            foreach (var line in closedLines)
+                copy.RemoveLine(line);
+            foreach (var stop in closedStops)
+                copy.CloseStop(stop);
+            return copy;
+        }
+
+        // Grafın kopyası: her durağın bağlantı listesi yeni bir listeye kopyalanır. O(V + E)
+        public Graph Clone()
+        {
+            var copy = new Graph();
+            foreach (var (stop, list) in _adjacency)
+                copy._adjacency[stop] = new List<Connection>(list);
+            copy.ConnectionCount = ConnectionCount;
+            return copy;
+        }
+
+        // Hat kapalı (hiç çalışmıyor): o hattın bütün bağlantıları silinir. O(V + E)
+        public void RemoveLine(string line)
+        {
+            int removed = 0;
+            foreach (var list in _adjacency.Values)
+                removed += list.RemoveAll(c => c.Line == line);
+            ConnectionCount -= removed / 2;   // her bağlantı iki yönde saklanıyor
+        }
+
+        // Durak kapalı: araçlar durmadan geçer. O(d²), d = durağın bağlantı sayısı
+        // 1) Durağa giren ve çıkan araç bağlantıları silinir: orada binilemez, inilemez.
+        // 2) Aynı hattın iki komşusu birbirine bağlanır: Şişhane → Osmanbey (M2), süreler toplanır.
+        // 3) Yürüme bağlantıları kalır: istasyon kapalı ama oraya yürüyerek gidilebilir.
+        public void CloseStop(string stop)
+        {
+            if (!_adjacency.TryGetValue(stop, out var list))
+                return;
+
+            var vehicleLinks = list.Where(c => c.Line != "").ToList();
+            foreach (var c in vehicleLinks)
+            {
+                list.Remove(c);
+                _adjacency[c.To].RemoveAll(back => back.To == stop && back.Line == c.Line);   // ters yön
+                ConnectionCount--;
+            }
+
+            foreach (var sameLine in vehicleLinks.GroupBy(c => c.Line))
+            {
+                var ends = sameLine.ToList();
+                for (int i = 0; i < ends.Count; i++)
+                    for (int j = i + 1; j < ends.Count; j++)
+                    {
+                        if (ends[i].To == ends[j].To)
+                            continue;
+                        AddConnection(new Connection
+                        {
+                            From = ends[i].To,
+                            To = ends[j].To,
+                            Vehicle = ends[i].Vehicle,
+                            Line = ends[i].Line,
+                            DurationMin = ends[i].DurationMin + ends[j].DurationMin
+                        });
+                    }
+            }
+        }
     }
 }

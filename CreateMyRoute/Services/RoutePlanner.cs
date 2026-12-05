@@ -9,8 +9,10 @@ namespace CreateMyRoute.Services
     // en az aktarma...) en iyi olanı seçer. Seçilen ölçütün rotası en üstte.
     public class RoutePlanner(Graph graph)
     {
-        public List<RouteResult> Plan(string from, string to, RouteCriterion criterion)
+        // network: kapanışlar uygulanmış graf (null = asıl graf)
+        public List<RouteResult> Plan(string from, string to, RouteCriterion criterion, Graph? network = null)
         {
+            var g = network ?? graph;
             var candidates = new List<RouteResult>();
             var seen = new HashSet<string>();
 
@@ -23,16 +25,16 @@ namespace CreateMyRoute.Services
             }
 
             // Farklı stratejilerle aday rotalar
-            Add(Dijkstra.FindFastest(graph, from, to));                                 // en hızlı
-            Add(Dijkstra.FindFastest(graph, from, to, transferPenaltyMin: 20));         // az aktarmalı
-            Add(Dijkstra.FindFastest(graph, from, to, transferPenaltyMin: 60));         // en az aktarmalı
-            Add(Bfs.FindFewestStops(graph, from, to));                                  // en az duraklı
-            Add(Bfs.FindFewestTransfers(graph, from, to));                              // en az aktarmalı (BFS)
-            Add(Dijkstra.FindFastest(graph, from, to,
+            Add(Dijkstra.FindFastest(g, from, to));                                 // en hızlı
+            Add(Dijkstra.FindFastest(g, from, to, transferPenaltyMin: 20));         // az aktarmalı
+            Add(Dijkstra.FindFastest(g, from, to, transferPenaltyMin: 60));         // en az aktarmalı
+            Add(Bfs.FindFewestStops(g, from, to));                                  // en az duraklı
+            Add(Bfs.FindFewestTransfers(g, from, to));                              // en az aktarmalı (BFS)
+            Add(Dijkstra.FindFastest(g, from, to,
                 allow: c => RouteResult.IsRail(c.Vehicle) || c.Vehicle == "Yürüme"));   // sadece raylı sistem
-            Add(Dijkstra.FindFastest(graph, from, to,
+            Add(Dijkstra.FindFastest(g, from, to,
                 allow: c => c.Vehicle != "Yürüme"));                                     // yürümesiz
-            Add(Dijkstra.FindFastest(graph, from, to,
+            Add(Dijkstra.FindFastest(g, from, to,
                 cost: c => c.Vehicle == "Vapur" ? c.DurationMin / 4 : c.DurationMin));   // vapuru cazip göster
 
             if (candidates.Count == 0)

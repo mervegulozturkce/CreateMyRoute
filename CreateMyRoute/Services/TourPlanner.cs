@@ -18,10 +18,11 @@ namespace CreateMyRoute.Services
         // Seçilen kategorilerden, güzergâha en az sapma ekleyen yerler (kategori başına en fazla perCategory tane).
         // Sapma = (başlangıç → yer) + (yer → varış) − (başlangıç → varış)
         // İki Dijkstra (başlangıçtan ve varıştan bütün duraklara) yeter: O(E log E) + yerleri sıralamak O(n log n)
-        public Dictionary<string, List<PlaceCandidate>> FindCandidates(string from, string to, IEnumerable<string> categories, int perCategory = 5)
+        public Dictionary<string, List<PlaceCandidate>> FindCandidates(string from, string to, IEnumerable<string> categories, int perCategory = 5, Graph? network = null)
         {
-            var fromTimes = Dijkstra.AllTimesFrom(graph, from);
-            var toTimes = Dijkstra.AllTimesFrom(graph, to);   // graf iki yönlü: varıştan yere = yerden varışa
+            var g = network ?? graph;
+            var fromTimes = Dijkstra.AllTimesFrom(g, from);
+            var toTimes = Dijkstra.AllTimesFrom(g, to);   // graf iki yönlü: varıştan yere = yerden varışa
             int direct = fromTimes.GetValueOrDefault(to);
 
             var result = new Dictionary<string, List<PlaceCandidate>>();
@@ -49,8 +50,9 @@ namespace CreateMyRoute.Services
         }
 
         // Seçilen yerlere en kısa toplam yolu verecek sırayla uğrayan gezi
-        public TourResult? PlanTour(string from, string to, List<Place> selected)
+        public TourResult? PlanTour(string from, string to, List<Place> selected, Graph? network = null)
         {
+            var g = network ?? graph;
             if (selected.Count == 0 || selected.Count > MaxPlaces)
                 return null;
 
@@ -64,7 +66,7 @@ namespace CreateMyRoute.Services
             var times = new int[n, n];
             for (int i = 0; i < n; i++)
             {
-                var fromHere = Dijkstra.AllTimesFrom(graph, points[i]);
+                var fromHere = Dijkstra.AllTimesFrom(g, points[i]);
                 for (int j = 0; j < n; j++)
                 {
                     if (!fromHere.TryGetValue(points[j], out int t))
@@ -81,15 +83,15 @@ namespace CreateMyRoute.Services
             foreach (int index in order)
             {
                 var place = selected[index - 1];
-                tour.Legs.Add(new TourLeg(RouteBetween(current, place.Stop), place));
+                tour.Legs.Add(new TourLeg(RouteBetween(g, current, place.Stop), place));
                 current = place.Stop;
             }
-            tour.Legs.Add(new TourLeg(RouteBetween(current, to), null));
+            tour.Legs.Add(new TourLeg(RouteBetween(g, current, to), null));
             return tour;
         }
 
         // Aynı duraktaki iki yer arasında (örn. Ayasofya → Sultanahmet Camii) ulaşım gerekmez: boş rota
-        private RouteResult RouteBetween(string a, string b) =>
-            Dijkstra.FindFastest(graph, a, b) ?? new RouteResult();
+        private static RouteResult RouteBetween(Graph g, string a, string b) =>
+            Dijkstra.FindFastest(g, a, b) ?? new RouteResult();
     }
 }
