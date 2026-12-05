@@ -1012,6 +1012,172 @@ Bağlarbaşı (Gaziosmanpaşa),Mevlana (Gaziosmanpaşa),Otobüs,Gaziosmanpaşa 3
 Mevlana (Gaziosmanpaşa),Hürriyet (Gaziosmanpaşa),Otobüs,Gaziosmanpaşa 3,4
 Hürriyet (Gaziosmanpaşa),Fevzi Çakmak (Gaziosmanpaşa),Otobüs,Gaziosmanpaşa 3,4
 Fevzi Çakmak (Gaziosmanpaşa),Karadeniz Mahallesi,Otobüs,Gaziosmanpaşa 3,4
+Sultanbeyli,Aydos Ormanı,Minibüs,BL400,10
+Aydos Ormanı,Kurtköy,Minibüs,BL400,10
+Sultanbeyli,Sarıgazi,Minibüs,BL401,22
+Sarıgazi,Dudullu,Minibüs,BL401,22
+Üsküdar,Çengelköy,Minibüs,C115,16
+Çengelköy,Ümraniye,Minibüs,C115,16
+Uzunçayır,Ataşehir,Minibüs,C116,15
+Ataşehir,Ferhatpaşa,Minibüs,C116,15
+Üsküdar,Koşuyolu,Minibüs,C117,8
+Koşuyolu,Acıbadem,Minibüs,C117,8
+Kartal,Soğanlık,Minibüs,C127,19
+Soğanlık,Yakacık-Adnan Kahveci,Minibüs,C127,19
+Yakacık-Adnan Kahveci,Samandıra Merkez,Minibüs,C127,19
+Küçükyalı,Aydınevler,Minibüs,C308,23
+Aydınevler,Fındıklı (Maltepe),Minibüs,C308,23
+Pendik,Aydos Ormanı,Minibüs,C310,37
+Dudullu,Esenşehir,Minibüs,C311,9
+Esenşehir,Sarıgazi,Minibüs,C311,9
+Sarıgazi,Taşdelen,Minibüs,C311,9
+Taşdelen,Abdurrahmangazi,Minibüs,C311,9
+Ümraniye,Hekimbaşı,Minibüs,C312,32
+Ümraniye,Dumlupınar,Minibüs,C314,33
+Küçükyalı,Gebze,Minibüs,C319,86
+Beykoz,Hekimbaşı,Minibüs,C367,9
+Hekimbaşı,Paşabahçe,Minibüs,C367,9
+Paşabahçe,Rüzgarlıbahçe,Minibüs,C367,9
+Kadıköy,Pendik,Minibüs,C50,78
+Aydınevler,Yakacık-Adnan Kahveci,Minibüs,C51,56
+Kadıköy,Yenisahra,Minibüs,C55,29
+Yenisahra,Batı Ataşehir,Minibüs,C55,29
+Üsküdar,Ümraniye,Minibüs,C56,13
+Ümraniye,Reşadiye,Minibüs,C56,13
+Kadıköy,Koşuyolu,Minibüs,C57,19
+Koşuyolu,Ümraniye,Minibüs,C57,19
+Maltepe,Gülsuyu,Minibüs,C58,13
+Gülsuyu,Gülensu,Minibüs,C58,13
+Maltepe,Başıbüyük,Minibüs,C64,38
+Kadıköy,Ümraniye,Minibüs,C65,39
+Bostancı,Dudullu,Minibüs,C70,55
+Kadıköy,Acıbadem,Minibüs,C71,28
+Pendik,Tuzla,Minibüs,C72,85
+Kadıköy,Çengelköy,Minibüs,C76,45
+Ümraniye,Dudullu,Minibüs,C77,23
+Dudullu,Çekmeköy,Minibüs,C77,23
+Kartal,Topselvi,Minibüs,C78,17
+Topselvi,Sapanbağları,Minibüs,C78,17
+Kartal,Esentepe (Kartal),Minibüs,C81,12
+Esentepe (Kartal),Soğanlık,Minibüs,C81,12
+Soğanlık,Gümüşpınar,Minibüs,C81,12
+Pendik,Topselvi,Minibüs,C82,19
+Kartal,Samandıra Merkez,Minibüs,C86,79
+Maltepe,Esenkent,Minibüs,C87,21
+Pendik,Kurtköy,Minibüs,C88,22
+Kurtköy,Harmandere,Minibüs,C88,22
+Harmandere,Orhanlı,Minibüs,C88,22
+Pendik,Kaynarca,Minibüs,C89,32
+Kartal,Esenkent,Minibüs,C90,40
+Maltepe,Zümrütevler,Minibüs,C91,19
+Şile,Kumbaba,Minibüs,ŞL03,39
+Şile,Ağva,Minibüs,ŞL18,142
+Bakırköy,Merter,Minibüs,A01,4
+Merter,Davutpaşa-YTÜ,Minibüs,A01,4
+Yenibosna,Şirinevler,Minibüs,A02,20
+Bakırköy,Bağcılar Meydan,Minibüs,A03,10
+Bağcılar Meydan,Şirinevler,Minibüs,A03,10
+Şirinevler,Yenibosna,Minibüs,A07,31
+Küçükçekmece,Sefaköy,Minibüs,A08,16
+Yenimahalle (Bağcılar),Merter,Minibüs,A10,11
+Merter,Topkapı,Minibüs,A10,11
+Cevatpaşa,Otogar,Minibüs,A11,11
+Otogar,Eyüpsultan,Minibüs,A11,11
+Eyüpsultan,Edirnekapı,Minibüs,A11,11
+Gazi Mahallesi,Cebeci,Minibüs,A16,12
+Cebeci,Küçükköy,Minibüs,A16,12
+Küçükköy,Edirnekapı,Minibüs,A16,12
+Eyüpsultan,Gaziosmanpaşa,Minibüs,A17,14
+Gaziosmanpaşa,Bayrampaşa-Maltepe,Minibüs,A17,14
+Bakırköy,Şirinevler,Minibüs,A18,18
+Şirinevler,Güneşli,Minibüs,A18,18
+Güneşli,Mahmutbey,Minibüs,A18,18
+Bakırköy,Esenler,Minibüs,A19,13
+Esenler,Atışalanı,Minibüs,A19,13
+Atışalanı,Otogar,Minibüs,A19,13
+Şirinevler,Atakent,Minibüs,A208,68
+Küçükçekmece,Sefaköy,Minibüs,A213,27
+Sefaköy,Mehmet Akif (Küçükçekmece),Minibüs,A215,53
+Sefaköy,Kayabaşı,Minibüs,A216,85
+Küçükçekmece,Avcılar Merkez,Minibüs,A239,34
+Atışalanı,Esenler,Minibüs,A24,15
+Esenler,Topkapı,Minibüs,A24,15
+Bağcılar Meydan,Topkapı,Minibüs,A26,50
+Yıldıztabya,Pazariçi,Minibüs,A27,12
+Pazariçi,Topkapı,Minibüs,A27,12
+İncirli,Bağcılar Meydan,Minibüs,A29,26
+Bağcılar Meydan,Mahmutbey,Minibüs,A29,26
+Topkapı,İSTOÇ,Minibüs,A30,35
+Bakırköy,İkitelli Sanayi,Minibüs,A31,22
+İkitelli Sanayi,Mahmutbey,Minibüs,A31,22
+Küçükçekmece,Avcılar Merkez,Minibüs,A32,21
+Avcılar Merkez,Balıkyolu,Minibüs,A32,21
+Cebeci,Küçükköy,Minibüs,A34,14
+Küçükköy,Gaziosmanpaşa,Minibüs,A34,14
+Gaziosmanpaşa,Eyüpsultan,Minibüs,A34,14
+Küçükçekmece,İkitelli Sanayi,Minibüs,A35,24
+İkitelli Sanayi,Mehmet Akif (Küçükçekmece),Minibüs,A35,24
+Küçükçekmece,Kayabaşı,Minibüs,A36,34
+Kayabaşı,Tahtakale,Minibüs,A36,34
+Küçükköy,Gaziosmanpaşa,Minibüs,A37,36
+Bağcılar Meydan,Sultangazi,Minibüs,A41,30
+Sultangazi,Habipler,Minibüs,A41,30
+Sefaköy,Florya,Minibüs,A42,16
+Florya,Yeşilköy,Minibüs,A42,16
+Avcılar Merkez,Esenyurt Meydan,Minibüs,A43,71
+Bakırköy,Osmaniye,Minibüs,A45,12
+Şirinevler,Halkalı,Minibüs,A46,39
+Halkalı,Başakşehir,Minibüs,A46,39
+Halkalı,Onurkent,Minibüs,A47,39
+Onurkent,Kayaşehir Merkez,Minibüs,A47,39
+Topkapı,Otogar,Minibüs,A48,71
+Güvercintepe,Şahintepe,Minibüs,A49,41
+Şahintepe,Tahtakale,Minibüs,A49,41
+Bakırköy,Ataköy,Minibüs,A71,11
+Habipler,Sultangazi,Minibüs,A74,22
+Sultangazi,Gaziosmanpaşa,Minibüs,A74,22
+Osmanbey,Çağlayan,Minibüs,B33,10
+Çağlayan,Gültepe,Minibüs,B33,10
+Gültepe,4.Levent,Minibüs,B33,10
+Şişhane,Osmanbey,Minibüs,B34,21
+Osmanbey,Kağıthane,Minibüs,B43,15
+Kağıthane,Güzeltepe,Minibüs,B43,15
+Topkapı,Seyrantepe,Minibüs,B46,55
+Büyükçekmece,Beykent,Minibüs,BL100,36
+Büyükçekmece,Esenyurt Meydan,Minibüs,BL101,67
+Gürpınar,Yakuplu,Minibüs,BL109,28
+Yakuplu,Beylikdüzü Belediye,Minibüs,BL109,28
+Büyükçekmece,Türkoba,Minibüs,BL110,101
+Silivri,Alipaşa,Minibüs,BL311,66
+Silivri,Çanta,Minibüs,BL318,60
+Çatalca,İhsaniye,Minibüs,ÇTC01,59
+Çatalca,Ovayenice,Minibüs,ÇTC02,58
+Çatalca,Muratbey,Minibüs,ÇTC05,40
+Taksim,Harbiye,Dolmuş,Taksim-Kurtuluş,4
+Harbiye,Pangaltı,Dolmuş,Taksim-Kurtuluş,4
+Pangaltı,Feriköy,Dolmuş,Taksim-Kurtuluş,4
+Feriköy,Kurtuluş,Dolmuş,Taksim-Kurtuluş,4
+Kadıköy,Kızıltoprak,Dolmuş,Kadıköy-Bostancı,8
+Kızıltoprak,Selamiçeşme,Dolmuş,Kadıköy-Bostancı,5
+Selamiçeşme,Caddebostan,Dolmuş,Kadıköy-Bostancı,5
+Caddebostan,Suadiye,Dolmuş,Kadıköy-Bostancı,5
+Suadiye,Bostancı,Dolmuş,Kadıköy-Bostancı,5
+Taksim,Aksaray,Dolmuş,Taksim-Bakırköy,15
+Aksaray,Zeytinburnu,Dolmuş,Taksim-Bakırköy,15
+Zeytinburnu,Bakırköy,Dolmuş,Taksim-Bakırköy,10
+Üsküdar,Bağlarbaşı,Minibüs,Üsküdar-Ümraniye,5
+Bağlarbaşı,Altunizade,Minibüs,Üsküdar-Ümraniye,5
+Altunizade,Kısıklı,Minibüs,Üsküdar-Ümraniye,5
+Kısıklı,Bulgurlu,Minibüs,Üsküdar-Ümraniye,5
+Bulgurlu,Ümraniye,Minibüs,Üsküdar-Ümraniye,5
+Kadıköy,Göztepe,Minibüs,Kadıköy-Pendik,12
+Göztepe,Bostancı,Minibüs,Kadıköy-Pendik,8
+Bostancı,Maltepe,Minibüs,Kadıköy-Pendik,8
+Maltepe,Cevizli,Minibüs,Kadıköy-Pendik,5
+Cevizli,Kartal,Minibüs,Kadıköy-Pendik,6
+Kartal,Pendik,Minibüs,Kadıköy-Pendik,8
+Bostancı,Kozyatağı,Minibüs,Bostancı-Dudullu,8
+Kozyatağı,Dudullu,Minibüs,Bostancı-Dudullu,12
 Kadıköy,Eminönü,Vapur,Kadıköy-Eminönü,25
 Kadıköy,Karaköy,Vapur,Kadıköy-Karaköy,20
 Kadıköy,Beşiktaş,Vapur,Kadıköy-Beşiktaş,20

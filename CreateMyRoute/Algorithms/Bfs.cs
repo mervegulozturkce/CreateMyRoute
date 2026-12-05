@@ -41,5 +41,59 @@ namespace CreateMyRoute.Algorithms
 
             return PathBuilder.Build(cameBy, from, to);
         }
+
+        // En az aktarmalı rota: 0-1 BFS.
+        // Aynı hatta devam etmek ya da yürümek aktarma değildir (maliyet 0); başka hatta binmek 1 aktarmadır (maliyet 1).
+        // İki kuyruk: "bu tur" k aktarmayla varılan durumları, "sonraki tur" k+1 aktarmayla varılanları tutar.
+        // Bir tur bitmeden sonrakine geçilmez; böylece bir duruma ilk varış her zaman en az aktarmayla olur.
+        // Durum = (durak, hat), Dijkstra'daki gibi. Zaman: O(E), bellek: O(E)
+        public static RouteResult? FindFewestTransfers(Graph graph, string from, string to)
+        {
+            if (!graph.HasStop(from) || !graph.HasStop(to))
+                return null;
+            if (from == to)
+                return new RouteResult();
+
+            string startKey = Key(from, "");   // başlangıçta henüz hiçbir hatta değiliz
+            var done = new HashSet<string>();
+            var cameBy = new Dictionary<string, (Connection Conn, string PrevKey)>();
+            var current = new MyQueue<(string Stop, string Line, Connection? Conn, string PrevKey)>();
+            var next = new MyQueue<(string Stop, string Line, Connection? Conn, string PrevKey)>();
+            current.Enqueue((from, "", null, ""));
+
+            while (!current.IsEmpty)
+            {
+                while (!current.IsEmpty)   // bu turdaki (aynı aktarma sayılı) bütün durumlar
+                {
+                    var (stop, line, conn, prevKey) = current.Dequeue();
+                    string key = Key(stop, line);
+                    if (!done.Add(key))
+                        continue;   // bu duruma daha önce daha az (ya da eşit) aktarmayla varıldı
+                    if (conn != null)
+                        cameBy[key] = (conn, prevKey);
+
+                    if (stop == to)
+                        return PathBuilder.Build(cameBy, startKey, key);
+
+                    foreach (var c in graph.GetNeighbors(stop))
+                    {
+                        bool isWalk = c.Line == "";
+                        string nextLine = isWalk ? line : c.Line;
+                        bool isTransfer = !isWalk && line != "" && c.Line != line;
+
+                        if (isTransfer)
+                            next.Enqueue((c.To, nextLine, c, key));      // bir aktarma daha: sonraki tura
+                        else
+                            current.Enqueue((c.To, nextLine, c, key));   // aynı hat ya da yürüme: bu tura
+                    }
+                }
+
+                (current, next) = (next, current);   // tur bitti, bir sonraki aktarma sayısına geç
+            }
+
+            return null;   // varışa giden yol yok
+        }
+
+        private static string Key(string stop, string line) => $"{stop}|{line}";
     }
 }

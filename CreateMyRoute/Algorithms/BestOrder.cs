@@ -1,4 +1,4 @@
-//bütün sıraları dener ama akıllıca
+//bütün sıraları dener ama akıllıca: en kısa yolu veren uğrama sırasını bulur
 
 namespace CreateMyRoute.Algorithms
 {

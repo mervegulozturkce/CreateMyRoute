@@ -27,6 +27,7 @@ namespace CreateMyRoute.Services
             Add(Dijkstra.FindFastest(graph, from, to, transferPenaltyMin: 20));         // az aktarmalı
             Add(Dijkstra.FindFastest(graph, from, to, transferPenaltyMin: 60));         // en az aktarmalı
             Add(Bfs.FindFewestStops(graph, from, to));                                  // en az duraklı
+            Add(Bfs.FindFewestTransfers(graph, from, to));                              // en az aktarmalı (BFS)
             Add(Dijkstra.FindFastest(graph, from, to,
                 allow: c => RouteResult.IsRail(c.Vehicle) || c.Vehicle == "Yürüme"));   // sadece raylı sistem
             Add(Dijkstra.FindFastest(graph, from, to,
