@@ -82,7 +82,7 @@ namespace CreateMyRoute.Services
         }
 
         // Cevaptaki "tumHatlar", "tumIstasyonlar" ve "seferDurumlari" alanları JSON metni olarak geliyor; ikinci kez çözülür.
-        private MetroStatus Parse(string json)
+        internal MetroStatus Parse(string json)
         {
             using var root = JsonDocument.Parse(json);
             using var lines = JsonDocument.Parse(root.RootElement.GetProperty("tumHatlar").GetString() ?? "[]");

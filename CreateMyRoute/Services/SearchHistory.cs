@@ -72,7 +72,15 @@ namespace CreateMyRoute.Services
             if (string.IsNullOrEmpty(json))
                 return history;
 
-            var snapshot = JsonSerializer.Deserialize<Snapshot>(json);
+            Snapshot? snapshot;
+            try
+            {
+                snapshot = JsonSerializer.Deserialize<Snapshot>(json);
+            }
+            catch (JsonException)
+            {
+                return history;   // okunamayan geçmiş (ör. biçimi değişmiş eski kayıt): boş geçmişle devam, sayfa çökmesin
+            }
             if (snapshot == null)
                 return history;
 

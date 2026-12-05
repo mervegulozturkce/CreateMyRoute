@@ -143,7 +143,7 @@ namespace CreateMyRoute.Services
         }
 
         // Metinde tarih geçiyorsa bugün aralarında olmalı; hiç tarih yoksa ("yoğun sis nedeniyle...") bugün yayımlanmış olmalı
-        private static bool IsForToday(string text, DateTime? published, DateTime today)
+        internal static bool IsForToday(string text, DateTime? published, DateTime today)
         {
             var dates = new List<DateTime>();
             foreach (Match m in TextDate.Matches(text))
@@ -162,7 +162,7 @@ namespace CreateMyRoute.Services
         }
 
         // Bugünkü duyurudan kapanacak vapur hatlarımız
-        private List<string> FindClosedLines(string text)
+        internal List<string> FindClosedLines(string text)
         {
             string lower = text.ToLower(Tr);
             if (!CancelWords.Any(lower.Contains) || Time.IsMatch(text))

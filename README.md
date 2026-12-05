@@ -39,6 +39,8 @@
 | `Pages/` | `Index` (arama formu), `Result` (rota kartları) |
 | `Data/` | `duraklar.csv`, `baglantilar.csv`, `yerler.csv`, `semtler.csv` |
 | `tools/gen.py` | Durak ve bağlantı CSV'lerini üreten Python betiği |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 99 test) |
+| `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
 
@@ -163,3 +165,101 @@ Trafik indeksi gerçek veridir. Süreye etkisi bizim modelimizdir: indeks 30'a k
 | Gezi sırası | `BestOrder.Find` | Rekürsif (geri izleme) | Her adımda bir yer seçip kalanlar için aynı soruyu sormak; seçim geri alınıp diğeri denenir | O(k), k ≤ 5 |
 | MinHeap yukarı / aşağı taşıma | `SiftUp`, `SiftDown` | İteratif | Her adımda tek bir ebeveyn ya da çocuğa gidilir; döngü yeterli | O(1) |
 | Graf işlemleri | `Graph.*` | İteratif | Listeler üzerinde düz döngüler | O(1) |
+
+## Birim testleri
+
+`CreateMyRoute.Tests` projesinde **99 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+
+```
+dotnet test CreateMyRoute.Tests
+```
+
+İnternet gerekmez; canlı veri servisleri örnek cevaplarla denenir.
+
+| Dosya | Ne test ediliyor |
+|---|---|
+| `DataStructureTests.cs` | MyStack (LIFO, büyüme, boş yığın hatası), MyQueue (FIFO), MinHeap (rastgele 10.000 sayıda hep en küçüğü verir), Trie (önek, Türkçe karakter / büyük harf farkı, kelime başından arama) |
+| `SortingSearchingTests.cs` | Merge sort ve quick sort: rastgele, sıralı, ters sıralı, hepsi eşit, boş, tek elemanlı girdide .NET'in sıralamasıyla aynı sonuç; merge sort kararlılığı; binary search (var olan / olmayan / boş liste) |
+| `GraphTests.cs` | Bağlantının iki yönlü eklenmesi, hat silme, durak kapatma (araç durmadan geçer, yürüme kalır), kapanışların asıl grafı bozmaması, trafikte otobüsün uzayıp rotanın raylıya geçmesi |
+| `RoutingTests.cs` | Elle kurulmuş küçük graflarda BFS, 0-1 BFS (yürüme aktarma sayılmaz), Dijkstra (aktarma cezası, `allow`, `cost`); `BestOrder`'ın bütün sıraları tek tek deneyen yöntemle aynı sonucu vermesi; gerçek veride 300 rastgele yolculukta algoritmaların birbirini doğrulaması; `RoutePlanner` kartlarının geçerli ve birbirinden farklı olması |
+| `ServiceTests.cs` | Geri al / yinele ve JSON'a yazıp okuma; yazılan adı durağa çevirme; Metro İstanbul cevabından kapalı hat / istasyon okuma; Şehir Hatları duyurusunun bugüne ait olup olmadığı ve hangi hatları kapattığı; trafik indeksinden puan ve katsayı |
+
+**Testlerin yakaladığı hata:** Arama geçmişi bozuk bir metinle okunursa sonuç sayfası çöküyordu (`SearchHistory.FromJson`). Artık boş geçmişle devam ediyor.
+
+**Gerçek veride çapraz kontrol:** 300 rastgele yolculukta şu kurallar sınanıyor: Dijkstra'nın rotasından daha kısa tahmini süreli rota yok; BFS'in rotasından daha az duraklı rota yok; 0-1 BFS'in bulduğu aktarma sayısı, aktarma cezası çok büyük Dijkstra'nınkiyle aynı; bütün rotalar kopuksuz ve graftaki gerçek bağlantılardan oluşuyor.
+
+## Performans ölçümleri
+
+`CreateMyRoute.Benchmarks` programıyla ölçüldü:
+
+```
+dotnet run -c Release --project CreateMyRoute.Benchmarks
+```
+
+Her ölçüm önce ısınma için çalıştırılır, kısa işlemler en az 50 ms sürene kadar tekrarlanır, her ölçümden önce bellek temizlenir ve 7 ölçümün ortancası alınır. Ölçüm makinesi: 22 çekirdekli dizüstü bilgisayar, .NET 10, Release. Süreler makineye göre değişir; önemli olan **büyüme oranı**: n 10 katına çıkınca süre kaç katına çıkıyor, teori ne diyor.
+
+### Sıralama (rastgele tamsayılar)
+
+| n | Merge sort | Quick sort | Ölçülen büyüme (merge / quick) | Teorinin beklediği (n log n) |
+|---|---|---|---|---|
+| 1.000 | 227 µs | 94 µs | - | - |
+| 10.000 | 2,6 ms | 1,7 ms | ×11,3 / ×17,6 | ×13,3 |
+| 100.000 | 33,3 ms | 14,1 ms | ×13,0 / ×8,5 | ×12,5 |
+| 1.000.000 | 359,5 ms | 218,6 ms | ×10,8 / ×15,5 | ×12,0 |
+
+Merge sort teoriye çok yakın büyüyor. Quick sort'un büyümesi adımdan adıma oynuyor (×8,5 – ×17,6) ama ortalaması (×13,9) yine n log n'e yakın; oynamanın sebebi listenin işlemci önbelleğine sığıp sığmaması. Quick sort her boyutta merge sort'tan hızlı: yerinde sıraladığı için yeni liste oluşturmuyor.
+
+### Binary search (arama başına)
+
+| n | Arama başına | Karşılaştırma sayısı (log₂ n) |
+|---|---|---|
+| 1.000 | 103 ns | ~10 |
+| 10.000 | 120 ns | ~14 |
+| 100.000 | 171 ns | ~17 |
+| 1.000.000 | 293 ns | ~20 |
+
+Liste 1000 kat büyüdü, arama süresi 3 kattan az arttı: O(log n). Son satırdaki sıçrama, 1 milyonluk listenin işlemci önbelleğine sığmamasından.
+
+### MyStack, MyQueue, MinHeap (n eleman ekle + hepsini çıkar, işlem başına)
+
+| n | MyStack Push+Pop | MyQueue Enqueue+Dequeue | MinHeap Push+Pop |
+|---|---|---|---|
+| 1.000 | 6 ns | 13 ns | 103 ns |
+| 10.000 | 7 ns | 14 ns | 182 ns |
+| 100.000 | 6 ns | 20 ns | 177 ns |
+| 1.000.000 | 5 ns | 55 ns | 301 ns |
+
+- **MyStack:** İşlem başına süre n'den bağımsız: O(1). Dizi büyütmeleri seyrek olduğu için fark edilmiyor (amortize O(1)).
+- **MyQueue:** 100.000'e kadar sabit. 1 milyonda yavaşlıyor: bağlı listede her eleman ayrı bir düğüm, bellekte dağınık duruyor ve bellek temizliği (GC) daha çok çalışıyor. İşlem sayısı yine O(1); yavaşlık donanımdan.
+- **MinHeap:** Yavaşça artıyor (103 → 301 ns), O(log n) ile uyumlu. Yığın ve kuyruktan 10-50 kat yavaş: her işlemde log n kadar yer değiştirme var.
+
+### Gerçek İstanbul grafı (791 durak, 1218 bağlantı, rastgele yolculuk ortalaması)
+
+| İşlem | Ortalama süre |
+|---|---|
+| Trie önek arama (`StartsWith`, 8 öneri) | 1 µs |
+| BFS en az durak (`FindFewestStops`) | 149 µs |
+| 0-1 BFS en az aktarma (`FindFewestTransfers`) | 534 µs |
+| Dijkstra en hızlı (`FindFastest`) | 897 µs |
+| Dijkstra bütün duraklara (`AllTimesFrom`) | 1,8 ms |
+| Bütün rota kartları (`RoutePlanner.Plan`, alternatifler dahil) | 8,6 ms |
+| Graf kopyası (`Clone`) | 101 µs |
+| Kapanış uygulama (`WithClosures`: M2 + 1 istasyon) | 130 µs |
+| Trafik uygulama (`WithTraffic`, ×1,4) | 237 µs |
+
+- BFS, 0-1 BFS ve Dijkstra'nın sıralaması teoriyle aynı: BFS O(V + E) durakların üzerinden geçer; 0-1 BFS ve Dijkstra (durak, hat) durumlarının üzerinden geçer (S = 2328 durum, T = 11.099 geçiş); Dijkstra ayrıca öncelik kuyruğu yüzünden log T kadar daha yavaş.
+- Bir aramanın bütün kartları (6 Dijkstra + 2 BFS + en fazla 4 alternatif) 10 ms'nin altında: kullanıcı beklemiyor.
+- Kapanış ve trafik için grafın kopyalanması (O(V + E)) 0,1-0,2 ms: her aramada kopya almak sorun değil.
+
+### Dijkstra büyüme (ızgara şeklinde yapay graflar)
+
+Gerçek graf tek boyutta olduğu için büyümeyi görmek için yapay graflar kuruldu: her satır bir metro hattı, her sütun bir otobüs hattı.
+
+| Durak (V) | Bağlantı (E) | Süre | Ölçülen büyüme | Teorinin beklediği (E log E) |
+|---|---|---|---|---|
+| 625 | 1.200 | 1,0 ms | - | - |
+| 2.500 | 4.900 | 5,7 ms | ×5,5 | ×4,9 |
+| 10.000 | 19.800 | 26,1 ms | ×4,6 | ×4,7 |
+| 40.000 | 79.600 | 124,1 ms | ×4,8 | ×4,6 |
+
+Ölçülen büyüme teorinin beklediğiyle neredeyse aynı: Dijkstra O(E log E) davranıyor.

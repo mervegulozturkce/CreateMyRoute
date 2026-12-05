@@ -7,4 +7,9 @@
     <UserSecretsId>2888e587-aaa1-4e98-a0c9-dbf9fec5ba2a</UserSecretsId>
   </PropertyGroup>
 
+  <!-- internal metotları (Metro İstanbul / Şehir Hatları okuma) sadece test projesi görebilsin -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="CreateMyRoute.Tests" />
+  </ItemGroup>
+
 </Project>
