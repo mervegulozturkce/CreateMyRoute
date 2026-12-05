@@ -1,7 +1,8 @@
 ﻿// ============================================================
 // MyStack.cs — dizi tabanlı yığın (LIFO)
 // İçindekiler:
-//   - Push, Pop, Peek, ToArray, Clear: yığın işlemleri, O(1)
+//   - Push, Pop, Peek: yığın işlemleri, O(1) (Push dolunca büyür: amortize O(1))
+//   - ToArray, Clear: kopyalama / temizleme, O(n)
 //   - Kullanıldığı yerler: PathBuilder (yolu ters çevirme), SearchHistory (geri al / yinele)
 // ============================================================
 //LIFO var
