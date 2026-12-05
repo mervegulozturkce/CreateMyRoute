@@ -1,3 +1,9 @@
+// ============================================================
+// SearchHistory.cs — arama geçmişi, geri al / yinele (iki MyStack)
+// İçindekiler:
+//   - Visit, Undo, Redo: geçmişte ilerleme
+//   - ToJson / FromJson: oturumda saklamak için JSON'a çevirme
+// ============================================================
 //aramalrın geçmişini tutar, geri al / yinele işlevselliği sağlar
 using System.Text.Json;
 using CreateMyRoute.DataStructures;

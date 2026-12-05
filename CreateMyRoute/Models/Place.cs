@@ -1,3 +1,9 @@
+// ============================================================
+// Place.cs — gezilecek yer bilgisi
+// İçindekiler:
+//   - Place: ad, kategori, yakın durak, gezme süresi
+//   - PlaceCandidate: yola eklediği süreyle birlikte önerilen yer
+// ============================================================
 //sadece bir yerin adını, kategorisini, süresini tutuyor.
 namespace CreateMyRoute.Models
 {

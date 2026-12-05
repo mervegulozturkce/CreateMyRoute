@@ -1,3 +1,13 @@
+// ============================================================
+// Result.cshtml.cs — ResultModel: sonuç sayfası (rotalar, gezi, duyurular, trafik)
+// İçindekiler:
+//   - OnGetAsync: rotaları, gezi yeri önerilerini ve gezi rotasını hesaplar
+//   - OnPostUndo / OnPostRedo: arama geçmişinde geri al / yinele
+//   - OnPostSaveAsync: rotayı favorilere ekler
+//   - LoadStatusAsync: Metro İstanbul, Şehir Hatları ve İBB trafik verisini alır
+//   - Network: kapanışlar ve trafik uygulanmış graf
+//   - LoadHistory / SaveHistory: arama geçmişini oturumda saklar
+// ============================================================
 using CreateMyRoute.DataStructures;
 using CreateMyRoute.Models;
 using CreateMyRoute.Services;
@@ -14,7 +24,8 @@ namespace CreateMyRoute.Pages
         FavoriteStore favorites,
         Graph graph,
         MetroStatusService metroStatus,
-        FerryStatusService ferryStatus) : PageModel
+        FerryStatusService ferryStatus,
+        TrafficService trafficService) : PageModel
     {
         private const string HistoryKey = "SearchHistory";
 
@@ -52,6 +63,9 @@ namespace CreateMyRoute.Pages
 
         // Şehir Hatları'nın bugünkü duyuruları: tamamen iptal edilen vapur hatları rotalarda kullanılmaz
         public FerryStatus Ferry { get; private set; } = FerryStatus.Unknown;
+
+        // İBB'nin canlı trafik indeksi: otobüs, minibüs ve dolmuş süreleri buna göre uzar
+        public TrafficStatus Traffic { get; private set; } = TrafficStatus.Unknown;
 
         public bool HasClosures => Metro.HasClosures || Ferry.ClosedLines.Count > 0;
 
@@ -137,12 +151,16 @@ namespace CreateMyRoute.Pages
         {
             var metro = metroStatus.GetAsync();
             var ferry = ferryStatus.GetAsync();
+            var traffic = trafficService.GetAsync();
             Metro = await metro;
             Ferry = await ferry;
+            Traffic = await traffic;
         }
 
         // Bu aramanın grafı: bildirilen kapanış varsa kapanışlar uygulanmış kopya, yoksa asıl graf
-        private Graph Network() => graph.WithClosures(Metro.ClosedLines.Concat(Ferry.ClosedLines).ToList(), Metro.ClosedStops);
+        private Graph Network() =>
+            graph.WithClosures(Metro.ClosedLines.Concat(Ferry.ClosedLines).ToList(), Metro.ClosedStops)
+                 .WithTraffic(Traffic.Factor);
 
         private SearchHistory LoadHistory() => SearchHistory.FromJson(HttpContext.Session.GetString(HistoryKey));
 

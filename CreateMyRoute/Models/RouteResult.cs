@@ -1,3 +1,11 @@
+// ============================================================
+// RouteResult.cs — bulunan bir rota ve ekranda gösterilen bilgileri
+// İçindekiler:
+//   - Steps: rotanın bağlantıları; süre, aktarma, durak, yürüme, vapur, raylı yüzde hesapları
+//   - IsRail / IsRoad: raylı sistem mi, trafiğe takılan araç mı
+//   - GetLegs: rotayı hat hat parçalara böler
+//   - Signature: aynı rotayı iki kez göstermemek için imza
+// ============================================================
 //bulunan bir rotanın kendisi. Algoritma bir yol bulunca sonucu bu sınıfa koyar; sayfa da ekranda gösterdiği her şeyi buradan alır.
 
 namespace CreateMyRoute.Models
@@ -9,6 +17,7 @@ namespace CreateMyRoute.Models
         public const int TransferMinutes = 5;
 
         private static readonly HashSet<string> RailVehicles = new() { "Metro", "Marmaray", "Tramvay", "Füniküler", "Teleferik" };
+        private static readonly HashSet<string> RoadVehicles = new() { "Otobüs", "Minibüs", "Dolmuş" };
 
         public List<Connection> Steps { get; } = new();
 
@@ -55,6 +64,9 @@ namespace CreateMyRoute.Models
         public string Signature => string.Join(";", Steps.Select(s => $"{s.From}>{s.To}>{s.Line}"));
 
         public static bool IsRail(string vehicle) => RailVehicles.Contains(vehicle);
+
+        // Trafiğe takılan araçlar (metrobüsün kendi yolu var, trafikten etkilenmez)
+        public static bool IsRoad(string vehicle) => RoadVehicles.Contains(vehicle);
 
         // Art arda aynı hatla gidilen adımları tek parçada birleştirir (ekranda göstermek için)
         public List<RouteLeg> GetLegs()

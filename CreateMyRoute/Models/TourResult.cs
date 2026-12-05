@@ -1,3 +1,9 @@
+// ============================================================
+// TourResult.cs — gezi rotası
+// İçindekiler:
+//   - TourLeg: bir noktadan sonrakine ulaşım + varınca gezilecek yer
+//   - TourResult: bacaklar, yol / gezi / toplam süre
+// ============================================================
 // bulunan gezi rotasının kendisi
 namespace CreateMyRoute.Models
 {

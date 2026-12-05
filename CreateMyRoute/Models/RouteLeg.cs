@@ -1,3 +1,6 @@
+// ============================================================
+// RouteLeg.cs — rotanın aynı hatla gidilen parçası (ekranda 'M2 ile A → B')
+// ============================================================
 // RouteLeg: rotanın aynı hatla gidilen parçası. Ekranda durak durak değil,
 // "M2 ile Yenikapı → Taksim, 6 durak" diye göstermek için GetLegs() bunları oluşturur.
 

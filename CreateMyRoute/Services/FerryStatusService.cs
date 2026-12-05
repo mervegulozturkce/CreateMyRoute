@@ -1,3 +1,12 @@
+// ============================================================
+// FerryStatusService.cs — Şehir Hatları'nın bugünkü duyurularını okur (canlı veri)
+// İçindekiler:
+//   - GetAsync: duyurular (10 dk önbellek)
+//   - FetchAsync, ReadDetail: duyuru listesini ve sayfalarını okur
+//   - IsForToday: duyuru bugüne mi ait
+//   - FindClosedLines: tamamen iptal edilen vapur hatlarını bulur
+//   - FerryLineStops, Parts, ToDate, Decode: yardımcılar
+// ============================================================
 // Şehir Hatları'nın resmî duyuru sayfasını okur (sehirhatlari.istanbul/tr/duyurular).
 // Sitenin API'si yok; duyurular düz yazı. Bu yüzden dikkatli davranılır:
 //   - Sadece BUGÜNE ait duyurular dikkate alınır.

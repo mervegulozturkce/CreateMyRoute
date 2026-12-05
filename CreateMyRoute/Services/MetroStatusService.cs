@@ -1,3 +1,10 @@
+// ============================================================
+// MetroStatusService.cs — Metro İstanbul'un sefer durumlarını okur (canlı veri)
+// İçindekiler:
+//   - MetroNotice / MetroStatus: duyurular, kapalı hatlar, kapalı istasyonlar
+//   - GetAsync: duyurular (10 dk önbellek)
+//   - FetchAsync, Parse: siteden okur, hat ve istasyon numaralarını bizim adlarımıza çevirir
+// ============================================================
 // Metro İstanbul'un sitesindeki "Sefer Durumları" kutusunun verisini okur.
 // Resmî kaynak: yapay zekâ ve token gerekmez. Kapalı hatlar rotalarda kendiliğinden kullanılmaz.
 using System.Text.Json;

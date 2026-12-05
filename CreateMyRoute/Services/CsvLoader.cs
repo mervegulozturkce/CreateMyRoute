@@ -1,4 +1,7 @@
-﻿// csv'yi okur grafı kurar, csv tablo = virgülle ayrılmış tablo
+﻿// ============================================================
+// CsvLoader.cs — duraklar.csv ve baglantilar.csv'yi okuyup grafı kurar
+// ============================================================
+// csv'yi okur grafı kurar, csv tablo = virgülle ayrılmış tablo
 using CreateMyRoute.DataStructures;
 using CreateMyRoute.Models;
 

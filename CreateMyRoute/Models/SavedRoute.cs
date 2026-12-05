@@ -1,3 +1,8 @@
+// ============================================================
+// SavedRoute.cs — favorilere eklenen rota (favoriler.json'a yazılır)
+// İçindekiler:
+//   - From: arama + rotadan kaydedilecek bilgiyi oluşturur
+// ============================================================
 // Favorilere ekle"ye bastığında o rotanın bilgileri bir SavedRoute'a konup
 // favoriler.json dosyasına yazılıyor
 namespace CreateMyRoute.Models

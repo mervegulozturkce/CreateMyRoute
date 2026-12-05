@@ -1,3 +1,9 @@
+// ============================================================
+// PathBuilder.cs — algoritmanın bulduğu yolu baştan sona doğru sıraya dizer (MyStack kullanır)
+// İçindekiler:
+//   - Build (iki sürüm): varıştan geriye 'nereden geldim' kayıtlarını izler, yığına koyar
+//   - ToResult: yığından çıkararak rotayı doğru sırayla RouteResult'a yazar
+// ============================================================
 // rotayı tersten gelebiliriz, stack gerekli
 //beşiktaş-> kadıköy ile kaıköy->beşiktaş gibi
 using CreateMyRoute.DataStructures;

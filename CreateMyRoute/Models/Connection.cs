@@ -1,3 +1,8 @@
+// ============================================================
+// Connection.cs — iki durak arasındaki tek bağlantı (grafın kenarı)
+// İçindekiler:
+//   - From, To, Vehicle (araç türü), Line (hat), DurationMin (süre)
+// ============================================================
 //iki durak arasındaki tek bir bağlantı.
 //Grafın kenarı (edge). Projenin en temel veri parçası.
 namespace CreateMyRoute.Models

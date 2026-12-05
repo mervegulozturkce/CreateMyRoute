@@ -1,4 +1,12 @@
-﻿@*sonuc sayfası*@
+﻿@* ============================================================
+   Result.cshtml — Sonuç sayfası (görünüm)
+   İçindekiler:
+     - Geri al / yinele / yeni arama düğmeleri
+     - Canlı bilgiler: İBB trafik puanı, Metro İstanbul ve Şehir Hatları duyuruları
+     - Yol üstünde gezilecek yerler ve gezi rotası
+     - Rota kartları (alternatifler dahil), favorilere ekleme
+   ============================================================ *@
+@*sonuc sayfası*@
 @page
 @model CreateMyRoute.Pages.ResultModel
 @using CreateMyRoute.Models
@@ -64,6 +72,18 @@
 @if (Model.Message != null)
 {
     <div class="alert alert-success py-2">@Model.Message</div>
+}
+
+@if (Model.Traffic.Index != null)
+{
+    <div class="alert alert-light border py-2 small">
+        <strong>🚦 İstanbul trafiği: @Model.Traffic.Level</strong>
+        <span class="text-muted">(İBB trafik indeksi @Model.Traffic.Index, @Model.Traffic.MeasuredAt.ToString("HH:mm") ölçümü)</span>
+        @if (Model.Traffic.Factor > 1)
+        {
+            <span>· Otobüs, minibüs ve dolmuş süreleri %@Math.Round((Model.Traffic.Factor - 1) * 100) uzatılarak hesaplandı.</span>
+        }
+    </div>
 }
 
 @if (Model.Metro.Notices.Count > 0)

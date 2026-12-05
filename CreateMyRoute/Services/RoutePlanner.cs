@@ -1,3 +1,10 @@
+// ============================================================
+// RoutePlanner.cs — bir yolculuk için rota seçeneklerini hazırlar
+// İçindekiler:
+//   - Plan: farklı stratejilerle (Dijkstra, BFS, sadece raylı, yürümesiz, vapurlu) aday rotalar, her ölçütte en iyisi (MergeSort)
+//   - AddAlternatives: ceza yöntemiyle farklı hatlardan giden alternatif rotalar
+//   - LinesOf: rotanın bindiği hatlar
+// ============================================================
 //RoutePlanner, kullanıcıya birkaç farklı rota seçeneği hazırlayan sınıf.
 using CreateMyRoute.Algorithms;
 using CreateMyRoute.DataStructures;

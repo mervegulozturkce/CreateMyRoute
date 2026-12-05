@@ -1,3 +1,10 @@
+// ============================================================
+// Bfs.cs — BFS: kuyrukla katman katman arama (MyQueue kullanır)
+// İçindekiler:
+//   - FindFewestStops: en az duraklı rota (klasik BFS)
+//   - FindFewestTransfers: en az aktarmalı rota (0-1 BFS: aynı hatla devam bu tur, aktarma sonraki tur)
+//   - Key: (durak, hat) durumunun anahtarı
+// ============================================================
 //en az durakla giden rotayı bulan algoritma. burası çok işe yarıyor:)
 using CreateMyRoute.DataStructures;
 using CreateMyRoute.Models;

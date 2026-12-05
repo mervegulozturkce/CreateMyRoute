@@ -1,3 +1,10 @@
+// ============================================================
+// Sorting.cs — iki sıralama algoritması
+// İçindekiler:
+//   - MergeSort: kararlı birleştirmeli sıralama, O(n log n) (rotaları ölçütlere göre sıralar)
+//   - QuickSort: hızlı sıralama, ortalama O(n log n) (durak adlarını bir kez sıralar)
+//   - Merge, Partition, Swap: yardımcı metotlar
+// ============================================================
 //merge sort ve quick sort algoritmalarını içerir.
 
 namespace CreateMyRoute.Algorithms

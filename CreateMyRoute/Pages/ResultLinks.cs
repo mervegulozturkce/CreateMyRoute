@@ -1,3 +1,6 @@
+// ============================================================
+// ResultLinks.cs — sonuç sayfasının adresini üretir (/Result?from=...&to=...)
+// ============================================================
 //sonuç sayfasının adresini (/Result?from=...&to=...) üreten küçük yardımcı.
 using CreateMyRoute.Models;
 using Microsoft.AspNetCore.Http;

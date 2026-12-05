@@ -1,4 +1,10 @@
-﻿//LIFO var
+﻿// ============================================================
+// MyStack.cs — dizi tabanlı yığın (LIFO)
+// İçindekiler:
+//   - Push, Pop, Peek, ToArray, Clear: yığın işlemleri, O(1)
+//   - Kullanıldığı yerler: PathBuilder (yolu ters çevirme), SearchHistory (geri al / yinele)
+// ============================================================
+//LIFO var
 //Dizi tabanlı yığın
 //Yolu toparlamak için (PathBuilder) lazım
 namespace CreateMyRoute.DataStructures

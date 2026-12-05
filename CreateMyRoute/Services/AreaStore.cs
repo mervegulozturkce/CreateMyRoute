@@ -1,4 +1,7 @@
-﻿// Data/semtler.csv: ilçe, semt ve mahalle adları → en yakın durak.
+﻿// ============================================================
+// AreaStore.cs — semtler.csv'yi okur (ilçe / semt / mahalle → en yakın durak)
+// ============================================================
+// Data/semtler.csv: ilçe, semt ve mahalle adları → en yakın durak.
 // Kullanıcı durak yerine bölge adı da yazabilsin diye ("Talatpaşa" → Gültepe).
 namespace CreateMyRoute.Services
 {

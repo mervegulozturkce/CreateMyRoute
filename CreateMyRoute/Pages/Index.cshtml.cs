@@ -1,3 +1,12 @@
+// ============================================================
+// Index.cshtml.cs — IndexModel: ana sayfa (arama formu)
+// İçindekiler:
+//   - OnGet: sayfayı açar, favorileri yükler
+//   - OnPostAsync: formu alır, yazılan yerleri durağa çevirir (StopIndex, gerekirse yapay zekâ), sonuç sayfasına gönderir
+//   - OnPostDeleteFavorite: favori siler
+//   - OnGetSuggest: otomatik tamamlama önerileri (Trie)
+//   - AskAiAsync, NoteIfNotStop, NotFoundMessage: yardımcılar
+// ============================================================
 //Sayfanın arkasındaki C# sınıfı (PageModel)-düğmeye basınca ne olacağı
 //[BindProperty] etiketi "formdaki kutuya yazılanı bu değişkene koy" demektir
 //OnGet(): Sayfa ilk açıldığında çalışır (tarayıcı adresi yazıp girdiğinde).

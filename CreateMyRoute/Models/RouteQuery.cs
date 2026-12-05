@@ -1,3 +1,8 @@
+// ============================================================
+// RouteQuery.cs — bir aramanın bilgileri
+// İçindekiler:
+//   - nereden, nereye, ölçüt, gezi kategorileri, seçilen yerler
+// ============================================================
 //Kullanıcının yaptığı bir aramanın bilgilerini bir arada tutuyor:
 //nereden, nereye, hangi sıralama, hangi gezi yerleri.
 namespace CreateMyRoute.Models

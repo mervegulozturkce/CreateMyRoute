@@ -1,3 +1,10 @@
+// ============================================================
+// MinHeap.cs — en küçük öncelikli elemanı hep üstte tutan yığın (öncelik kuyruğu)
+// İçindekiler:
+//   - Push, Pop, Peek: ekle / en küçüğü çıkar / en küçüğe bak, O(log n)
+//   - SiftUp, SiftDown, Swap, Grow: yığın düzenini koruyan yardımcılar
+//   - Kullanıldığı yer: Dijkstra
+// ============================================================
 //en küçüğü hep elinde tutan yapı
 namespace CreateMyRoute.DataStructures
 {

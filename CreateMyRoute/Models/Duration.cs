@@ -1,3 +1,8 @@
+// ============================================================
+// Duration.cs — dakikayı okunur yazıya çevirir
+// İçindekiler:
+//   - Format: 130 → "2 saat 10 dk"
+// ============================================================
 //dakikayı okunur yazıya çeviren küçük yardımcı: 130 → "2 saat 10 dk".
 namespace CreateMyRoute.Models
 {

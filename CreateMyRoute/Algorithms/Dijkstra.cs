@@ -1,3 +1,10 @@
+// ============================================================
+// Dijkstra.cs — en kısa süreli rota (MinHeap kullanır)
+// İçindekiler:
+//   - FindFastest: iki durak arası en hızlı rota; aktarma cezası, allow (hangi bağlantılar), cost (maliyet) ayarlanabilir
+//   - AllTimesFrom: bir duraktan bütün duraklara en kısa süre (gezi planı için)
+//   - Key: (durak, hat) durumunun anahtarı
+// ============================================================
 //BFS adım sayıyordu, Dijkstra dakika sayar
 //Henüz kesinleşmemiş durakların içinden, başlangıca en yakın olanı al. Onun süresi artık kesindir. Komşularına "benim üzerimden gelirsen şu kadar sürer" diye haber ver. Tekrarla.
 using CreateMyRoute.DataStructures;

@@ -1,4 +1,10 @@
-﻿//FIFO var
+﻿// ============================================================
+// MyQueue.cs — bağlı liste tabanlı kuyruk (FIFO)
+// İçindekiler:
+//   - Enqueue, Dequeue, Peek: sona ekle / baştan çıkar / baştakine bak, O(1)
+//   - Kullanıldığı yer: Bfs
+// ============================================================
+//FIFO var
 //Bağlı liste tabanlı kuyruk
 //BFS için gerekli - en az duraklı yol
 

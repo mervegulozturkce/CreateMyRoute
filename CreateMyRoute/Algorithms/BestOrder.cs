@@ -1,3 +1,9 @@
+// ============================================================
+// BestOrder.cs — gezi rotasında yerlere en kısa sırayla uğrama
+// İçindekiler:
+//   - Find: bütün uğrama sıralarını dener, yarım sıra en iyiden uzunsa keser (dal ve sınır, rekürsif)
+//   - Kullanıldığı yer: TourPlanner.PlanTour (en fazla 5 yer, 5! = 120 sıra)
+// ============================================================
 //bütün sıraları dener ama akıllıca: en kısa yolu veren uğrama sırasını bulur
 
 namespace CreateMyRoute.Algorithms

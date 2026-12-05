@@ -1,3 +1,10 @@
+// ============================================================
+// Trie.cs — ön ek ağacı, durak adı otomatik tamamlama
+// İçindekiler:
+//   - Insert, Contains, StartsWith: ad ekle / var mı / ön eke uyan adlar
+//   - Normalize: Türkçe karakter ve büyük harf farkını siler (kAdıkÖy → kadikoy)
+//   - InsertKey, Find, Collect: ağaçta gezinen yardımcılar
+// ============================================================
 //Kullanıcı "Nereden" kutusuna yazmaya başlıyor: ka. Altta hemen öneriler
 //çıkmalı: Kadıköy, Kabataş, Karaköy, Kartal, Kazlıçeşme... Her harf
 //basışında bu tekrar ediyor: kad yazınca Kadıköy, Kadırga... kalıyor.

@@ -1,3 +1,8 @@
+// ============================================================
+// PlaceStore.cs — yerler.csv'yi okur (gezilecek yerler ve kategoriler)
+// İçindekiler:
+//   - All, Categories, Find
+// ============================================================
 //Her yerin adını, kategorisini, süresini tutuyor.
 using CreateMyRoute.Models;
 

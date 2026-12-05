@@ -1,3 +1,10 @@
+// ============================================================
+// TourPlanner.cs — gezi planı
+// İçindekiler:
+//   - FindCandidates: yola yakın gezi yerlerini önerir (Dijkstra.AllTimesFrom + MergeSort)
+//   - PlanTour: seçilen yerlere en kısa sırayla uğrayan rota (BestOrder)
+//   - RouteBetween: iki nokta arası en hızlı rota
+// ============================================================
 // TourPlanner: güzergâha yakın gezi yerlerini önerir ve seçilen yerlere
 // en kısa sırayla uğrayan gezi rotasını kurar. Süreleri saklamaz, her aramada hesaplar.
 

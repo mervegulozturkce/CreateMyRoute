@@ -1,3 +1,8 @@
+// ============================================================
+// Searching.cs — arama algoritması
+// İçindekiler:
+//   - BinarySearch: sıralı listede ikili arama, O(log n) (StopIndex.Resolve kullanır)
+// ============================================================
 //binary search (ikili arama) algoritmasının bulunduğu dosya. Searching.cs
 //Tek bir metodu var: BinarySearch.Sıralı bir listede aradığın şeyin yerini buluyor.
 namespace CreateMyRoute.Algorithms

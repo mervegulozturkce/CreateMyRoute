@@ -1,3 +1,9 @@
+// ============================================================
+// FavoriteStore.cs — favori rotaları favoriler.json'da saklar (JSON okuma / yazma)
+// İçindekiler:
+//   - GetAll, Add, Remove: favori listesi işlemleri
+//   - Load, Save: dosyadan okuma / dosyaya yazma (kilitle)
+// ============================================================
 //favorilere ekle2ye tıklayınca burası çalışır.Favori rotaları
 //bir JSON dosyasında saklar (Data/favoriler.json). Dosya tüm kullanıcılar
 //için ortaktır; aynı anda iki istek yazmasın diye kilit kullanılır.

@@ -1,3 +1,9 @@
+// ============================================================
+// RouteCriterion.cs — rotaların neye göre sıralanacağı
+// İçindekiler:
+//   - RouteCriterion: ölçütler (en kısa süre, en az aktarma, en az yürüme...)
+//   - RouteCriteria: ölçütlerin ekrandaki adları ve karşılaştırma fonksiyonları
+// ============================================================
 //Tek bir "en iyi" rota yok; kime göre en iyi olduğuna bağlı.
 //kullanıcının "rotaları neye göre sıralayayım?" seçimi.
 namespace CreateMyRoute.Models

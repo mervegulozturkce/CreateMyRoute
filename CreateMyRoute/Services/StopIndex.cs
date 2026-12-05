@@ -1,3 +1,9 @@
+// ============================================================
+// StopIndex.cs — yazılan adı gerçek durak adına çevirir (kadikoy → Kadıköy)
+// İçindekiler:
+//   - Kurucu: durak, gezi yeri ve semt adlarını QuickSort ile bir kez sıralar
+//   - Resolve: BinarySearch ile arar, O(log n)
+// ============================================================
 // kullancısının yazdığı yer isimlerini aslında çevirir, kAdıkÖy => Kadıköy
 using CreateMyRoute.Algorithms;
 using CreateMyRoute.DataStructures;

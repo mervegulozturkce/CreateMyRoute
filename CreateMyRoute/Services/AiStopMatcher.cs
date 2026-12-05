@@ -1,3 +1,10 @@
+// ============================================================
+// AiStopMatcher.cs — listede olmayan yer adı için en yakın durağı yapay zekâya (Gemini) sorar
+// İçindekiler:
+//   - FindNearestStopAsync: önce kendi listemiz, yoksa yapay zekâ
+//   - BuildPrompt, AskAsync, ReadText: kısa istem, istek, cevabı okuma
+//   - ToStop: yapay zekânın cevabını bizim durak adımıza çevirir
+// ============================================================
 //Kullanıcı "Nereden" kutusuna "Vadistanbul AVM" yazdı.
 //Listemizde böyle bir durak yok. Eskiden uygulama "bulunamadı" deyip bırakıyordu.
 //Her AVM'yi, hastaneyi, okulu listeye eklemek. İstanbul'da on binlerce yer var.

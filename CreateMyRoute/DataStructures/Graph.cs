@@ -1,4 +1,13 @@
-﻿//graf kulandım
+﻿// ============================================================
+// Graph.cs — durak ve bağlantılardan oluşan graf (komşuluk listesi)
+// İçindekiler:
+//   - Kurma: AddStop, AddConnection (her bağlantı iki yönlü eklenir)
+//   - Okuma: HasStop, GetNeighbors, GetLines
+//   - Kapanışlar (dinamik kenar kaldırma): WithClosures, RemoveLine, CloseStop
+//   - Canlı trafik: WithTraffic (otobüs / minibüs / dolmuş sürelerini uzatır)
+//   - Clone: aramaya özel kopya (ortak graf bozulmasın)
+// ============================================================
+//graf kulandım
 using CreateMyRoute.Models;
 
 namespace CreateMyRoute.DataStructures
@@ -62,6 +71,30 @@ namespace CreateMyRoute.DataStructures
                 copy.RemoveLine(line);
             foreach (var stop in closedStops)
                 copy.CloseStop(stop);
+            return copy;
+        }
+
+        // Trafik uygulanmış graf: otobüs, minibüs ve dolmuş süreleri factor ile çarpılır (factor 1,4 → 20 dk 28 dk olur).
+        // Bağlantı nesneleri ortak grafla paylaşıldığı için değiştirilmez, karayolu bağlantıları için yenisi oluşturulur.
+        // Zaman: O(V + E)
+        public Graph WithTraffic(double factor)
+        {
+            if (factor <= 1)
+                return this;   // trafik akıcı ya da bilinmiyor: süreler olduğu gibi
+
+            var copy = new Graph();
+            foreach (var (stop, list) in _adjacency)
+                copy._adjacency[stop] = list.Select(c => RouteResult.IsRoad(c.Vehicle)
+                    ? new Connection
+                    {
+                        From = c.From,
+                        To = c.To,
+                        Vehicle = c.Vehicle,
+                        Line = c.Line,
+                        DurationMin = (int)Math.Round(c.DurationMin * factor)
+                    }
+                    : c).ToList();
+            copy.ConnectionCount = ConnectionCount;
             return copy;
         }
 
