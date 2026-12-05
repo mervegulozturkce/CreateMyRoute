@@ -9,6 +9,13 @@ namespace CreateMyRoute.Services
     // en az aktarma...) en iyi olanı seçer. Seçilen ölçütün rotası en üstte.
     public class RoutePlanner(Graph graph)
     {
+        // Alternatif rotalar: en fazla kaç tane gösterilsin, en fazla kaç kez denensin
+        private const int MaxAlternatives = 2;
+        private const int MaxAlternativeTries = 4;
+
+        // Gösterilen rotaların hatları Dijkstra'ya bu kat pahalı gösterilir (sadece seçim için; ekrandaki süre gerçek süre)
+        private const int PenaltyFactor = 2;
+
         // network: kapanışlar uygulanmış graf (null = asıl graf)
         public List<RouteResult> Plan(string from, string to, RouteCriterion criterion, Graph? network = null)
         {
@@ -72,7 +79,48 @@ namespace CreateMyRoute.Services
 
             foreach (var route in result)
                 route.Label = string.Join(" · ", labelsOf[route]);
+
+            AddAlternatives(g, from, to, result, limit);
             return result;
         }
+
+        // Ceza yöntemi: gösterilen rotaların hatlarını pahalı göster, Dijkstra'yı tekrar çalıştır.
+        // Dijkstra başka hatlardan giden bir rota bulursa alternatif olarak eklenir; bulduğu rotanın
+        // hatları da cezalandırılır, bir sonraki deneme yine farklı bir yol arar.
+        // Hat kapatılmıyor, sadece pahalılaşıyor: başka yol yoksa (ör. Adalar'a sadece vapur) yine kullanılabilir.
+        private static void AddAlternatives(Graph g, string from, string to, List<RouteResult> shown, int limit)
+        {
+            var penalized = new HashSet<string>();
+            var lineSets = shown.Select(LinesOf).ToList();
+            foreach (var lines in lineSets)
+                penalized.UnionWith(lines);
+
+            int found = 0;
+            for (int i = 0; i < MaxAlternativeTries && found < MaxAlternatives; i++)
+            {
+                var route = Dijkstra.FindFastest(g, from, to,
+                    cost: c => penalized.Contains(c.Line) ? c.DurationMin * PenaltyFactor : c.DurationMin);
+                if (route == null)
+                    break;
+
+                var lines = LinesOf(route);
+                bool isNew = !lineSets.Any(s => s.SetEquals(lines));
+                if (!isNew && lines.IsSubsetOf(penalized))
+                    break;   // cezaya rağmen yine aynı hatlar: başka yol yok, tekrar denemek aynı sonucu verir
+
+                penalized.UnionWith(lines);
+                if (!isNew || route.EstimatedMinutes > limit)
+                    continue;   // aynı hatlardan geçiyor ya da çok yavaş: gösterme, cezayla tekrar dene
+
+                found++;
+                route.Label = $"Alternatif {found}";
+                shown.Add(route);
+                lineSets.Add(lines);
+            }
+        }
+
+        // Rotanın bindiği hatlar (yürüme hariç); iki rota aynı hatlardan geçiyorsa farklı sayılmaz
+        private static HashSet<string> LinesOf(RouteResult route) =>
+            route.Steps.Where(s => s.Vehicle != "Yürüme").Select(s => s.Line).ToHashSet();
     }
 }
