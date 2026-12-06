@@ -4,7 +4,7 @@
 //   - SearchHistoryTests: geri al / yinele, yeni arama ileri geçmişini siler, JSON'a yazıp okuma
 //   - StopIndexTests: durak / gezi yeri / semt adını gerçek durağa çevirme
 //   - MetroStatusTests: Metro İstanbul cevabından kapalı hat ve istasyonları okuma
-//   - FerryStatusTests: Şehir Hatları duyurusu bugüne mi ait, hangi hatlar kapanır
+//   - FerryStatusTests: Şehir Hatları duyurusu bugüne mi ait, hangi hatlar kapanır, saatli iptal hangi saatlerde
 //   - TrafficStatusTests: trafik indeksinden yoğunluk puanı ve süre katsayısı
 // ============================================================
 using System.Text.Json;
@@ -172,8 +172,12 @@ namespace CreateMyRoute.Tests
     {
         private static readonly DateTime Today = new(2026, 12, 6);
 
+        private static List<FerryClosure> Closures(string text) =>
+            new FerryStatusService(null!, TestData.RealGraph, NullLogger<FerryStatusService>.Instance).FindClosures(text, Today);
+
+        // Bütün gün kapanan hatlar
         private static List<string> ClosedLines(string text) =>
-            new FerryStatusService(null!, TestData.RealGraph, NullLogger<FerryStatusService>.Instance).FindClosedLines(text);
+            Closures(text).Where(c => c.From == null).Select(c => c.Line).ToList();
 
         [Theory]
         [InlineData("06 Aralık 2026 Tarihli İptal Seferler", true)]
@@ -210,11 +214,56 @@ namespace CreateMyRoute.Tests
 
         [Theory]
         [InlineData("Maltepe-Adalar Hattı seferleri iptal edilmiştir.")]        // bizim Adalar hattımız Kabataş'tan kalkıyor
-        [InlineData("Kadıköy-Beşiktaş hattında 07:45 seferi iptal edilmiştir.")]   // saatli: sadece bazı seferler
         [InlineData("Ek sefer düzenlemesi yapılmıştır.")]                       // iptal yok
-        public void BizimHattımızDeğilse_VeyaSadeceBazıSeferlerse_HiçbirHatKapanmaz(string text)
+        public void BizimHattımızDeğilse_VeyaİptalYoksa_HiçbirHatKapanmaz(string text)
         {
-            Assert.Empty(ClosedLines(text));
+            Assert.Empty(Closures(text));
+        }
+
+        // Gerçek duyurudan (1 Kasım 2026, İstanbul Maratonu), tarihi bugüne çekilmiş
+        private const string Marathon =
+            "Değerli yolcularımız, 06 Aralık 2026 Pazar günü gerçekleştirilecek 48. İstanbul Maratonu sebebiyle aşağıda detayları belirtilen " +
+            "hatlarımızdaki seferler gerçekleştirilemeyecektir. Bilgilerinize sunarız. " +
+            "KADIKÖY-KARAKÖY-EMİNÖNÜ HATTI KADIKÖY KALKIŞ KARAKÖY KALKIŞ EMİNÖNÜ KALKIŞ 07:00 07:20 07:30 07:20 07:40 07:50 07:40 08:00 08:10 " +
+            "KADIKÖY-BEŞİKTAŞ HATTI KADIKÖY KALKIŞ BEŞİKTAŞ KALKIŞ 7:45 8:15";
+
+        [Fact]
+        public void Saatliİptal_HatListelenenSaatlerArasındaKapalı()
+        {
+            var closures = Closures(Marathon).OrderBy(c => c.Line).ToList();
+
+            Assert.Equal(new[] { "Kadıköy-Beşiktaş", "Kadıköy-Eminönü", "Kadıköy-Karaköy" }, closures.Select(c => c.Line));
+            Assert.Equal((new TimeSpan(7, 45, 0), new TimeSpan(8, 15, 0)), (closures[0].From!.Value, closures[0].To!.Value));
+            Assert.Equal((new TimeSpan(7, 0, 0), new TimeSpan(8, 10, 0)), (closures[2].From!.Value, closures[2].To!.Value));
+
+            var status = new FerryStatus(new() { new FerryNotice("Maraton", "", closures) }, Today);
+            Assert.Contains("Kadıköy-Karaköy", status.ClosedLinesAt(new TimeSpan(7, 30, 0)));
+            Assert.DoesNotContain("Kadıköy-Karaköy", status.ClosedLinesAt(new TimeSpan(9, 0, 0)));   // aralık dışında hat açık
+            Assert.Empty(status.ClosedLinesAt(new TimeSpan(6, 0, 0)));
+        }
+
+        [Fact]
+        public void Saatliİptal_HatAdıFarklıysa_UçlarındanBulunur_BaşkaGününTablosuAtlanır()
+        {
+            // "Eyüpsultan-Üsküdar" bizim "Haliç" hattımız (iki ucu aynı). 07.12 tablosu yarına ait.
+            var closures = Closures(
+                "6-7 Aralık tarihlerinde aşağıdaki seferler yapılamayacaktır. " +
+                "EYÜPSULTAN-ÜSKÜDAR HATTI 06.12.2026 TARİHLİ İPTAL SEFERLER 10:30 10:35 11:25 " +
+                "ÜSKÜDAR-KARAKÖY HATTI 07.12.2026 TARİHLİ İPTAL SEFERLER 12:00 12:10");
+
+            var haliç = Assert.Single(closures);
+            Assert.Equal("Haliç", haliç.Line);
+            Assert.Equal(new TimeSpan(11, 25, 0), haliç.To);
+        }
+
+        [Fact]
+        public void TarifeDeğişikliği_İptalSayılmaz()
+        {
+            var closures = Closures(
+                "Triatlon sebebiyle düzenlemeler yapılmış, bazı seferler gerçekleştirilemeyecektir. " +
+                "KADIKÖY-KARAKÖY HATTI 06.12.2026 TARİHİNDE UYGULANIR KADIKÖY KALKIŞ 07:00 07:30");
+
+            Assert.Empty(closures);
         }
     }
 

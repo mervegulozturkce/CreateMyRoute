@@ -118,13 +118,20 @@
             {
                 <li>
                     <a href="@notice.Url" target="_blank" rel="noopener">@notice.Title</a>
-                    @if (notice.ClosedLines.Count > 0)
+                    @if (notice.Closures.Count == 0)
                     {
-                        <span class="badge text-bg-danger">İptal: @string.Join(", ", notice.ClosedLines); rotalarda kullanılmadı</span>
+                        <span class="text-muted">(duyurudaki hatlar bizim verimizde yok, rotalar değişmedi; duyuruyu kontrol et)</span>
                     }
-                    else
+                    @foreach (var closure in notice.Closures)
                     {
-                        <span class="text-muted">(bazı seferleri etkiliyor olabilir, saatleri duyurudan kontrol et)</span>
+                        if (closure.IsActive(DateTime.Now.TimeOfDay))
+                        {
+                            <span class="badge text-bg-danger">İptal: @closure.Line (@closure.Hours); şu an rotalarda kullanılmadı</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-secondary">İptal: @closure.Line (@closure.Hours); bu saatler dışında hat açık</span>
+                        }
                     }
                 </li>
             }
@@ -135,7 +142,7 @@
 @if (Model.Iett.Notices.Count > 0)
 {
     <div class="alert alert-info py-2">
-        <div class="mb-1"><strong>🚌 İETT bugünkü duyurular</strong> <span class="small text-muted">(@Model.Iett.CheckedAt.ToString("HH:mm") itibarıyla)</span></div>
+        <div class="mb-1"><strong>🚌 İETT bugün geçerli duyurular</strong> <span class="small text-muted">(@Model.Iett.CheckedAt.ToString("HH:mm") itibarıyla)</span></div>
         <ul class="mb-0 small">
             @foreach (var notice in Model.Iett.Notices)
             {
@@ -144,6 +151,10 @@
                     @if (notice.Hours != null)
                     {
                         <span class="text-muted">(@notice.Hours)</span>
+                    }
+                    @if (notice.Since != null)
+                    {
+                        <span class="text-muted">(geçici değişiklik, yayın tarihi @notice.Since.Value.ToString("d MMMM yyyy", new System.Globalization.CultureInfo("tr-TR")); İETT bittiğini henüz duyurmadı)</span>
                     }
                     @if (notice.Applied.Count == 0)
                     {
@@ -161,6 +172,10 @@
             }
         </ul>
     </div>
+}
+else if (Model.Iett.CheckedAt == DateTime.MinValue)
+{
+    <div class="alert alert-light py-2 small">🚌 İETT duyuruları yükleniyor (site yeni açıldı); otobüs ve metrobüs kapanışları bu aramada hesaba katılmadı. Birkaç saniye sonra sayfayı yenile.</div>
 }
 
 @if (Model.Error != null)

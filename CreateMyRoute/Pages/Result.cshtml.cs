@@ -62,10 +62,10 @@ namespace CreateMyRoute.Pages
         // Metro İstanbul'un duyuruları: kapalı hatlar ve istasyonlar rotalarda kendiliğinden hesaba katılır
         public MetroStatus Metro { get; private set; } = MetroStatus.Unknown;
 
-        // Şehir Hatları'nın bugünkü duyuruları: tamamen iptal edilen vapur hatları rotalarda kullanılmaz
+        // Şehir Hatları'nın bugünkü duyuruları: iptal edilen vapur hatları (saatli iptalde o saatler arasında) rotalarda kullanılmaz
         public FerryStatus Ferry { get; private set; } = FerryStatus.Unknown;
 
-        // İETT'nin bugünkü duyuruları: çalışmayan hatlar, hat parçaları ve uğranmayan duraklar rotalarda kullanılmaz
+        // İETT'nin bugün geçerli duyuruları (bitişi duyurulmamış geçici değişiklikler dahil): çalışmayan hatlar, hat parçaları ve uğranmayan duraklar rotalarda kullanılmaz
         public IettStatus Iett { get; private set; } = IettStatus.Unknown;
 
         // İBB'nin canlı trafik indeksi: otobüs, minibüs ve dolmuş süreleri buna göre uzar

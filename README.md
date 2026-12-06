@@ -22,7 +22,7 @@
 - **Rota kartları:** Aynı yolculuk için farklı stratejilerle rotalar bulunur, her ölçütün en iyisi ayrı kartta gösterilir.
 - **7 sıralama ölçütü:** En kısa süre, en az aktarma, en az durak, en az ulaşım aracı türü, en az yürüme, trafiksiz (en çok raylı sistem), manzaralı (en çok vapur).
 - **Alternatif rotalar:** Gösterilen rotaların hatları cezalandırılıp Dijkstra tekrar çalıştırılır; farklı hatlardan giden 2 rota daha önerilir.
-- **Kapalı yollar (canlı):** Metro İstanbul'un sefer durumlarındaki kapalı hat ve istasyonlar ile Şehir Hatları'nın bugünkü duyurularındaki iptal edilen vapur hatları rotalarda kullanılmaz. Kapalı istasyonda araç durmadan geçer. İETT'nin bugünkü duyuruları her aramada okunur: çalışmayan otobüs / metrobüs hatları, kapalı hat parçaları ("Zincirlikuyu – Söğütlüçeşme arasında hizmet veremeyecek") ve uğranmayan duraklar, duyurudaki saatler içinde rotalarda kullanılmaz.
+- **Kapalı yollar (canlı):** Metro İstanbul'un sefer durumlarındaki kapalı hat ve istasyonlar ile Şehir Hatları'nın bugünkü duyurularındaki iptal edilen vapur hatları rotalarda kullanılmaz (saatli iptalde hat, duyuruda listelenen ilk ve son sefer saati arasında kapalıdır). Kapalı istasyonda araç durmadan geçer. İETT'nin bugünkü duyuruları her aramada okunur: çalışmayan otobüs / metrobüs hatları, kapalı hat parçaları ("Zincirlikuyu – Söğütlüçeşme arasında hizmet veremeyecek") ve uğranmayan duraklar, duyurudaki saatler içinde rotalarda kullanılmaz. Bitiş tarihi verilmeyen geçici değişiklikler, İETT "eski güzergâhına dönmüştür" diye duyurana kadar geçerli sayılır.
 - **Canlı yoğunluk puanı:** İBB'nin 5 dakikada bir güncellenen trafik indeksi gösterilir (🟢 akıcı, 🟡 normal, 🟠 yoğun, 🔴 çok yoğun); otobüs, minibüs ve dolmuş süreleri trafiğe göre uzar.
 - **Yazarken öneri:** "ka" yazınca Kadıköy, Kabataş, Karaköy... önerilir.
 - **Esnek arama:** Durak, gezi yeri ("Ayasofya") ya da semt adı ("Talatpaşa") yazılabilir; büyük/küçük harf ve Türkçe karakter farkı önemsizdir.
@@ -41,7 +41,7 @@
 | `Pages/` | `Index` (arama formu), `Result` (rota kartları) |
 | `Data/` | `duraklar.csv`, `baglantilar.csv`, `yerler.csv`, `semtler.csv` |
 | `tools/CreateMyRoute.DataGen/` | Durak ve bağlantı CSV'lerini üreten program (hat listeleri `IstanbulLines.cs`'te) |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 115 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 122 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -52,8 +52,8 @@ Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçind
 |---|---|---|
 | [İBB Açık Veri: Minibüs Hatları](https://data.ibb.gov.tr) | Minibüs güzergâhları | `IstanbulLines.cs`'e eklendi, `CreateMyRoute.DataGen` ile CSV'ye yazıldı |
 | [Metro İstanbul: Sefer Durumları](https://www.metro.istanbul) | Kapalı hat ve istasyonlar | Her aramada, 10 dk önbellek |
-| [Şehir Hatları: Duyurular](https://sehirhatlari.istanbul/tr/duyurular) | İptal edilen vapur hatları | Her aramada, 10 dk önbellek |
-| [İETT: Duyurular](https://iett.istanbul/announcement/Index) | Çalışmayan otobüs / metrobüs hatları, kapalı hat parçaları, uğranmayan duraklar | Her aramada, 1 dk önbellek |
+| [Şehir Hatları: Duyurular](https://sehirhatlari.istanbul/tr/duyurular) | İptal edilen vapur hatları ve saatleri | Her aramada, 1 dk önbellek |
+| [İETT: Duyurular](https://iett.istanbul/announcement/Index) | Çalışmayan otobüs / metrobüs hatları, kapalı hat parçaları, uğranmayan duraklar | Her aramada, 1 dk önbellek; tüm liste bir kez, sonra sadece yeni duyurular indirilir |
 | [İBB Trafik İndeksi](https://data.ibb.gov.tr/dataset/trafik-indeks-degeri-web-servisi) | Canlı yoğunluk puanı | Her aramada, 5 dk önbellek |
 
 Trafik indeksi gerçek veridir. Süreye etkisi bizim modelimizdir: indeks 30'a kadar trafik akıcı sayılır, 30'un üstündeki her puan karayolu süresini %1 uzatır (indeks 70 → 1,4 kat).
@@ -173,7 +173,7 @@ Trafik indeksi gerçek veridir. Süreye etkisi bizim modelimizdir: indeks 30'a k
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **115 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **122 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests
@@ -187,8 +187,8 @@ dotnet test CreateMyRoute.Tests
 | `SortingSearchingTests.cs` | Merge sort ve quick sort: rastgele, sıralı, ters sıralı, hepsi eşit, boş, tek elemanlı girdide .NET'in sıralamasıyla aynı sonuç; merge sort kararlılığı; binary search (var olan / olmayan / boş liste) |
 | `GraphTests.cs` | Bağlantının iki yönlü eklenmesi, hat silme, durak kapatma (araç durmadan geçer, yürüme kalır), kapanışların asıl grafı bozmaması, trafikte otobüsün uzayıp rotanın raylıya geçmesi |
 | `RoutingTests.cs` | Elle kurulmuş küçük graflarda BFS, 0-1 BFS (yürüme aktarma sayılmaz), Dijkstra (aktarma cezası, `allow`, `cost`); `BestOrder`'ın bütün sıraları tek tek deneyen yöntemle aynı sonucu vermesi; gerçek veride 300 rastgele yolculukta algoritmaların birbirini doğrulaması; `RoutePlanner` kartlarının geçerli ve birbirinden farklı olması |
-| `ServiceTests.cs` | Geri al / yinele ve JSON'a yazıp okuma; yazılan adı durağa çevirme; Metro İstanbul cevabından kapalı hat / istasyon okuma; Şehir Hatları duyurusunun bugüne ait olup olmadığı ve hangi hatları kapattığı; trafik indeksinden puan ve katsayı |
-| `IettStatusTests.cs` | Hattın sadece bir parçasını kapatma (diğer hatlar ve asıl graf bozulmaz); gerçek İETT duyuru metinlerinden (maraton, tören, yarış) kapanan metrobüs parçası, güzergâh dışı kalan duraklar, çalışmayan hatlar; tarihlerin hat kodu sanılmaması; saat aralığı; sitenin HTML'ini okuma |
+| `ServiceTests.cs` | Geri al / yinele ve JSON'a yazıp okuma; yazılan adı durağa çevirme; Metro İstanbul cevabından kapalı hat / istasyon okuma; Şehir Hatları duyurusunun bugüne ait olup olmadığı, hangi hatları kapattığı ve saatli iptalde hangi saatlerde kapalı olduğu; trafik indeksinden puan ve katsayı |
+| `IettStatusTests.cs` | Hattın sadece bir parçasını kapatma (diğer hatlar ve asıl graf bozulmaz); gerçek İETT duyuru metinlerinden (maraton, tören, yarış) kapanan metrobüs parçası, güzergâh dışı kalan duraklar, çalışmayan hatlar; tarihlerin hat kodu sanılmaması; saat aralığı; bitişi duyurulmamış geçici değişikliğin sürmesi, dönüş duyurusuyla bitmesi; sitenin HTML'ini okuma |
 
 **Testlerin yakaladığı hata:** Arama geçmişi bozuk bir metinle okunursa sonuç sayfası çöküyordu (`SearchHistory.FromJson`). Artık boş geçmişle devam ediyor.
 

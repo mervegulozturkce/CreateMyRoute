@@ -2,7 +2,10 @@
 // IettStatusService.cs — İETT'nin bugünkü duyurularını okur (canlı veri: otobüs ve metrobüs)
 // İçindekiler:
 //   - GetAsync: duyurular (1 dk önbellek: her aramada güncel)
-//   - FetchAsync, ReadList, ReadDetail: duyuru listesini ve sayfalarını okur
+//   - FetchAsync, ReadList, ReadDetail: duyuru listesini ve sayfalarını okur (okunan duyuru bir daha indirilmez)
+//   - Evaluate, Listed: bugün geçerli duyurular (tarihli ya da bitişi duyurulmamış geçici); sadece İETT'nin listesindekiler
+//   - ReadPageAsync, Limited: liste sayfası okuma, aynı anda indirme sınırı
+//   - IsOngoing, Ends, LineCodes: geçici değişiklik ve onu bitiren "eski güzergâhına dönmüştür" duyuruları
 //   - Analyze: duyurudan kapanacak hatları, hat parçalarını ve uğranmayacak durakları çıkarır
 //   - IsActiveNow, Hours: duyurudaki saat aralığı şu anı kapsıyor mu
 //   - LinesIn, ResolveEnd, ResolveStart, Sentences: metin okuma yardımcıları
@@ -11,7 +14,10 @@
 // İETT'nin resmî duyuru sayfasını okur (iett.istanbul/announcement). İBB'nin İETT duyuru servisi
 // (api.ibb.gov.tr/iett/UlasimDinamikVeri/Duyurular.asmx) "Policy Falsified" hatası verdiği için sitenin kendisi okunur.
 // Duyurular düz yazı. Bu yüzden dikkatli davranılır:
-//   - Sadece BUGÜNE ait duyurular dikkate alınır (tarih kuralı Şehir Hatları ile aynı: FerryStatusService.IsForToday).
+//   - Tarihli duyuru (etkinlik, tören, yarış) sadece o günlerde geçerlidir (FerryStatusService.IsForToday ile aynı kural).
+//   - Geçici değişiklik duyurusu ("geçici olarak", bitiş tarihi yok) başladığı günden itibaren geçerlidir; İETT aynı hat
+//     için "eski güzergâhına dönmüştür / çalışmalar tamamlanmıştır" diye duyurana kadar sürer. Bu yüzden İETT'nin listesinin
+//     tamamı (sitede 306 duyuru, Ağustos 2024'e kadar) ilk açılışta bir kez okunur, sonra sadece yeni duyurular indirilir.
 //   - Duyuruda saat aralığı varsa ("18.00–20.00 saatleri arasında") kapanış sadece o saatlerde uygulanır.
 //   - Sadece kalıba uyan cümleler rotayı değiştirir; uymayan duyuru ekranda gösterilir, yorum yapılmaz.
 //   - Duyurudaki hat kodu veya durak adı bizim grafımızda yoksa o kısım uygulanamaz (ekranda belirtilir).
@@ -22,9 +28,10 @@ using CreateMyRoute.DataStructures;
 
 namespace CreateMyRoute.Services
 {
-    // Bugüne ait bir İETT duyurusu.
-    // Hours: duyurudaki saat aralıkları ("18.00–20.00"), ActiveNow: şu an geçerli mi, Applied: rotalara uygulananlar
-    public record IettNotice(string Title, string Url, string? Hours, bool ActiveNow, List<string> Applied);
+    // Bugün geçerli bir İETT duyurusu.
+    // Hours: duyurudaki saat aralıkları ("18.00–20.00"), ActiveNow: şu an geçerli mi, Applied: rotalara uygulananlar,
+    // Since: bitişi duyurulmamış geçici değişiklikse başladığı gün
+    public record IettNotice(string Title, string Url, string? Hours, bool ActiveNow, List<string> Applied, DateTime? Since = null);
 
     public record IettStatus(
         List<IettNotice> Notices,
@@ -36,6 +43,12 @@ namespace CreateMyRoute.Services
         public static readonly IettStatus Unknown = new(new(), new(), new(), new(), DateTime.MinValue);
 
         public bool HasClosures => ClosedLines.Count > 0 || ClosedSegments.Count > 0 || SkippedStops.Count > 0;
+    }
+
+    // Okunmuş bir İETT duyurusu (metni değişmez, bir kez indirilir)
+    internal record Announcement(int Id, string Title, DateTime? Published, string Body)
+    {
+        public string Text => Title + "\n" + Body;
     }
 
     // Bir duyurunun rotalara etkisi (Analyze'ın sonucu)
@@ -52,8 +65,11 @@ namespace CreateMyRoute.Services
         private const string BaseUrl = "https://iett.istanbul";
         private const string ListUrl = BaseUrl + "/tr/Announcement";
 
-        // Listenin kaç sayfası okunsun (sayfa başına 8 duyuru; etkinlik duyuruları birkaç gün önceden yayımlanıyor)
-        private const int PageCount = 2;
+        // Liste sayfasında kaç duyuru var (İETT sitesi)
+        private const int PageSize = 8;
+
+        // Sayfalar aynı anda en fazla kaç tane indirilsin (İETT sitesini yormamak için)
+        private const int ParallelDownloads = 8;
 
         // Her arama güncel veri görsün; aynı dakikadaki aramalar aynı sonucu paylaşır (İETT sitesini her tıklamada yormamak için)
         private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(1);
@@ -92,8 +108,27 @@ namespace CreateMyRoute.Services
             @"(.+?)\s+(?:durağına|duraklarına)\s+(?:uğranılmayacak|uğramayacak|hizmet\s+verilmeyecek)|(.+?)\s+(?:durağı|durakları)\s+hizmet\s+dışı",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        // Geçici değişikliği bitiren duyuru: "eski güzergâhına dönmüştür", "çalışma öncesi güzergâhında", "eski haline alınacaktır"
+        private static readonly Regex Return = new(
+            @"eski\s+güzerg[âa]h|çalışma\s+öncesi\s+güzerg[âa]h|eski\s+haline|normal\s+güzerg[âa]h|yeniden\s+hizmete|tamamlan",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // Listedeki toplam duyuru: <input type="hidden" value="306" id="totalItems" />
+        private static readonly Regex TotalItems = new(@"value=""(\d+)""\s+id=""totalItems""", RegexOptions.Compiled);
+
+        // Ay adı: "15 Temmuz" gibi tarihlerdeki sayı hat kodu sanılmasın
+        private static readonly Regex MonthAfter = new(
+            @"\G\s*(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
         private readonly SemaphoreSlim _lock = new(1, 1);
         private IettStatus _cached = IettStatus.Unknown;
+
+        // Okunmuş duyurular (numara → duyuru); duyuru metni değişmediği için bir kez indirilir
+        private readonly Dictionary<int, Announcement> _announcements = new();
+
+        // İETT'nin listesinde gösterdiği duyuru sayısı (sayfadaki totalItems; Aralık 2026'da 306, Ağustos 2024'e kadar).
+        // Sadece listedeki en yeni bu kadar duyuru dikkate alınır: adresi açılsa da listeden düşmüş eski duyurular sayılmaz.
+        private int _listedCount;
 
         // Bizim grafımızdaki İETT hatları (otobüs + metrobüs): normalize kod → hat adı, hat → durakları (normalize ad → durak)
         private Dictionary<string, string>? _lineByCode;
@@ -105,7 +140,10 @@ namespace CreateMyRoute.Services
             if (DateTime.Now - _cached.CheckedAt < CacheDuration)
                 return _cached;
 
-            await _lock.WaitAsync();
+            // Başka bir istek şu an yeniliyorsa beklenmez, son sonuç kullanılır (birkaç saniye eski olabilir).
+            // Site ilk açıldığında bütün liste okunurken bu sonuç Unknown'dur; sayfa "yükleniyor" der.
+            if (!await _lock.WaitAsync(0))
+                return _cached;
             try
             {
                 if (DateTime.Now - _cached.CheckedAt < CacheDuration)
@@ -215,53 +253,156 @@ namespace CreateMyRoute.Services
             try
             {
                 var client = httpClientFactory.CreateClient(HttpClientName);
-                var lists = await Task.WhenAll(Enumerable.Range(1, PageCount).Select(page =>
-                    client.PostAsync(ListUrl, new FormUrlEncodedContent(new Dictionary<string, string>
-                    {
-                        ["Page"] = page.ToString(),
-                        ["lngid"] = "1"   // Türkçe
-                    }))));
-                var items = new List<(int Id, string Title)>();
-                foreach (var response in lists)
+                using var gate = new SemaphoreSlim(ParallelDownloads);
+
+                // 1. sayfa her seferinde okunur: yeni duyurular ve listedeki toplam sayı
+                string first = await ReadPageAsync(client, 1);
+                var total = TotalItems.Match(first);
+                if (total.Success)
+                    _listedCount = int.Parse(total.Groups[1].Value);
+                var listed = ReadList(first).ToList();
+
+                if (_announcements.Count == 0)
                 {
-                    response.EnsureSuccessStatusCode();
-                    items.AddRange(ReadList(await response.Content.ReadAsStringAsync()));
+                    // İlk okuma: listenin bütün sayfaları aynı anda (en fazla ParallelDownloads)
+                    int pages = (_listedCount + PageSize - 1) / PageSize;
+                    var rest = await Task.WhenAll(Enumerable.Range(2, Math.Max(0, pages - 1))
+                        .Select(page => Limited(gate, () => ReadPageAsync(client, page))));
+                    listed.AddRange(rest.SelectMany(ReadList));
                 }
-                items = items.DistinctBy(i => i.Id).ToList();
-
-                var pages = await Task.WhenAll(items.Select(i => client.GetStringAsync($"{BaseUrl}/Announcement/Detail/{i.Id}")));
-
-                var now = DateTime.Now;
-                var notices = new List<IettNotice>();
-                var closedLines = new List<string>();
-                var segments = new List<(string, string, string)>();
-                var skipped = new List<(string, string)>();
-                for (int i = 0; i < items.Count; i++)
+                else
                 {
-                    var (published, body) = ReadDetail(pages[i]);
-                    string text = items[i].Title + "\n" + body;
-                    if (!FerryStatusService.IsForToday(text, published, now.Date))
-                        continue;
-
-                    bool active = IsActiveNow(body, now.TimeOfDay);
-                    var effects = Analyze(text);
-                    if (active)
+                    // Sonraki okumalar: bir sayfadaki duyuruların hepsi zaten okunmuşsa gerisi de okunmuştur
+                    var items = listed;
+                    for (int page = 2; items.Any(i => !_announcements.ContainsKey(i.Id)) && (page - 1) * PageSize < _listedCount; page++)
                     {
-                        closedLines.AddRange(effects.Lines);
-                        segments.AddRange(effects.Segments);
-                        skipped.AddRange(effects.Stops);
+                        items = ReadList(await ReadPageAsync(client, page)).ToList();
+                        listed.AddRange(items);
                     }
-                    notices.Add(new IettNotice(items[i].Title, $"{BaseUrl}/Announcement/Detail/{items[i].Id}",
-                        Hours(body), active, effects.Applied));
                 }
-                return new IettStatus(notices, closedLines.Distinct().ToList(), segments.Distinct().ToList(), skipped.Distinct().ToList(), now);
+
+                // Yeni duyuruların sayfaları
+                var missing = listed.Where(i => !_announcements.ContainsKey(i.Id)).DistinctBy(i => i.Id);
+                var downloads = await Task.WhenAll(missing.Select(item => Limited(gate, async () =>
+                {
+                    try
+                    {
+                        var (published, body) = ReadDetail(await client.GetStringAsync($"{BaseUrl}/Announcement/Detail/{item.Id}"));
+                        return new Announcement(item.Id, item.Title, published, body);
+                    }
+                    catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+                    {
+                        return null;   // bu duyuru bir sonraki yenilemede tekrar denenir
+                    }
+                })));
+                foreach (var a in downloads)
+                    if (a != null)
+                        _announcements[a.Id] = a;
+
+                return Evaluate(Listed(), DateTime.Now);
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
             {
                 logger.LogWarning("İETT duyuruları alınamadı: {Reason}", e.Message);
-                return IettStatus.Unknown with { CheckedAt = DateTime.Now };   // 1 dk sonra tekrar denenir
+                // Liste okunamadıysa daha önce okunmuş duyurularla devam edilir (1 dk sonra tekrar denenir)
+                return _announcements.Count > 0
+                    ? Evaluate(Listed(), DateTime.Now)
+                    : IettStatus.Unknown with { CheckedAt = DateTime.Now };
             }
         }
+
+        // Listedeki duyurular: numarası en büyük _listedCount tanesi (numara yayın sırasıyla artıyor)
+        private IEnumerable<Announcement> Listed() =>
+            _announcements.Values.OrderByDescending(a => a.Id).Take(_listedCount > 0 ? _listedCount : int.MaxValue);
+
+        private static async Task<string> ReadPageAsync(HttpClient client, int page)
+        {
+            var response = await client.PostAsync(ListUrl, new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Page"] = page.ToString(),
+                ["lngid"] = "1"   // Türkçe
+            }));
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsStringAsync();
+        }
+
+        // Aynı anda çalışan indirme sayısını sınırlar
+        private static async Task<T> Limited<T>(SemaphoreSlim gate, Func<Task<T>> work)
+        {
+            await gate.WaitAsync();
+            try
+            {
+                return await work();
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+
+        // Bugün geçerli duyurular ve rotalara etkileri
+        internal IettStatus Evaluate(IEnumerable<Announcement> announcements, DateTime now)
+        {
+            var all = announcements.OrderBy(a => a.Id).ToList();
+            var notices = new List<IettNotice>();
+            var closedLines = new List<string>();
+            var segments = new List<(string, string, string)>();
+            var skipped = new List<(string, string)>();
+
+            foreach (var a in all)
+            {
+                string text = a.Text;
+                DateTime? since = null;
+                if (IsOngoing(a) is DateTime start)
+                {
+                    if (start > now.Date || all.Any(b => b.Id > a.Id && Ends(b, a, now.Date)))
+                        continue;   // henüz başlamadı ya da İETT bittiğini duyurdu
+                    since = start;
+                }
+                else if (!FerryStatusService.IsForToday(text, a.Published, now.Date))
+                    continue;
+
+                bool active = IsActiveNow(a.Body, now.TimeOfDay);
+                var effects = Analyze(text);
+                if (active)
+                {
+                    closedLines.AddRange(effects.Lines);
+                    segments.AddRange(effects.Segments);
+                    skipped.AddRange(effects.Stops);
+                }
+                notices.Add(new IettNotice(a.Title, $"{BaseUrl}/Announcement/Detail/{a.Id}", Hours(a.Body), active, effects.Applied, since));
+            }
+            notices.Reverse();   // en yeni duyuru en üstte
+            return new IettStatus(notices, closedLines.Distinct().ToList(), segments.Distinct().ToList(), skipped.Distinct().ToList(), now);
+        }
+
+        // Metninde hiç tarih olmayan geçici değişiklik mi ("... nedeniyle hatlarımızda geçici değişiklik yapılmıştır")?
+        // Öyleyse yayın günü başlamıştır ve İETT bittiğini duyurana kadar sürer. Metninde tarih olan duyuru
+        // ("20 Eylül Pazar günü ... geçici güzergâh", "15 Temmuz ... saat 03.00'dan itibaren") o tarihlere aittir.
+        internal static DateTime? IsOngoing(Announcement a)
+        {
+            if (a.Published == null || !a.Text.ToLower(Tr).Contains("geçici") || Return.IsMatch(a.Text))
+                return null;
+            return TurkishDates.Find(a.Text, a.Published.Value.Year).Count == 0 ? a.Published : null;
+        }
+
+        // later, earlier'ın geçici değişikliğini bitiriyor mu: sonra yayımlanmış, "eski güzergâhına dönmüştür" diyor,
+        // aynı hatlardan en az birini anıyor ve dönüş tarihi (yoksa yayın günü) gelmiş
+        internal static bool Ends(Announcement later, Announcement earlier, DateTime today)
+        {
+            if (!Return.IsMatch(later.Text) || later.Published == null)
+                return false;
+            var returnDate = TurkishDates.StartDate(later.Text, later.Published.Value.Year) ?? later.Published.Value;
+            return returnDate <= today && LineCodes(later.Text).Overlaps(LineCodes(earlier.Text));
+        }
+
+        // Metindeki hat kodları (grafımızda olup olmadığına bakılmaz): "41AT", "E-59" → "E59", "300". Tarihlerdeki sayılar hariç.
+        internal static HashSet<string> LineCodes(string text) =>
+            LineCode.Matches(text)
+                .Where(m => !MonthAfter.IsMatch(text, m.Index + m.Length))
+                .Select(m => Key(m.Groups[1].Value))
+                .Where(c => c.Length >= 2)
+                .ToHashSet();
 
         // Liste sayfasındaki duyurular (numara, başlık)
         internal static IEnumerable<(int Id, string Title)> ReadList(string html) =>
@@ -271,10 +412,10 @@ namespace CreateMyRoute.Services
         internal static (DateTime? Published, string Body) ReadDetail(string html)
         {
             var time = Regex.Match(html, @"<time>\s*([^<]*?)\s*</time>");
-            DateTime? published = time.Success && DateTime.TryParseExact(time.Groups[1].Value, "d MMMM yyyy", Tr, DateTimeStyles.None, out var d)
-                ? d : null;
+            DateTime? published = time.Success ? TurkishDates.Parse(WebUtility.HtmlDecode(time.Groups[1].Value)) : null;
 
-            int start = html.IndexOf("news-detail-entry", StringComparison.Ordinal);
+            // class="..." ile aranır: aynı ad sayfanın CSS'inde (<style>) daha önce geçiyor
+            int start = html.IndexOf("class=\"news-detail-entry\"", StringComparison.Ordinal);
             if (start < 0)
                 return (published, "");
             int end = html.IndexOf("share-content", start, StringComparison.Ordinal);

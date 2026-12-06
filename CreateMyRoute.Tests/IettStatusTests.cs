@@ -4,7 +4,9 @@
 //   - RemoveLineSegment / CloseLineAt / WithLineClosures: hattın sadece bir parçası kapanır, asıl graf bozulmaz
 //   - Analyze: gerçek İETT duyuru metinlerinden (Ekim 2026) kapanacak hat, hat parçası ve durak
 //   - IsActiveNow / Hours: duyurudaki saat aralığı
-//   - ReadList / ReadDetail: İETT sitesinin HTML'inden liste ve duyuru metni
+//   - Evaluate: tarihsiz geçici değişiklik İETT bittiğini duyurana kadar geçerli; belirli güne ait duyuru sadece o gün
+//   - LineCodes: tarihlerdeki sayılar hat kodu sanılmaz
+//   - ReadList / ReadDetail: İETT sitesinin HTML'inden liste ve duyuru metni (CSS'teki aynı ad metin sanılmaz)
 // ============================================================
 using CreateMyRoute.Algorithms;
 using CreateMyRoute.DataStructures;
@@ -168,6 +170,77 @@ namespace CreateMyRoute.Tests
         {
             Assert.Equal("03.00–15.00", IettStatusService.Hours(Marathon));
             Assert.Null(IettStatusService.Hours("Saat yok."));
+        }
+
+        // Gerçek duyurulara benzer: 34 numaralı metrobüs hattımızda geçici değişiklik, sonra eski güzergâha dönüş
+        private static Announcement Temporary(int id, DateTime published) => new(id, "Metrobüs hattımız hakkında", published,
+            "Yol çalışması nedeniyle 34 numaralı hattımız Zincirlikuyu – Söğütlüçeşme istasyonları arasında geçici olarak hizmet veremeyecektir.");
+
+        private static Announcement Returned(int id, DateTime published, string when = "") => new(id, "Metrobüs hattımız hakkında", published,
+            $"Çalışmalar tamamlanmıştır. 34 numaralı hattımız {when}eski güzergâhında hizmet vermeye başlayacaktır.");
+
+        [Fact]
+        public void TarihsizGeçiciDeğişiklik_BitişiDuyurulanaKadarGeçerli()
+        {
+            var now = new DateTime(2026, 12, 6, 12, 0, 0);
+            var service = Service(TestData.RealGraph);
+
+            var ongoing = service.Evaluate(new[] { Temporary(1, new DateTime(2026, 10, 20)) }, now);
+            var notice = Assert.Single(ongoing.Notices);
+            Assert.Equal(new DateTime(2026, 10, 20), notice.Since);   // 1,5 ay önce yayımlandı ama hâlâ geçerli
+            Assert.Equal(new[] { ("34", "Zincirlikuyu", "Söğütlüçeşme") }, ongoing.ClosedSegments);
+
+            var ended = service.Evaluate(new[] { Temporary(1, new DateTime(2026, 10, 20)), Returned(2, new DateTime(2026, 11, 1)) }, now);
+            Assert.Empty(ended.ClosedSegments);
+            Assert.DoesNotContain(ended.Notices, n => n.Since != null);
+        }
+
+        [Fact]
+        public void DönüşTarihiGelmediyse_GeçiciDeğişiklikSürer()
+        {
+            var now = new DateTime(2026, 12, 6, 12, 0, 0);
+
+            var status = Service(TestData.RealGraph).Evaluate(new[]
+            {
+                Temporary(1, new DateTime(2026, 10, 20)),
+                Returned(2, new DateTime(2026, 12, 1), "10 Aralık 2026 tarihinden itibaren ")
+            }, now);
+
+            Assert.NotEmpty(status.ClosedSegments);
+        }
+
+        [Fact]
+        public void BelirliGüneAitDuyuru_GeçiciKelimesiOlsaBile_SadeceOGünGeçerli()
+        {
+            var race = new Announcement(1, "Yarış", new DateTime(2026, 9, 18),
+                "20 Eylül 2026 Pazar günü yarış nedeniyle geçici güzergâh düzenlemesi: metrobüs Zincirlikuyu – Söğütlüçeşme istasyonları arasında hizmet veremeyecektir.");
+
+            Assert.Empty(Service(TestData.RealGraph).Evaluate(new[] { race }, new DateTime(2026, 12, 6)).Notices);
+            Assert.Single(Service(TestData.RealGraph).Evaluate(new[] { race }, new DateTime(2026, 9, 20, 12, 0, 0)).Notices);
+        }
+
+        [Fact]
+        public void LineCodes_TarihlerdekiSayılarHatSanılmaz()
+        {
+            var codes = IettStatusService.LineCodes("15 Temmuz Şehitler Köprüsü nedeniyle 15D, E-59 ve 300 numaralı hatlarımız");
+
+            Assert.Equal(new[] { "15d", "300", "e59" }, codes.OrderBy(c => c));
+        }
+
+        [Fact]
+        public void ReadDetail_CssteGeçenAynıAdıMetinSanmaz()
+        {
+            string html = """
+                <style>.news-detail-entry strong { font-weight: 700 !important; }</style>
+                <div>Haberler/Duyuru Menüsü</div>
+                <div class="news-detail-date"><time>28 Ekim 2026</time></div>
+                <div class="news-detail-entry"><p>Asıl duyuru metni.</p></div>
+                <div class="share-content">Paylaş</div>
+                """;
+
+            var (_, body) = IettStatusService.ReadDetail(html);
+
+            Assert.Equal("Asıl duyuru metni.", body.Trim());
         }
 
         [Fact]

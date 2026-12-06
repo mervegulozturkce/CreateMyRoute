@@ -1,17 +1,19 @@
 // ============================================================
 // FerryStatusService.cs — Şehir Hatları'nın bugünkü duyurularını okur (canlı veri)
 // İçindekiler:
-//   - GetAsync: duyurular (10 dk önbellek)
+//   - GetAsync: duyurular (1 dk önbellek: her aramada güncel)
 //   - FetchAsync, ReadDetail: duyuru listesini ve sayfalarını okur
 //   - IsForToday: duyuru bugüne mi ait
-//   - FindClosedLines: tamamen iptal edilen vapur hatlarını bulur
-//   - FerryLineStops, Parts, ToDate, Decode: yardımcılar
+//   - FindClosures: iptal edilen vapur hatlarımız ve hangi saatlerde kapalı oldukları
+//   - MatchingLines, FerryLines, Parts, Time, Decode: yardımcılar
 // ============================================================
 // Şehir Hatları'nın resmî duyuru sayfasını okur (sehirhatlari.istanbul/tr/duyurular).
 // Sitenin API'si yok; duyurular düz yazı. Bu yüzden dikkatli davranılır:
 //   - Sadece BUGÜNE ait duyurular dikkate alınır.
-//   - Duyuruda saatli sefer listesi varsa sadece bazı seferler iptaldir: rotalar değişmez, duyuru gösterilir.
-//   - Saat yoksa ve "X hattı ... iptal" deniyorsa o hat, "tüm seferler iptal" deniyorsa bütün vapurlar kapatılır.
+//   - Saatsiz iptal ("Kadıköy-Karaköy hattı seferleri iptal", "tüm seferler iptal"): hat bütün gün kapalı.
+//   - Saatli iptal (hat başlığı + iptal edilen kalkış saatleri tablosu): hat, o hat için listelenen ilk saatle
+//     son saat arasında kapalı. Grafımızda sefer saati olmadığı için tek tek sefer kapatılamaz; aralığın dışında hat açıktır.
+//   - "... TARİHİNDE UYGULANIR" tablosu iptal değil, değişen tarifedir: hat kapatılmaz.
 using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
@@ -19,14 +21,26 @@ using CreateMyRoute.DataStructures;
 
 namespace CreateMyRoute.Services
 {
-    // Bugüne ait bir Şehir Hatları duyurusu. ClosedLines: rotalarda kullanılmayacak vapur hatlarımız
-    public record FerryNotice(string Title, string Url, List<string> ClosedLines);
+    // Vapur hattımızın kapanışı. From / To boşsa bütün gün; doluysa o saatler arasında (iki uç dahil)
+    public record FerryClosure(string Line, TimeSpan? From, TimeSpan? To)
+    {
+        public bool IsActive(TimeSpan now) => From == null || (From <= now && now <= To);
+
+        public string Hours => From == null ? "bütün gün" : $"{From:hh\\:mm}–{To:hh\\:mm}";
+    }
+
+    // Bugüne ait bir Şehir Hatları duyurusu. Closures: duyurunun kapattığı vapur hatlarımız
+    public record FerryNotice(string Title, string Url, List<FerryClosure> Closures);
 
     public record FerryStatus(List<FerryNotice> Notices, DateTime CheckedAt)
     {
         public static readonly FerryStatus Unknown = new(new List<FerryNotice>(), DateTime.MinValue);
 
-        public List<string> ClosedLines => Notices.SelectMany(n => n.ClosedLines).Distinct().ToList();
+        // Şu an kapalı olan hatlar (sayfa her açıldığında saat yeniden kontrol edilir)
+        public List<string> ClosedLines => ClosedLinesAt(DateTime.Now.TimeOfDay);
+
+        public List<string> ClosedLinesAt(TimeSpan now) =>
+            Notices.SelectMany(n => n.Closures).Where(c => c.IsActive(now)).Select(c => c.Line).Distinct().ToList();
     }
 
     public class FerryStatusService(IHttpClientFactory httpClientFactory, Graph graph, ILogger<FerryStatusService> logger)
@@ -39,30 +53,20 @@ namespace CreateMyRoute.Services
         // Listedeki en yeni kaç duyuru açılıp okunsun (bugüne ait olan bunların içindedir)
         private const int NewestCount = 5;
 
-        private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(10);
+        // Her arama güncel veri görsün; aynı dakikadaki aramalar aynı sonucu paylaşır
+        private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(1);
         private static readonly CultureInfo Tr = new("tr-TR");
-
-        private static readonly string[] Months =
-            { "ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık" };
 
         // Listede bir duyuru: <a href="/tr/duyurular/...-3825"> <p ...><span>-</span>Başlık</p>
         private static readonly Regex ListItem = new(
             @"<a href=""(/tr/duyurular/[^""]+-(\d+))"">\s*<p[^>]*><span>-</span>([^<]*)</p>", RegexOptions.Compiled);
 
-        // "12-13 Eylül 2026", "19-20-21 Eylül", "6 Aralık 2026"
-        private static readonly Regex TextDate = new(
-            @"(\d{1,2}(?:\s*(?:[-–,]|ve)\s*\d{1,2})*)\s+(" + string.Join("|", Months) + @")(?:\s+(\d{4}))?",
-            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        // Sefer saati: "07:20", "7:45"
+        private static readonly Regex TimeOfDay = new(@"\b(\d{1,2}):(\d{2})\b", RegexOptions.Compiled);
 
-        // "06.12.2026", "6/12/2026"
-        private static readonly Regex NumericDate = new(@"\b(\d{1,2})[./](\d{1,2})[./](\d{4})\b", RegexOptions.Compiled);
-
-        // Sefer saati: "07:20" (saatli liste = sadece bazı seferler iptal)
-        private static readonly Regex Time = new(@"\b\d{1,2}:\d{2}\b", RegexOptions.Compiled);
-
-        // "Kadıköy-Karaköy-Eminönü hattı", "Haliç Hattı"
+        // "Kadıköy-Karaköy-Eminönü hattı", "Haliç Hattı", "KADIKÖY-BEŞİKTAŞ HATTI"
         private static readonly Regex LineName = new(
-            @"([A-Za-zÇĞİÖŞÜçğıöşü]+(?:\s*[-–]\s*[A-Za-zÇĞİÖŞÜçğıöşü]+)*)\s+hat", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+            @"([A-Za-zÇĞİÖŞÜçğıöşü.]+(?:\s*[-–]\s*[A-Za-zÇĞİÖŞÜçğıöşü.]+)*)\s+hat", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         private static readonly string[] CancelWords =
             { "iptal", "yapılamayacak", "gerçekleştirilemeyecek", "yapılamamaktadır", "durduruldu", "durdurulmuştur" };
@@ -88,6 +92,70 @@ namespace CreateMyRoute.Services
             {
                 _lock.Release();
             }
+        }
+
+        // Metinde tarih geçiyorsa bugün aralarında olmalı; hiç tarih yoksa ("yoğun sis nedeniyle...") bugün yayımlanmış olmalı
+        internal static bool IsForToday(string text, DateTime? published, DateTime today)
+        {
+            var dates = TurkishDates.Find(text, today.Year);
+            return dates.Count > 0 ? dates.Any(d => d.Date == today) : published == today;
+        }
+
+        // Bugünkü duyurudan kapanacak vapur hatlarımız ve saatleri
+        internal List<FerryClosure> FindClosures(string text, DateTime today)
+        {
+            string lower = text.ToLower(Tr);
+            if (!CancelWords.Any(lower.Contains))
+                return new List<FerryClosure>();
+
+            var lines = FerryLines();
+            var headers = LineName.Matches(text).ToList();
+            var closures = new List<FerryClosure>();
+
+            if (!TimeOfDay.IsMatch(text))
+            {
+                // Saatsiz iptal: anılan hatlar bütün gün kapalı
+                foreach (var header in headers)
+                    foreach (var line in MatchingLines(Parts(header.Groups[1].Value), lines))
+                        closures.Add(new FerryClosure(line, null, null));
+
+                // Hat adı geçmiyor ama "tüm seferlerimiz / tüm hatlarımız iptal" deniyor: bütün vapurlar
+                if (closures.Count == 0 && new[] { "tüm sefer", "bütün sefer", "tüm hat", "bütün hat" }.Any(lower.Contains))
+                    closures.AddRange(lines.Keys.Select(l => new FerryClosure(l, null, null)));
+            }
+            else
+            {
+                // Saatli iptal: her hat başlığından sonraki saatler (bir sonraki başlığa kadar) o hattın iptal seferleri
+                for (int i = 0; i < headers.Count; i++)
+                {
+                    int end = i + 1 < headers.Count ? headers[i + 1].Index : text.Length;
+                    string block = text[headers[i].Index..end];
+                    string blockLower = block.ToLower(Tr);
+
+                    // "16.08.2026 TARİHİNDE UYGULANIR": iptal değil, değişen tarife
+                    if (blockLower.Contains("uygulanır") && !blockLower.Contains("iptal"))
+                        continue;
+                    // "20.09.2025 TARİHLİ İPTAL SEFERLER" başka bir güne ait
+                    var blockDates = TurkishDates.Numeric.Matches(block).Select(TurkishDates.ToDate).OfType<DateTime>().ToList();
+                    if (blockDates.Count > 0 && !blockDates.Contains(today))
+                        continue;
+
+                    var times = TimeOfDay.Matches(block).Select(Time).OfType<TimeSpan>().ToList();
+                    if (times.Count == 0)
+                        continue;
+
+                    foreach (var line in MatchingLines(Parts(headers[i].Groups[1].Value), lines))
+                        closures.Add(new FerryClosure(line, times.Min(), times.Max()));
+                }
+            }
+
+            // Aynı hat birden fazla başlıkta geçebilir (gidiş / dönüş tabloları): saat aralıkları birleştirilir
+            return closures
+                .GroupBy(c => c.Line)
+                .Select(g => g.Any(c => c.From == null)
+                    ? new FerryClosure(g.Key, null, null)
+                    : new FerryClosure(g.Key, g.Min(c => c.From), g.Max(c => c.To)))
+                .ToList();
         }
 
         private async Task<FerryStatus> FetchAsync()
@@ -116,14 +184,14 @@ namespace CreateMyRoute.Services
                     if (!IsForToday(text, published, today))
                         continue;
 
-                    notices.Add(new FerryNotice(newest[i].Title, BaseUrl + newest[i].Path, FindClosedLines(text)));
+                    notices.Add(new FerryNotice(newest[i].Title, BaseUrl + newest[i].Path, FindClosures(text, today)));
                 }
                 return new FerryStatus(notices, DateTime.Now);
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
             {
                 logger.LogWarning("Şehir Hatları duyuruları alınamadı: {Reason}", e.Message);
-                return FerryStatus.Unknown with { CheckedAt = DateTime.Now };   // 10 dk sonra tekrar denenir
+                return FerryStatus.Unknown with { CheckedAt = DateTime.Now };   // 1 dk sonra tekrar denenir
             }
         }
 
@@ -136,71 +204,43 @@ namespace CreateMyRoute.Services
             int end = html.IndexOf("detail-text-share", start, StringComparison.Ordinal);
             string part = Decode(html[start..(end < 0 ? html.Length : end)]);
 
-            var date = NumericDate.Match(part);   // ilk tarih yayın tarihidir
-            DateTime? published = date.Success ? ToDate(date, 3) : null;
+            var date = TurkishDates.Numeric.Match(part);   // ilk tarih yayın tarihidir
+            DateTime? published = date.Success ? TurkishDates.ToDate(date) : null;
             string body = date.Success ? part[(date.Index + date.Length)..] : part;
             return (published, body);
         }
 
-        // Metinde tarih geçiyorsa bugün aralarında olmalı; hiç tarih yoksa ("yoğun sis nedeniyle...") bugün yayımlanmış olmalı
-        internal static bool IsForToday(string text, DateTime? published, DateTime today)
+        // Duyurudaki hat adına karşılık gelen vapur hatlarımız
+        private static IEnumerable<string> MatchingLines(HashSet<string> announced, Dictionary<string, (HashSet<string> Stops, HashSet<string> Ends)> lines)
         {
-            var dates = new List<DateTime>();
-            foreach (Match m in TextDate.Matches(text))
+            foreach (var (line, (stops, ends)) in lines)
             {
-                int month = Array.IndexOf(Months, m.Groups[2].Value.ToLower(Tr)) + 1;
-                int year = m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : today.Year;
-                foreach (Match day in Regex.Matches(m.Groups[1].Value, @"\d{1,2}"))
-                    if (int.Parse(day.Value) is int d and >= 1 and <= 31 && d <= DateTime.DaysInMonth(year, month))
-                        dates.Add(new DateTime(year, month, d));
+                var ours = Parts(line);
+                // "Kadıköy-Karaköy-Eminönü" hattı bizim "Kadıköy-Karaköy" ve "Kadıköy-Eminönü" hatlarımızı kapsar.
+                // Ama "Maltepe-Adalar" bizim "Adalar" (Kabataş'tan kalkan) hattımız değil: iskelelerden biri hatta olmalı.
+                bool byName = ours.IsSubsetOf(announced) && (ours.SetEquals(announced) || announced.Overlaps(stops));
+                // "Eyüpsultan-Üsküdar hattı" bizim "Haliç" hattımız: duyurudaki iki uç, hattımızın iki ucu
+                bool byEnds = announced.Count == 2 && announced.SetEquals(ends);
+                if (byName || byEnds)
+                    yield return line;
             }
-            foreach (Match m in NumericDate.Matches(text))
-                if (ToDate(m, 3) is DateTime d)
-                    dates.Add(d);
-
-            return dates.Count > 0 ? dates.Contains(today) : published == today;
         }
 
-        // Bugünkü duyurudan kapanacak vapur hatlarımız
-        internal List<string> FindClosedLines(string text)
+        // Vapur hatlarımız: iskeleleri ve iki ucu (normalize adlarla)
+        private Dictionary<string, (HashSet<string> Stops, HashSet<string> Ends)> FerryLines()
         {
-            string lower = text.ToLower(Tr);
-            if (!CancelWords.Any(lower.Contains) || Time.IsMatch(text))
-                return new List<string>();   // iptal yok ya da sadece bazı saatlerdeki seferler iptal
-
-            var ferryLines = FerryLineStops();
-            var named = LineName.Matches(text).Select(m => Parts(m.Groups[1].Value)).ToList();
-            var closed = new List<string>();
-            foreach (var announced in named)
-                foreach (var (line, stops) in ferryLines)
-                {
-                    // "Kadıköy-Karaköy-Eminönü" hattı bizim "Kadıköy-Karaköy" ve "Kadıköy-Eminönü" hatlarımızı kapsar.
-                    // Ama "Maltepe-Adalar" bizim "Adalar" (Kabataş'tan kalkan) hattımız değil: iskelelerden biri hatta olmalı.
-                    var ours = Parts(line);
-                    if (ours.IsSubsetOf(announced) && (ours.SetEquals(announced) || announced.Overlaps(stops))
-                        && !closed.Contains(line))
-                        closed.Add(line);
-                }
-
-            // Hat adı geçmiyor ama "tüm seferlerimiz / tüm hatlarımız iptal" deniyor: bütün vapurlar
-            if (closed.Count == 0 && new[] { "tüm sefer", "bütün sefer", "tüm hat", "bütün hat" }.Any(lower.Contains))
-                return ferryLines.Keys.ToList();
-            return closed;
-        }
-
-        // Vapur hatlarımız ve iskeleleri (normalize adlarla)
-        private Dictionary<string, HashSet<string>> FerryLineStops()
-        {
-            var result = new Dictionary<string, HashSet<string>>();
+            var degree = new Dictionary<string, Dictionary<string, int>>();
             foreach (var stop in graph.Stops)
                 foreach (var c in graph.GetNeighbors(stop).Where(c => c.Vehicle == "Vapur"))
                 {
-                    if (!result.TryGetValue(c.Line, out var stops))
-                        result[c.Line] = stops = new HashSet<string>();
-                    stops.Add(Trie.Normalize(c.From));
-                    stops.Add(Trie.Normalize(c.To));
+                    if (!degree.TryGetValue(c.Line, out var stops))
+                        degree[c.Line] = stops = new Dictionary<string, int>();
+                    string key = Trie.Normalize(c.From);
+                    stops[key] = stops.GetValueOrDefault(key) + 1;
                 }
-            return result;
+            return degree.ToDictionary(
+                d => d.Key,
+                d => (d.Value.Keys.ToHashSet(), d.Value.Where(s => s.Value == 1).Select(s => s.Key).ToHashSet()));
         }
 
         // "Kadıköy-Karaköy" → { "kadikoy", "karakoy" }
@@ -208,10 +248,10 @@ namespace CreateMyRoute.Services
             name.Split(new[] { '-', '–' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(Trie.Normalize).ToHashSet();
 
-        private static DateTime? ToDate(Match m, int yearGroup)
+        private static TimeSpan? Time(Match m)
         {
-            int d = int.Parse(m.Groups[1].Value), mo = int.Parse(m.Groups[2].Value), y = int.Parse(m.Groups[yearGroup].Value);
-            return mo is >= 1 and <= 12 && d >= 1 && d <= DateTime.DaysInMonth(y, mo) ? new DateTime(y, mo, d) : null;
+            int h = int.Parse(m.Groups[1].Value), min = int.Parse(m.Groups[2].Value);
+            return h < 24 && min < 60 ? new TimeSpan(h, min, 0) : null;
         }
 
         // HTML etiketlerini sil, &ouml; gibi kodları çöz

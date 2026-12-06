@@ -3,7 +3,7 @@
 // İçindekiler:
 //   - Servislerin kaydı: graf, Trie, StopIndex, planlayıcılar, favoriler, gezi yerleri, semtler
 //   - Canlı veri servisleri: Metro İstanbul, Şehir Hatları, İETT, İBB trafik, yapay zekâ
-//   - Açılışta grafın yüklenmesi ve web uygulamasının ayarları
+//   - Açılışta grafın yüklenmesi, İETT duyurularının arka planda okunması ve web uygulamasının ayarları
 // ============================================================
 // bu uygulamada iki sıralama algoritması =>merge sort-quick sort
 // arama algoritması => binary search var
@@ -78,7 +78,7 @@ builder.Services.AddHttpClient(MetroStatusService.HttpClientName, c =>
 });
 builder.Services.AddSingleton<MetroStatusService>();
 
-// Şehir Hatları'nın bugünkü duyuruları (tamamen iptal edilen vapur hatları rotalarda kullanılmaz).
+// Şehir Hatları'nın bugünkü duyuruları (iptal edilen vapur hatları, saatli iptalde o saatler arasında, rotalarda kullanılmaz).
 // Önce liste, sonra duyurular okunduğu için (iki adım) süre metrodan uzun: 10 sn
 builder.Services.AddHttpClient(FerryStatusService.HttpClientName, c =>
 {
@@ -116,6 +116,9 @@ Console.WriteLine($"Graf yüklendi: {graph.StopCount} durak, {graph.ConnectionCo
 Console.WriteLine(app.Services.GetRequiredService<AiStopMatcher>().IsEnabled
     ? "Yapay zekâ ile durak eşleştirme açık"
     : "Yapay zekâ kapalı (User Secrets'ta Gemini:ApiKey1 yok), sadece kendi listemiz kullanılıyor");
+
+// İETT'nin bütün duyuruları (300+) ilk seferde okunur; ilk arama beklemesin diye site açılırken arka planda başlatılır
+_ = app.Services.GetRequiredService<IettStatusService>().GetAsync();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
