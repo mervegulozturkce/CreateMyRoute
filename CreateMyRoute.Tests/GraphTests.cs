@@ -5,7 +5,7 @@
 //   - RemoveLine: hat silinince rota başka yoldan gider
 //   - CloseStop: kapalı durakta araç durmadan geçer, yürüme bağlantısı kalır
 //   - WithClosures / Clone: kapanış kopyaya uygulanır, asıl graf bozulmaz
-//   - WithTraffic: otobüs süresi uzar, metro ve asıl graf değişmez
+//   - WithTraffic: otobüs süresi uzar / kısalır, metro ve asıl graf değişmez
 //   - Gerçek veri: M2 kapalıyken Taksim → Kadıköy rotasında M2 yok
 // ============================================================
 using CreateMyRoute.Algorithms;
@@ -115,7 +115,15 @@ namespace CreateMyRoute.Tests
         }
 
         [Fact]
-        public void WithTraffic_TrafikAkıcıysa_AynıGrafıDöndürür()
+        public void WithTraffic_TrafikOrtalamadanAzsa_OtobüsSüresiKısalır()
+        {
+            var g = TestData.SmallGraph();
+
+            Assert.Equal(240, g.WithTraffic(0.8).GetNeighbors("A").Single(c => c.Line == "X").DurationSec);   // 5 dk × 0,8 = 4 dk
+        }
+
+        [Fact]
+        public void WithTraffic_TrafikOrtalamadaysa_AynıGrafıDöndürür()
         {
             var g = TestData.SmallGraph();
 

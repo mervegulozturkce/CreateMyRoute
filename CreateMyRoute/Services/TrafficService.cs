@@ -1,26 +1,27 @@
 // ============================================================
 // TrafficService.cs — İBB'nin canlı trafik indeksini okur
 // İçindekiler:
-//   - TrafficStatus: indeks, yoğunluk puanı (Level), karayolu süre katsayısı (Factor)
+//   - TrafficStatus: indeks, son 24 saat ortalaması, yoğunluk puanı (Level), karayolu süre katsayısı (Factor)
 //   - GetAsync: indeks (5 dk önbellek)
 //   - FetchAsync, Failed: servisten okuma, hata olursa trafiksiz devam
 // ============================================================
 // İBB'nin canlı trafik indeksi: İstanbul geneli için 0-100 arası tek sayı, 5 dakikada bir güncellenir.
 // Kaynak: https://data.ibb.gov.tr/dataset/trafik-indeks-degeri-web-servisi (anahtar / üyelik gerekmez)
+// İndeksin anlamı: yolculuğun trafiksiz (serbest akış) süreye göre yüzde kaç uzun sürdüğü (TEPAV, Ekim 2026, İBB verisiyle;
+// İBB indeksi ana arterlerdeki ortalama hızdan yüzde olarak hesaplar, formülünü yayımlamıyor). İndeks 54 → trafiksiz sürenin 1,54 katı.
+// İETT tarifesindeki sefer süresi gün boyu aynı (ör. 500T her saatte 138 dk): ortalama trafiği temsil eder. Bu yüzden canlı düzeltme
+// ortalamaya göredir, trafik iki kez sayılmaz: süre × (1 + anlık/100) ÷ (1 + son 24 saat ortalaması/100). Bizim seçtiğimiz sabit yok.
 using System.Text.Json;
 
 namespace CreateMyRoute.Services
 {
-    // Index = null: servise ulaşılamadı, trafik hesaba katılmaz
-    public record TrafficStatus(int? Index, DateTime MeasuredAt, DateTime CheckedAt)
+    // Index = null: servise ulaşılamadı, trafik hesaba katılmaz. Average: son 24 saatin ortalama indeksi
+    public record TrafficStatus(int? Index, DateTime MeasuredAt, DateTime CheckedAt, double? Average = null)
     {
-        // Bu indekse kadar trafik akıcı sayılır: CSV'deki süreler trafik akıcıyken geçen süreler
-        public const int FreeFlowIndex = 30;
-
         public static readonly TrafficStatus Unknown = new(null, DateTime.MinValue, DateTime.MinValue);
 
-        // Karayolu süre katsayısı (bizim modelimiz): 30'un üstündeki her puan süreyi %1 uzatır. İndeks 70 → 1,4 kat
-        public double Factor => Index > FreeFlowIndex ? 1 + (Index.Value - FreeFlowIndex) / 100.0 : 1;
+        // Karayolu süre katsayısı: ortalamadan yoğunsa > 1 (süre uzar), sakinse < 1 (kısalır). İndeks 54, ortalama 30,6 → 1,18
+        public double Factor => Index != null && Average != null ? (1 + Index.Value / 100.0) / (1 + Average.Value / 100.0) : 1;
 
         // Ekranda gösterilen yoğunluk puanı
         public string Level => Index switch
@@ -77,17 +78,19 @@ namespace CreateMyRoute.Services
                 var client = httpClientFactory.CreateClient(HttpClientName);
                 using var doc = JsonDocument.Parse(await client.GetStringAsync(Url));
 
-                // En yeni ölçüm (listenin sırasına güvenmeden tarihe göre seçilir)
-                var latest = doc.RootElement.EnumerateArray()
+                var all = doc.RootElement.EnumerateArray()
                     .Select(x => (Index: x.GetProperty("TrafficIndex").GetInt32(), Date: x.GetProperty("TrafficIndexDate").GetDateTime()))
-                    .MaxBy(x => x.Date);
+                    .ToList();
+
+                // En yeni ölçüm (listenin sırasına güvenmeden tarihe göre seçilir)
+                var latest = all.MaxBy(x => x.Date);
 
                 if (latest.Date == default)
                     return Failed("cevapta ölçüm yok");
                 if (DateTime.Now - latest.Date > MaxAge)
                     return Failed($"son ölçüm eski: {latest.Date:g}");
 
-                return new TrafficStatus(latest.Index, latest.Date, DateTime.Now);
+                return new TrafficStatus(latest.Index, latest.Date, DateTime.Now, all.Average(x => x.Index));
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException
                                           or KeyNotFoundException or InvalidOperationException or FormatException)

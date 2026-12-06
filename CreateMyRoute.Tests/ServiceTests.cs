@@ -5,7 +5,7 @@
 //   - StopIndexTests: durak / gezi yeri / semt adını gerçek durağa çevirme
 //   - MetroStatusTests: Metro İstanbul cevabından kapalı hat ve istasyonları okuma
 //   - FerryStatusTests: Şehir Hatları duyurusu bugüne mi ait, hangi hatlar kapanır, saatli iptal hangi saatlerde
-//   - TrafficStatusTests: trafik indeksinden yoğunluk puanı ve süre katsayısı
+//   - TrafficStatusTests: trafik indeksinden yoğunluk puanı, son 24 saat ortalamasına göre süre katsayısı
 // ============================================================
 using System.Text.Json;
 using CreateMyRoute.Models;
@@ -270,18 +270,25 @@ namespace CreateMyRoute.Tests
     public class TrafficStatusTests
     {
         [Theory]
-        [InlineData(null, 1.0, "bilinmiyor")]
-        [InlineData(15, 1.0, "🟢 akıcı")]
-        [InlineData(30, 1.0, "🟢 akıcı")]
-        [InlineData(45, 1.15, "🟡 normal")]
-        [InlineData(70, 1.4, "🟠 yoğun")]
-        [InlineData(85, 1.55, "🔴 çok yoğun")]
-        public void İndekstenPuanVeKatsayı(int? index, double factor, string level)
-        {
-            var status = new TrafficStatus(index, DateTime.Now, DateTime.Now);
+        [InlineData(null, "bilinmiyor")]
+        [InlineData(15, "🟢 akıcı")]
+        [InlineData(30, "🟢 akıcı")]
+        [InlineData(45, "🟡 normal")]
+        [InlineData(70, "🟠 yoğun")]
+        [InlineData(85, "🔴 çok yoğun")]
+        public void İndekstenPuan(int? index, string level) =>
+            Assert.Equal(level, new TrafficStatus(index, DateTime.Now, DateTime.Now).Level);
 
-            Assert.Equal(factor, status.Factor, precision: 6);
-            Assert.Equal(level, status.Level);
-        }
+        // Katsayı = (1 + anlık/100) ÷ (1 + ortalama/100): indeks serbest akışa göre yüzde fazla süre
+        [Theory]
+        [InlineData(54, 30.6, 1.179)]    // akşam yoğunluğu: süreler %18 uzar
+        [InlineData(5, 30.6, 0.804)]     // gece: %20 kısalır
+        [InlineData(30, 30.0, 1.0)]      // ortalamada: değişmez
+        public void OrtalamayaGöreKatsayı(int index, double average, double factor) =>
+            Assert.Equal(factor, new TrafficStatus(index, DateTime.Now, DateTime.Now, average).Factor, precision: 3);
+
+        [Fact]
+        public void OrtalamaYoksaKatsayıBir() =>
+            Assert.Equal(1, new TrafficStatus(54, DateTime.Now, DateTime.Now).Factor);
     }
 }

@@ -6,7 +6,7 @@
 //   - Hat süresi: SetLineDuration (açıklanmış süreler, Marmaray)
 //   - Kapanışlar (dinamik kenar kaldırma): WithClosures, RemoveLine, CloseStop
 //   - Hat parçası kapanışları (İETT): WithLineClosures, RemoveLineSegment, CloseLineAt, RemoveLink
-//   - Canlı trafik: WithTraffic (otobüs / minibüs / dolmuş sürelerini uzatır)
+//   - Canlı trafik: WithTraffic (karayolu sürelerini trafiğe göre uzatır / kısaltır)
 //   - Clone: aramaya özel kopya (ortak graf bozulmasın)
 // ============================================================
 //graf kulandım
@@ -115,13 +115,13 @@ namespace CreateMyRoute.DataStructures
             return copy;
         }
 
-        // Trafik uygulanmış graf: otobüs, minibüs ve dolmuş süreleri factor ile çarpılır (factor 1,4 → 20 dk 28 dk olur).
+        // Trafik uygulanmış graf: otobüs, minibüs ve dolmuş süreleri factor ile çarpılır (1,4 → 20 dk 28 dk; 0,8 → 16 dk).
         // Bağlantı nesneleri ortak grafla paylaşıldığı için değiştirilmez, karayolu bağlantıları için yenisi oluşturulur.
         // Zaman: O(V + E)
         public Graph WithTraffic(double factor)
         {
-            if (factor <= 1)
-                return this;   // trafik akıcı ya da bilinmiyor: süreler olduğu gibi
+            if (factor == 1)
+                return this;   // trafik ortalamada ya da bilinmiyor: süreler olduğu gibi
 
             var copy = new Graph();
             foreach (var (stop, list) in _adjacency)

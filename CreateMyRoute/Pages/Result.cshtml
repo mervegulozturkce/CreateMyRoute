@@ -93,9 +93,12 @@
     <div class="alert alert-light border py-2 small">
         <strong>🚦 İstanbul trafiği: @Model.Traffic.Level</strong>
         <span class="text-muted">(İBB trafik indeksi @Model.Traffic.Index, @Model.Traffic.MeasuredAt.ToString("HH:mm") ölçümü)</span>
-        @if (Model.Traffic.Factor > 1)
+        @if (Model.Traffic.Factor != 1)
         {
-            <span>· Otobüs, minibüs ve dolmuş süreleri %@Math.Round((Model.Traffic.Factor - 1) * 100) uzatılarak hesaplandı.</span>
+            <span>
+                · Son 24 saatin ortalaması @Model.Traffic.Average?.ToString("0"); otobüs, minibüs ve dolmuş süreleri
+                %@Math.Abs(Math.Round((Model.Traffic.Factor - 1) * 100)) @(Model.Traffic.Factor > 1 ? "uzatılarak" : "kısaltılarak") hesaplandı.
+            </span>
         }
     </div>
 }
