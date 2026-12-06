@@ -46,6 +46,13 @@
                     <span>
                         @leg.From → <strong>@leg.To</strong>
                         <span class="text-muted small">(@leg.StopCount durak, @Duration.Format(leg.Minutes))</span>
+                        @if (StatedTripTimes.Find(leg.Line) is StatedTripTime stated)
+                        {
+                            <br />
+                            <span class="text-muted small" title="@stated.Source">
+                                ⓘ Süre canlı değil: bakanlığın açıkladığı sürelerden (@stated.Summary), duraklara eşit bölündü
+                            </span>
+                        }
                     </span>
                 </li>
             }

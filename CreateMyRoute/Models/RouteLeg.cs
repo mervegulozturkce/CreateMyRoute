@@ -14,6 +14,7 @@ namespace CreateMyRoute.Models
         public string From { get; set; } = "";
         public string To { get; set; } = "";
         public int StopCount { get; set; }
-        public int Minutes { get; set; }
+        public int Seconds { get; set; }
+        public int Minutes => Connection.Minutes(Seconds);
     }
 }

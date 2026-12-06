@@ -109,9 +109,9 @@ namespace CreateMyRoute.Tests
 
             var busy = g.WithTraffic(1.4);
 
-            Assert.Equal(7, busy.GetNeighbors("A").Single(c => c.Line == "X").DurationMin);   // 5 × 1,4
-            Assert.Equal(2, busy.GetNeighbors("A").Single(c => c.Line == "M1").DurationMin);
-            Assert.Equal(5, g.GetNeighbors("A").Single(c => c.Line == "X").DurationMin);
+            Assert.Equal(420, busy.GetNeighbors("A").Single(c => c.Line == "X").DurationSec);   // 5 dk × 1,4 = 7 dk
+            Assert.Equal(120, busy.GetNeighbors("A").Single(c => c.Line == "M1").DurationSec);
+            Assert.Equal(300, g.GetNeighbors("A").Single(c => c.Line == "X").DurationSec);
         }
 
         [Fact]

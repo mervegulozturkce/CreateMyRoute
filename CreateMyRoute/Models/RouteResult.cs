@@ -27,10 +27,12 @@ namespace CreateMyRoute.Models
         public int StopCount => Steps.Count;
 
         // Sadece araçta / yolda geçen süre
-        public int TotalMinutes => Steps.Sum(s => s.DurationMin);
+        public int TotalSeconds => Steps.Sum(s => s.DurationSec);
+        public int TotalMinutes => Connection.Minutes(TotalSeconds);
 
-        // Aktarmalarda geçen süre de eklenmiş, gerçeğe yakın toplam
-        public int EstimatedMinutes => TotalMinutes + TransferCount * TransferMinutes;
+        // Aktarmalarda geçen süre de eklenmiş, gerçeğe yakın toplam (Dijkstra'nın en küçüklediği değer)
+        public int EstimatedSeconds => TotalSeconds + TransferCount * TransferMinutes * 60;
+        public int EstimatedMinutes => Connection.Minutes(EstimatedSeconds);
 
         // Aktarma = araçtan inip farklı hatta bir araca binmek. Yürüme hat sayılmaz
         // (Dijkstra'daki ceza kuralıyla aynı): M2 → yürü → T1 = 1 aktarma, yürü → Marmaray = 0.
@@ -53,12 +55,12 @@ namespace CreateMyRoute.Models
         }
 
         public int VehicleTypeCount => Steps.Select(s => s.Vehicle).Distinct().Count();
-        public int WalkingMinutes => Steps.Where(s => s.Vehicle == "Yürüme").Sum(s => s.DurationMin);
-        public int FerryMinutes => Steps.Where(s => s.Vehicle == "Vapur").Sum(s => s.DurationMin);
+        public int WalkingMinutes => Connection.Minutes(Steps.Where(s => s.Vehicle == "Yürüme").Sum(s => s.DurationSec));
+        public int FerryMinutes => Connection.Minutes(Steps.Where(s => s.Vehicle == "Vapur").Sum(s => s.DurationSec));
 
         // Yolun yüzde kaçı raylı sistemle (trafikten etkilenmeden) geçiyor
         public int RailPercent =>
-            TotalMinutes == 0 ? 0 : 100 * Steps.Where(s => IsRail(s.Vehicle)).Sum(s => s.DurationMin) / TotalMinutes;
+            TotalSeconds == 0 ? 0 : 100 * Steps.Where(s => IsRail(s.Vehicle)).Sum(s => s.DurationSec) / TotalSeconds;
 
         // Aynı rotayı iki strateji bulursa birini elemek için
         public string Signature => string.Join(";", Steps.Select(s => $"{s.From}>{s.To}>{s.Line}"));
@@ -79,7 +81,7 @@ namespace CreateMyRoute.Models
                 {
                     last.To = s.To;
                     last.StopCount++;
-                    last.Minutes += s.DurationMin;
+                    last.Seconds += s.DurationSec;
                 }
                 else
                 {
@@ -90,7 +92,7 @@ namespace CreateMyRoute.Models
                         From = s.From,
                         To = s.To,
                         StopCount = 1,
-                        Minutes = s.DurationMin
+                        Seconds = s.DurationSec
                     });
                 }
             }

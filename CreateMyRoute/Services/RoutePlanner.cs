@@ -49,7 +49,7 @@ namespace CreateMyRoute.Services
             Add(Dijkstra.FindFastest(g, from, to,
                 allow: c => c.Vehicle != "Yürüme"));                                     // yürümesiz
             Add(Dijkstra.FindFastest(g, from, to,
-                cost: c => c.Vehicle == "Vapur" ? c.DurationMin / 4 : c.DurationMin));   // vapuru cazip göster
+                cost: c => c.Vehicle == "Vapur" ? c.DurationSec / 4 : c.DurationSec));   // vapuru cazip göster
 
             if (candidates.Count == 0)
                 return candidates;
@@ -106,7 +106,7 @@ namespace CreateMyRoute.Services
             for (int i = 0; i < MaxAlternativeTries && found < MaxAlternatives; i++)
             {
                 var route = Dijkstra.FindFastest(g, from, to,
-                    cost: c => penalized.Contains(c.Line) ? c.DurationMin * PenaltyFactor : c.DurationMin);
+                    cost: c => penalized.Contains(c.Line) ? c.DurationSec * PenaltyFactor : c.DurationSec);
                 if (route == null)
                     break;
 

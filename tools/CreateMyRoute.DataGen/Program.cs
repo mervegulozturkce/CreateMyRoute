@@ -41,7 +41,7 @@ foreach (var spec in IstanbulLines.Lines)
 
         AddStop(name);
         if (prev != null)
-            edges.Add(new Connection { From = prev, To = name, Vehicle = spec.Vehicle, Line = spec.Line, DurationMin = minutes });
+            edges.Add(new Connection { From = prev, To = name, Vehicle = spec.Vehicle, Line = spec.Line, DurationSec = minutes * 60 });
         prev = name;
     }
 }
@@ -50,7 +50,7 @@ foreach (var s in IstanbulLines.Singles)
 {
     AddStop(s.From);   // sadece yürüyerek ulaşılan duraklar (Nişantaşı, Cihangir...) burada eklenir
     AddStop(s.To);
-    edges.Add(new Connection { From = s.From, To = s.To, Vehicle = s.Vehicle, Line = s.Line, DurationMin = s.Minutes });
+    edges.Add(new Connection { From = s.From, To = s.To, Vehicle = s.Vehicle, Line = s.Line, DurationSec = s.Minutes * 60 });
 }
 
 // CSV virgülle ayrıldığı için durak adında virgül olamaz
@@ -80,7 +80,7 @@ File.WriteAllText(Path.Combine(outFolder, "duraklar.csv"), stopsCsv.ToString(), 
 
 var edgesCsv = new StringBuilder("Kaynak,Hedef,Arac,Hat,SureDk\n");
 foreach (var e in edges)
-    edgesCsv.Append($"{e.From},{e.To},{e.Vehicle},{e.Line},{e.DurationMin}\n");
+    edgesCsv.Append($"{e.From},{e.To},{e.Vehicle},{e.Line},{e.DurationSec / 60}\n");
 File.WriteAllText(Path.Combine(outFolder, "baglantilar.csv"), edgesCsv.ToString(), utf8);
 
 Console.WriteLine($"{stops.Count} durak, {edges.Count} bağlantı, hepsi bağlı → {Path.GetFullPath(outFolder)}");

@@ -2,7 +2,8 @@
 // Graph.cs — durak ve bağlantılardan oluşan graf (komşuluk listesi)
 // İçindekiler:
 //   - Kurma: AddStop, AddConnection (her bağlantı iki yönlü eklenir)
-//   - Okuma: HasStop, GetNeighbors, GetLines
+//   - Okuma: HasStop, GetNeighbors, GetLines, CountLineLinks
+//   - Hat süresi: SetLineDuration (açıklanmış süreler, Marmaray)
 //   - Kapanışlar (dinamik kenar kaldırma): WithClosures, RemoveLine, CloseStop
 //   - Hat parçası kapanışları (İETT): WithLineClosures, RemoveLineSegment, CloseLineAt, RemoveLink
 //   - Canlı trafik: WithTraffic (otobüs / minibüs / dolmuş sürelerini uzatır)
@@ -41,7 +42,7 @@ namespace CreateMyRoute.DataStructures
                 To = c.From,
                 Vehicle = c.Vehicle,
                 Line = c.Line,
-                DurationMin = c.DurationMin
+                DurationSec = c.DurationSec
             });
             ConnectionCount++;
         }
@@ -73,6 +74,17 @@ namespace CreateMyRoute.DataStructures
             foreach (var stop in closedStops)
                 copy.CloseStop(stop);
             return copy;
+        }
+
+        // Hattın bağlantı sayısı (iki yönlü bağlantı bir kez sayılır). O(E)
+        public int CountLineLinks(string line) =>
+            _adjacency.Values.Sum(list => list.Count(c => c.Line == line)) / 2;
+
+        // Hattın bütün bağlantılarına aynı süre verilir (iki yönde de). O(E)
+        public void SetLineDuration(string line, int seconds)
+        {
+            foreach (var c in _adjacency.Values.SelectMany(list => list).Where(c => c.Line == line))
+                c.DurationSec = seconds;
         }
 
         // Hat parçası kapanışları uygulanmış graf (İETT duyuruları). Yoksa grafın kendisi döner.
@@ -109,7 +121,7 @@ namespace CreateMyRoute.DataStructures
                         To = c.To,
                         Vehicle = c.Vehicle,
                         Line = c.Line,
-                        DurationMin = (int)Math.Round(c.DurationMin * factor)
+                        DurationSec = (int)Math.Round(c.DurationSec * factor)
                     }
                     : c).ToList();
             copy.ConnectionCount = ConnectionCount;
@@ -203,7 +215,7 @@ namespace CreateMyRoute.DataStructures
                             To = ends[j].To,
                             Vehicle = ends[i].Vehicle,
                             Line = ends[i].Line,
-                            DurationMin = ends[i].DurationMin + ends[j].DurationMin
+                            DurationSec = ends[i].DurationSec + ends[j].DurationSec
                         });
                     }
             }

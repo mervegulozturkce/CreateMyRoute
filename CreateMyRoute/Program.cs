@@ -2,7 +2,7 @@
 // Program.cs — uygulamanın başlangıcı
 // İçindekiler:
 //   - Servislerin kaydı: graf, Trie, StopIndex, planlayıcılar, favoriler, gezi yerleri, semtler
-//   - Canlı veri servisleri: Metro İstanbul, Şehir Hatları, İETT, İBB trafik, yapay zekâ
+//   - Canlı veri servisleri: Metro İstanbul (hatlar ve sefer durumu), İBB istasyon konumları, Şehir Hatları, İETT, İBB trafik, yapay zekâ
 //   - Açılışta grafın yüklenmesi, İETT duyurularının arka planda okunması ve web uygulamasının ayarları
 // ============================================================
 // bu uygulamada iki sıralama algoritması =>merge sort-quick sort
@@ -23,12 +23,55 @@ builder.Services.AddRazorPages();
 builder.Services.AddDistributedMemoryCache(); // Session için gerekli (arama geçmişi orada tutulur)
 builder.Services.AddSession();
 
-// Graf uygulama açılırken bir kez yüklenir, tüm istekler aynı grafı kullanır
+// Graf uygulama açılırken bir kez yüklenir, tüm istekler aynı grafı kullanır.
+// Raylı hatlar (metro, tramvay, füniküler, teleferik) o anda resmî kaynaklardan okunur: istasyonlar ve sefer süreleri
+// Metro İstanbul'un hat sayfalarından, istasyon konumları İBB Açık Veri'den. Okunamazsa CSV'deki hatlar kalır.
 builder.Services.AddSingleton(sp =>
 {
     var env = sp.GetRequiredService<IWebHostEnvironment>();
-    return CsvLoader.LoadGraph(Path.Combine(env.ContentRootPath, "Data"));
+    var graph = CsvLoader.LoadGraph(Path.Combine(env.ContentRootPath, "Data"));
+
+    var lines = sp.GetRequiredService<MetroLinesService>().LoadAsync();
+    var points = sp.GetRequiredService<RailStationsService>().LoadAsync();
+    Task.WaitAll(lines, points);   // Trie ve StopIndex bu graftan kurulduğu için hatlar önce uygulanmalı
+    // M11: istasyonlar İBB'den, süreler bakanlığın açıkladığı bölüm sürelerinden (TCDD verisi canlı okunamıyor)
+    var railLines = lines.Result.ToList();
+    var m11 = StatedTripTimes.M11(points.Result);
+    if (m11 != null)
+        railLines.Add(m11);
+    else if (points.Result.Count > 0)
+        sp.GetRequiredService<ILoggerFactory>().CreateLogger("Graf")
+            .LogWarning("İBB'deki M11 istasyonları listemizle tutmuyor (yeni istasyon açılmış olabilir); M11 CSV'den");
+    var rail = RailNetworkBuilder.Apply(graph, railLines, points.Result);
+    StatedTripTimes.Apply(graph);   // Marmaray: bakanlığın açıkladığı 108 dk, durak aralarına eşit (canlı kaynağı yok)
+
+    var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Graf");
+    if (rail.Lines.Count == 0)
+        log.LogWarning("Raylı hatlar resmî kaynaklardan okunamadı (Metro İstanbul: {Lines} hat, İBB: {Points} istasyon); CSV'deki hatlar kullanılıyor",
+            lines.Result.Count, points.Result.Count);
+    else
+    {
+        log.LogInformation("Raylı hatlar Metro İstanbul'dan güncellendi: {Lines} ({New} yeni durak)",
+            string.Join(", ", rail.Lines.Select(l => l.Code)), rail.NewStops.Count);
+        if (rail.Unlocated.Count > 0)
+            log.LogInformation("İBB verisinde konumu bulunamayan, sadece adla eşleşen istasyonlar: {Stations}", string.Join(", ", rail.Unlocated));
+    }
+    return graph;
 });
+
+// Metro İstanbul hat sayfaları (istasyonlar, sefer süresi) ve İBB istasyon konumları: sadece açılışta, 15 sn
+builder.Services.AddHttpClient(MetroLinesService.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(15);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0");
+});
+builder.Services.AddSingleton<MetroLinesService>();
+builder.Services.AddHttpClient(RailStationsService.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(15);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0");
+});
+builder.Services.AddSingleton<RailStationsService>();
 
 // Durak adı otomatik tamamlama için Trie, graftaki duraklardan bir kez kurulur
 builder.Services.AddSingleton(sp =>

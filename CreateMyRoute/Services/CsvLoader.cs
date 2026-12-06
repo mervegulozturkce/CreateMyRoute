@@ -31,7 +31,7 @@ namespace CreateMyRoute.Services
                     To = p[1].Trim(),
                     Vehicle = p[2].Trim(),
                     Line = p[3].Trim(),
-                    DurationMin = int.Parse(p[4].Trim())
+                    DurationSec = int.Parse(p[4].Trim()) * 60   // CSV'de dakika
                 });
             }
 

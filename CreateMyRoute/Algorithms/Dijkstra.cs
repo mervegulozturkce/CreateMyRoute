@@ -5,7 +5,7 @@
 //   - AllTimesFrom: bir duraktan bütün duraklara en kısa süre (gezi planı için)
 //   - Key: (durak, hat) durumunun anahtarı
 // ============================================================
-//BFS adım sayıyordu, Dijkstra dakika sayar
+//BFS adım sayıyordu, Dijkstra süre sayar (saniye; aktarma cezası dakika olarak verilir, saniyeye çevrilir)
 //Henüz kesinleşmemiş durakların içinden, başlangıca en yakın olanı al. Onun süresi artık kesindir. Komşularına "benim üzerimden gelirsen şu kadar sürer" diye haber ver. Tekrarla.
 using CreateMyRoute.DataStructures;
 using CreateMyRoute.Models;
@@ -21,7 +21,7 @@ namespace CreateMyRoute.Algorithms
         // Durum sayısı en fazla bağlantı sayısı kadar olduğu için zaman: O(E log E), bellek: O(E)
         //
         // allow: hangi bağlantılar kullanılabilir (null = hepsi), örn. "sadece raylı sistem"
-        // cost:  bir bağlantının algoritmaya göre maliyeti (null = süresi), örn. vapuru cazip göstermek için
+        // cost:  bir bağlantının algoritmaya göre maliyeti, saniye (null = süresi), örn. vapuru cazip göstermek için
         public static RouteResult? FindFastest(
             Graph graph,
             string from,
@@ -35,6 +35,7 @@ namespace CreateMyRoute.Algorithms
             if (from == to)
                 return new RouteResult();
 
+            int penalty = transferPenaltyMin * 60;
             string startKey = Key(from, "");   // başlangıçta henüz hiçbir hatta değiliz
             var bestTime = new Dictionary<string, int> { [startKey] = 0 };       // şimdiye kadar bulunan en kısa süre
             var cameBy = new Dictionary<string, (Connection Conn, string PrevKey)>();
@@ -67,8 +68,8 @@ namespace CreateMyRoute.Algorithms
                     bool isWalk = c.Line == "";
                     string nextLine = isWalk ? line : c.Line;
                     bool isTransfer = !isWalk && line != "" && c.Line != line;
-                    int stepCost = cost?.Invoke(c) ?? c.DurationMin;
-                    int newTime = time + stepCost + (isTransfer ? transferPenaltyMin : 0);
+                    int stepCost = cost?.Invoke(c) ?? c.DurationSec;
+                    int newTime = time + stepCost + (isTransfer ? penalty : 0);
                     string nextKey = Key(c.To, nextLine);
 
                     if (!bestTime.TryGetValue(nextKey, out int oldTime) || newTime < oldTime)
@@ -89,12 +90,15 @@ namespace CreateMyRoute.Algorithms
         // Tek bir başlangıçtan BÜTÜN duraklara en kısa süre (aktarma cezası dahil).
         // FindFastest ile aynı algoritma; farkı, varışta durmayıp tüm grafı gezmesi.
         // Gezi planında kullanılır: "her yer başlangıca / varışa kaç dakika?" sorusunu tek seferde cevaplar.
+        // Hesap saniyeyle yapılır, sonuç dakikaya yuvarlanır (RouteResult.EstimatedMinutes ile aynı).
         // Zaman: O(E log E), bellek: O(E)
         public static Dictionary<string, int> AllTimesFrom(Graph graph, string from, int transferPenaltyMin = RouteResult.TransferMinutes)
         {
-            var result = new Dictionary<string, int>();   // durak → en kısa süre
+            var result = new Dictionary<string, int>();   // durak → en kısa süre (saniye)
             if (!graph.HasStop(from))
                 return result;
+
+            int penalty = transferPenaltyMin * 60;
 
             var bestTime = new Dictionary<string, int> { [Key(from, "")] = 0 };
             var done = new HashSet<string>();
@@ -115,7 +119,7 @@ namespace CreateMyRoute.Algorithms
                     bool isWalk = c.Line == "";
                     string nextLine = isWalk ? line : c.Line;
                     bool isTransfer = !isWalk && line != "" && c.Line != line;
-                    int newTime = time + c.DurationMin + (isTransfer ? transferPenaltyMin : 0);
+                    int newTime = time + c.DurationSec + (isTransfer ? penalty : 0);
                     string nextKey = Key(c.To, nextLine);
 
                     if (!bestTime.TryGetValue(nextKey, out int oldTime) || newTime < oldTime)
@@ -126,7 +130,7 @@ namespace CreateMyRoute.Algorithms
                 }
             }
 
-            return result;
+            return result.ToDictionary(r => r.Key, r => Connection.Minutes(r.Value));
         }
 
         private static string Key(string stop, string line) => $"{stop}|{line}";

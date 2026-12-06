@@ -67,7 +67,7 @@ namespace CreateMyRoute.Tests
         }
 
         public static void Add(Graph g, string from, string to, string vehicle, string line, int minutes) =>
-            g.AddConnection(new Connection { From = from, To = to, Vehicle = vehicle, Line = line, DurationMin = minutes });
+            g.AddConnection(new Connection { From = from, To = to, Vehicle = vehicle, Line = line, DurationSec = minutes * 60 });
 
         // Rota from'da başlamalı, to'da bitmeli, her adım bir öncekinin bittiği yerden başlamalı
         // ve graftaki gerçek bir bağlantı olmalı
@@ -82,7 +82,7 @@ namespace CreateMyRoute.Tests
                 if (i > 0)
                     Assert.Equal(route.Steps[i - 1].To, step.From);
                 Assert.Contains(graph.GetNeighbors(step.From),
-                    c => c.To == step.To && c.Line == step.Line && c.DurationMin == step.DurationMin);
+                    c => c.To == step.To && c.Line == step.Line && c.DurationSec == step.DurationSec);
             }
         }
     }

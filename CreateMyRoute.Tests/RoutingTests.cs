@@ -116,7 +116,7 @@ namespace CreateMyRoute.Tests
             var g = TestData.SmallGraph();
 
             // Metroyu 10 kat pahalı göster: otobüs seçilir ama rotanın süresi gerçek süredir (10 dk)
-            var route = Dijkstra.FindFastest(g, "A", "D", cost: c => c.Line == "M1" ? c.DurationMin * 10 : c.DurationMin)!;
+            var route = Dijkstra.FindFastest(g, "A", "D", cost: c => c.Line == "M1" ? c.DurationSec * 10 : c.DurationSec)!;
 
             Assert.All(route.Steps, s => Assert.Equal("X", s.Line));
             Assert.Equal(10, route.TotalMinutes);

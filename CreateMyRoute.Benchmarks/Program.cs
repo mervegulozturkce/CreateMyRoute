@@ -201,9 +201,9 @@ static Graph Grid(int side, Random random)
         for (int c = 0; c < side; c++)
         {
             if (c + 1 < side)
-                g.AddConnection(new Connection { From = $"{r},{c}", To = $"{r},{c + 1}", Vehicle = "Metro", Line = $"M{r}", DurationMin = random.Next(1, 5) });
+                g.AddConnection(new Connection { From = $"{r},{c}", To = $"{r},{c + 1}", Vehicle = "Metro", Line = $"M{r}", DurationSec = random.Next(1, 5) * 60 });
             if (r + 1 < side)
-                g.AddConnection(new Connection { From = $"{r},{c}", To = $"{r + 1},{c}", Vehicle = "Otobüs", Line = $"O{c}", DurationMin = random.Next(2, 8) });
+                g.AddConnection(new Connection { From = $"{r},{c}", To = $"{r + 1},{c}", Vehicle = "Otobüs", Line = $"O{c}", DurationSec = random.Next(2, 8) * 60 });
         }
     return g;
 }
