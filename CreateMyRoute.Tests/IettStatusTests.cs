@@ -126,6 +126,27 @@ namespace CreateMyRoute.Tests
         }
 
         [Fact]
+        public void DuraklarHizmetVeremeyecek_SadeceDuraklarKapanır_HatÇalışır()
+        {
+            // Durak adı şehirde birden fazla yerde olduğu için grafta durak koduyla: "Hamitbey (123)"
+            var g = new Graph();
+            foreach (var s in new[] { "Bizimköy", "Hamitbey (123)", "Yalıkent", "Avcılar" })
+                g.AddStop(s);
+            TestData.Add(g, "Bizimköy", "Hamitbey (123)", "Otobüs", "300", 2);
+            TestData.Add(g, "Hamitbey (123)", "Yalıkent", "Otobüs", "300", 2);
+            TestData.Add(g, "Yalıkent", "Avcılar", "Otobüs", "300", 2);
+
+            // Gerçek duyuru (16 Haziran 2025, İETT 3090)
+            var effects = Service(g).Analyze(
+                "Değerli Yolcularımızın Dikkatine, Altyapı çalışmaları nedeniyle, 300, 300B ve 303B numaralı hatlarımızın Avcılar " +
+                "yönündeki güzergâhlarında bulunan Bizimköy, Mehmet Akif Ersoy Caddesi, Hamitbey, Araptepe Yalçın Sitesi ve Yalıkent " +
+                "durakları geçici olarak hizmet veremeyecektir. Çalışmalar süresince ilgili hatlarda geçici güzergâh değişikliği uygulanacaktır.");
+
+            Assert.Empty(effects.Lines);   // önceden 300 hattının tamamı kapanıyordu
+            Assert.Equal(new[] { ("300", "Bizimköy"), ("300", "Hamitbey (123)"), ("300", "Yalıkent") }, effects.Stops);
+        }
+
+        [Fact]
         public void HatHizmetVeremeyecek_HatKapanır_TarihlerHatSanılmaz()
         {
             var g = new Graph();

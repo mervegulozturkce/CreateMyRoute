@@ -1,0 +1,170 @@
+// ============================================================
+// BusNetworkTests.cs — İETT GTFS verisinin okunması ve otobüs ağının grafa uygulanması
+// İçindekiler:
+//   - Coordinate / FixMojibake / TitleCase / VehicleOf: İETT dosyalarındaki bozukluklar (Aralık 2026 verisinden örnekler)
+//   - Parse: küçük bir GTFS klasöründen hat, durak dizisi ve ortalama sefer süresi
+//   - Places / StopNames: yolun iki yakası tek durak, uzak aynı adlı duraklar kodla ayrılır, istasyona yakın durak birleşir
+//   - Apply: eski otobüs hatları silinir, süreler ortalama, minibüs / dolmuşa otobüs ortalaması
+// ============================================================
+using System.IO.Compression;
+using CreateMyRoute.DataStructures;
+using CreateMyRoute.Models;
+using CreateMyRoute.Services;
+
+namespace CreateMyRoute.Tests
+{
+    public class BusNetworkTests
+    {
+        [Theory]
+        [InlineData("410.191.700.005.564", 41.01917)]          // Excel'de bozulmuş
+        [InlineData("41.010.675.000.555", 41.01068)]
+        [InlineData("41.00506785536913:17 17.03.20268", 41.00507)]
+        [InlineData("286.843.529.999.755", 28.68435)]
+        public void Coordinate_RepairsExcelMangledNumbers(string text, double expected) =>
+            Assert.Equal(expected, IettGtfsService.Coordinate(text, 27.9, 41.7)!.Value, 4);
+
+        [Theory]
+        [InlineData("4,12E+14")]          // Excel bilimsel gösterime çevirmiş: geri getirilemez
+        [InlineData("direction: GİDİŞ")]
+        public void Coordinate_IsNullWhenUnrecoverable(string text) =>
+            Assert.Null(IettGtfsService.Coordinate(text, 40.7, 41.7));
+
+        [Theory]
+        [InlineData("KADIKÃ–Y - KÄ°RAZLITEPE", "KADIKÖY - KİRAZLITEPE")]
+        [InlineData("11Ã‡B", "11ÇB")]
+        [InlineData("500T", "500T")]                     // bozuk değilse aynen
+        public void FixMojibake_RestoresTurkishLetters(string text, string expected) =>
+            Assert.Equal(expected, IettGtfsService.FixMojibake(text));
+
+        [Fact]
+        public void TitleCase_UsesTurkishRules() =>
+            Assert.Equal("Rıfat Ilgaz Caddesi", IettGtfsService.TitleCase("RIFAT  ILGAZ CADDESİ "));
+
+        [Theory]
+        [InlineData("34", "Metrobüs")]
+        [InlineData("34BZ", "Metrobüs")]
+        [InlineData("34A", "Metrobüs")]
+        [InlineData("500T", "Otobüs")]
+        [InlineData("345", "Otobüs")]
+        public void VehicleOf_DetectsMetrobus(string line, string vehicle) =>
+            Assert.Equal(vehicle, IettGtfsService.VehicleOf(line));
+
+        [Fact]
+        public void Parse_AveragesTripTimesOfEachRoute()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "gtfs-test-" + Guid.NewGuid());
+            Directory.CreateDirectory(folder);
+            try
+            {
+                File.WriteAllText(Path.Combine(folder, "stops.csv"),
+                    "﻿stop_id;stop_code;stop_name;stop_desc;stop_lat;stop_lon;location_type;\n" +
+                    "1;100001;KADIKÖY;direction: X;409.900.000.000.000;290.200.000.000.000;0;\n" +
+                    "2;100002;ALTIYOL;direction: X;409.880.000.000.000;290.290.000.000.000;0;\n" +
+                    "3;100003;KOŞUYOLU;direction: X;410.050.000.000.000;290.350.000.000.000;0;\n");
+                File.WriteAllText(Path.Combine(folder, "routes.csv"),
+                    "﻿route_id;agency_id;route_short_name;route_long_name;route_type;route_desc;route_code\n" +
+                    "7;1;11Ã‡B;KADIKÃ–Y - KOÅžUYOLU;3;;X\n");
+                File.WriteAllText(Path.Combine(folder, "trips.csv"),
+                    "﻿trip_id;route_id;service_id;trip_headsign;direction_id\n70;7;1;X;0\n71;7;1;X;0\n");
+                using (var zip = ZipFile.Open(Path.Combine(folder, "stop_times.zip"), ZipArchiveMode.Create))
+                using (var w = new StreamWriter(zip.CreateEntry("stop_times.txt").Open()))
+                    w.Write("trip_id,stop_id,stop_sequence,arrival_time,departure_time,timepoint\n" +
+                            "70,1,1,08:00:00,08:00:00,1\n70,2,2,,,0\n70,3,3,08:10:00,08:10:00,1\n" +   // 10 dk
+                            "71,1,1,09:00:00,09:00:00,1\n71,2,2,,,0\n71,3,3,09:14:00,09:14:00,1\n");   // 14 dk
+
+                var data = IettGtfsService.Parse(folder, DateTime.Now);
+
+                var route = Assert.Single(data.Routes);
+                Assert.Equal("11ÇB", route.Line);
+                Assert.Equal(new[] { "1", "2", "3" }, route.StopIds);
+                Assert.Equal(12 * 60, route.TripSeconds);      // (10 + 14) / 2 dk
+                Assert.Equal(6 * 60, route.SegmentSeconds);    // 2 durak arası
+                Assert.Equal("Kadıköy", data.Stops["1"].Name);
+                Assert.Equal(40.99, data.Stops["1"].Lat!.Value, 4);
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        [Fact]
+        public void Places_JoinsBothSidesOfRoadButNotFarStops()
+        {
+            var stops = new[]
+            {
+                new GtfsStop("a", "100011", "Uzunyayla", 41.01045, 28.68863),    // gerçek İETT konumları: yolun iki yakası
+                new GtfsStop("b", "100012", "Uzunyayla", 41.01068, 28.68875),
+                new GtfsStop("c", "200001", "Atatürk Caddesi", 40.99, 29.03),
+                new GtfsStop("d", "300001", "Atatürk Caddesi", 41.07, 28.80)    // aynı ad, başka ilçe
+            };
+
+            var places = BusNetworkBuilder.Places(stops);
+
+            Assert.Equal(3, places.Count);
+            Assert.Contains(places, p => p.Count == 2 && p.All(s => s.Name == "Uzunyayla"));
+        }
+
+        [Fact]
+        public void StopNames_JoinsNearStationAndSeparatesSameNameElsewhere()
+        {
+            var g = new Graph();
+            g.AddStop("İkitelli Sanayi");
+            g.AddStop("Eminönü");   // vapur iskelesi, konumu bilinmiyor
+            var locations = new Dictionary<string, StationPoint>
+            {
+                ["İkitelli Sanayi"] = new("İkitelli Sanayi", "M3", 41.0724316434, 28.8023325524)
+            };
+            var places = BusNetworkBuilder.Places(new[]
+            {
+                new GtfsStop("1", "1", "İkitelli Sanayi", 41.0730, 28.8030),   // istasyona ~90 m
+                new GtfsStop("2", "2", "Eminönü", 41.017, 28.973),
+                new GtfsStop("3", "3", "Atatürk Caddesi", 40.99, 29.03),
+                new GtfsStop("4", "4", "Atatürk Caddesi", 41.07, 28.80)
+            });
+
+            var names = BusNetworkBuilder.StopNames(places, g, locations);
+
+            Assert.Equal("İkitelli Sanayi", names["1"]);         // aktarma
+            Assert.Equal("Eminönü", names["2"]);                 // tek yerde: iskeleyle aynı ad
+            Assert.Equal("Atatürk Caddesi (3)", names["3"]);     // şehirde iki yerde: durak koduyla
+            Assert.Equal("Atatürk Caddesi (4)", names["4"]);
+        }
+
+        [Fact]
+        public void Apply_ReplacesOldBusLinesAndGivesMinibusTheBusAverage()
+        {
+            var g = new Graph();
+            foreach (var s in new[] { "Kadıköy", "Altıyol", "Eski Durak", "Bostancı" })
+                g.AddStop(s);
+            g.AddConnection(new Connection { From = "Kadıköy", To = "Eski Durak", Vehicle = "Otobüs", Line = "4", DurationSec = 300 });
+            g.AddConnection(new Connection { From = "Kadıköy", To = "Bostancı", Vehicle = "Dolmuş", Line = "Kadıköy-Bostancı", DurationSec = 900 });
+
+            var data = new GtfsData(
+                new Dictionary<string, GtfsStop>
+                {
+                    ["1"] = new("1", "1", "Kadıköy", 40.99, 29.02),
+                    ["2"] = new("2", "2", "Altıyol", 40.988, 29.029),
+                    ["3"] = new("3", "3", "Moda", 40.984, 29.025)
+                },
+                new List<GtfsRoute>
+                {
+                    new("r1", "11ÇB", "Otobüs", new() { "1", "2", "3" }, 240, 10),   // 2 ara, 120 sn
+                    new("r2", "34", "Metrobüs", new() { "1", "2" }, 60, 5)
+                },
+                DateTime.Now);
+
+            var update = BusNetworkBuilder.Apply(g, data, new Dictionary<string, StationPoint>());
+
+            Assert.DoesNotContain(g.GetNeighbors("Kadıköy"), c => c.Line == "4");
+            Assert.Contains("Eski Durak", update.Orphans);
+            Assert.Contains(g.GetNeighbors("Kadıköy"), c => c.Line == "11ÇB" && c.To == "Altıyol" && c.DurationSec == 120);
+            Assert.Contains(g.GetNeighbors("Altıyol"), c => c.Line == "11ÇB" && c.To == "Moda");
+            Assert.Contains(g.GetNeighbors("Kadıköy"), c => c.Vehicle == "Metrobüs");
+            Assert.Equal(120, update.AverageSegmentSeconds);   // sadece otobüs: 240 sn / 2 ara
+            Assert.Equal(120, g.GetNeighbors("Kadıköy").Single(c => c.Vehicle == "Dolmuş").DurationSec);
+            Assert.True(g.RemoveStop("Eski Durak"));
+            Assert.False(g.RemoveStop("Kadıköy"));   // bağlantısı olan durak silinmez
+        }
+    }
+}

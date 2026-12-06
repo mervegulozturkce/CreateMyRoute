@@ -1,7 +1,7 @@
 // ============================================================
 // RailNetworkBuilder.cs — Metro İstanbul'un resmî hatlarını grafa uygular
 // İçindekiler:
-//   - RailUpdate: uygulanan hatlar, yeni duraklar, konumu bulunamayan istasyonlar
+//   - RailUpdate: uygulanan hatlar, yeni duraklar, konumu bulunamayan istasyonlar, durakların konumları
 //   - Apply: eski hat bağlantıları silinir, resmî istasyonlar ve ortalama sürelerle yeniden eklenir
 //   - Locate: Metro İstanbul'daki istasyon adının İBB verisindeki konumu
 //   - OldNames: resmî istasyon adının grafımızdaki (CSV) durak adı, hat içinde bire bir
@@ -22,10 +22,11 @@ using CreateMyRoute.Models;
 
 namespace CreateMyRoute.Services
 {
-    // Unlocated: konumu İBB verisinde bulunamayan istasyonlar ("M1A Atatürk Havalimanı"); bunlar sadece adla eşleştirilir
-    public record RailUpdate(List<MetroLine> Lines, List<string> NewStops, List<string> Unlocated)
+    // Unlocated: konumu İBB verisinde bulunamayan istasyonlar ("M1A Atatürk Havalimanı"); bunlar sadece adla eşleştirilir.
+    // Locations: graftaki durak adı → İBB konumu (değişmeyen Marmaray / F2 durakları dahil); otobüs duraklarını bağlamak için
+    public record RailUpdate(List<MetroLine> Lines, List<string> NewStops, List<string> Unlocated, Dictionary<string, StationPoint> Locations)
     {
-        public static readonly RailUpdate None = new(new(), new(), new());
+        public static readonly RailUpdate None = new(new(), new(), new(), new());
     }
 
     public static class RailNetworkBuilder
@@ -81,7 +82,10 @@ namespace CreateMyRoute.Services
             }
 
             var unlocated = lines.SelectMany(l => l.Stations.Where(s => !located.ContainsKey((l.Code, s))).Select(s => $"{l.Code} {s}")).ToList();
-            return new RailUpdate(lines.ToList(), newStops, unlocated);
+            var locations = new Dictionary<string, StationPoint>(anchors);
+            foreach (var (key, point) in located)
+                locations.TryAdd(names[key], point);
+            return new RailUpdate(lines.ToList(), newStops, unlocated, locations);
         }
 
         // Metro İstanbul'daki istasyon adlarının İBB konumları. Sırayla (her İBB noktası bir kez kullanılır):

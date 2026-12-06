@@ -53,6 +53,13 @@
                                 ⓘ Süre canlı değil: bakanlığın açıkladığı sürelerden (@stated.Summary), duraklara eşit bölündü
                             </span>
                         }
+                        else if (BusNetworkBuilder.AverageVehicles.Contains(leg.Vehicle))
+                        {
+                            <br />
+                            <span class="text-muted small">
+                                ⓘ @leg.Vehicle için resmî süre yok: İETT otobüslerinin durak arası ortalaması kullanıldı
+                            </span>
+                        }
                     </span>
                 </li>
             }

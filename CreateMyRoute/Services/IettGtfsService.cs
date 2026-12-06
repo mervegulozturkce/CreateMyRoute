@@ -1,0 +1,260 @@
+// ============================================================
+// IettGtfsService.cs — İETT'nin otobüs ve metrobüs hatları (İBB Açık Veri, "İETT GTFS Verisi")
+// İçindekiler:
+//   - GtfsStop, GtfsRoute, GtfsData: duraklar ve hatlar (her hat yönü / çeşidi ayrı)
+//   - LoadAsync: dosyaları günde bir indirir, diskte saklar; indirilemezse son indirilen kullanılır
+//   - Parse: duraklar, hatlar, seferler ve sefer saatlerinden hat başına durak dizisi ve ortalama sefer süresi
+//   - Coordinate, FixMojibake, TitleCase, VehicleOf: verideki bozuklukları düzelten yardımcılar
+// ============================================================
+// Veri seti: data.ibb.gov.tr → "İETT GTFS Verisi". Dosya adresleri her seferinde veri setinin kaydından (CKAN API) okunur.
+// Sefer saatlerinde sadece ilk ve son durağın saati var; ara durakların saati yok. Bu yüzden iki durak arası süre
+// = hattın resmî ortalama sefer süresi ÷ durak arası sayısı (kullanıcının kararı: gerçek veri yoksa hat ortalaması).
+// Verideki bozukluklar:
+//   - Koordinatlar Excel'de bozulmuş: "410.191.700.005.564" → 41,0191700005564 (noktalar silinip 2 haneden sonra virgül)
+//   - routes.csv'de Türkçe harfler iki kez kodlanmış: "KADIKÃ–Y" → "KADIKÖY"
+using System.Globalization;
+using System.IO.Compression;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace CreateMyRoute.Services
+{
+    // Code: durak tabelasındaki numara ("100031"); konumu bozuk olan durakta Lat / Lon null
+    public record GtfsStop(string Id, string Code, string Name, double? Lat, double? Lon);
+
+    // Bir hattın bir yönü / çeşidi (GTFS'te route). TripSeconds: seferlerin ilk–son durak süresinin ortalaması
+    public record GtfsRoute(string Id, string Line, string Vehicle, List<string> StopIds, double TripSeconds, int Trips)
+    {
+        public double SegmentSeconds => TripSeconds / (StopIds.Count - 1);
+    }
+
+    public record GtfsData(Dictionary<string, GtfsStop> Stops, List<GtfsRoute> Routes, DateTime DownloadedAt);
+
+    public class IettGtfsService(IHttpClientFactory httpClientFactory, IWebHostEnvironment env, ILogger<IettGtfsService> logger)
+    {
+        public const string HttpClientName = "IettGtfs";
+
+        private const string DatasetUrl = "https://data.ibb.gov.tr/api/3/action/package_show?id=iett-gtfs-verisi";
+
+        // Dosyalar bu kadar eskiyse yeniden indirilir (İETT veri setini ayda birkaç kez günceller)
+        private static readonly TimeSpan MaxAge = TimeSpan.FromDays(1);
+
+        private static readonly string[] Files = { "stops.csv", "routes.csv", "trips.csv", "stop_times.zip" };
+
+        private static readonly CultureInfo Tr = new("tr-TR");
+
+        // Metrobüs hatlarının kodu: 34, 34A, 34AS, 34BZ, 34Z...
+        private static readonly Regex MetrobusCode = new(@"^34[A-ZÇĞİÖŞÜ]*$", RegexOptions.Compiled);
+
+        // Windows-1252'de 0x80–0x9F aralığındaki karakterler (tanımsız olanlar '\0')
+        private static readonly char[] Cp1252High =
+            "€\0‚ƒ„…†‡ˆ‰Š‹Œ\0Ž\0\0‘’“”•–—˜™š›œ\0žŸ".ToCharArray();
+
+        private string CacheFolder => Path.Combine(env.ContentRootPath, "App_Data", "gtfs");
+
+        // Güncel veri; indirilemezse diskteki son veri; o da yoksa null
+        public async Task<GtfsData?> LoadAsync()
+        {
+            Directory.CreateDirectory(CacheFolder);
+            var stamp = Files.Select(f => Path.Combine(CacheFolder, f)).All(File.Exists)
+                ? Files.Min(f => File.GetLastWriteTime(Path.Combine(CacheFolder, f)))
+                : (DateTime?)null;
+
+            if (stamp == null || DateTime.Now - stamp > MaxAge)
+            {
+                try
+                {
+                    await DownloadAsync();
+                    stamp = DateTime.Now;
+                }
+                catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or IOException)
+                {
+                    if (stamp == null)
+                    {
+                        logger.LogWarning("İETT GTFS verisi indirilemedi ve diskte yok: {Reason}", e.Message);
+                        return null;
+                    }
+                    logger.LogWarning("İETT GTFS verisi indirilemedi ({Reason}); {Date:dd.MM.yyyy HH:mm} tarihli son indirme kullanılıyor", e.Message, stamp);
+                }
+            }
+
+            try
+            {
+                return await Task.Run(() => Parse(CacheFolder, stamp!.Value));
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or KeyNotFoundException or FormatException)
+            {
+                logger.LogWarning("İETT GTFS dosyaları okunamadı (biçim değişmiş olabilir): {Reason}", e.Message);
+                return null;
+            }
+        }
+
+        // Veri setinin kaydından dosya adreslerini bulur, hepsini indirip birlikte yerine koyar (yarım güncelleme olmasın)
+        private async Task DownloadAsync()
+        {
+            var client = httpClientFactory.CreateClient(HttpClientName);
+            using var dataset = JsonDocument.Parse(await client.GetStringAsync(DatasetUrl));
+            var resources = dataset.RootElement.GetProperty("result").GetProperty("resources").EnumerateArray()
+                .Select(r => r.GetProperty("url").GetString() ?? "")
+                .ToList();
+
+            var temp = new List<(string Temp, string Final)>();
+            foreach (var file in Files)
+            {
+                string url = resources.FirstOrDefault(u => u.EndsWith("/" + file, StringComparison.OrdinalIgnoreCase))
+                             ?? throw new KeyNotFoundException($"İETT GTFS veri setinde {file} yok");
+                string path = Path.Combine(CacheFolder, file + ".indiriliyor");
+                await using (var source = await client.GetStreamAsync(url))
+                await using (var target = File.Create(path))
+                    await source.CopyToAsync(target);
+                temp.Add((path, Path.Combine(CacheFolder, file)));
+            }
+            foreach (var (path, final) in temp)
+                File.Move(path, final, overwrite: true);
+        }
+
+        internal static GtfsData Parse(string folder, DateTime downloadedAt)
+        {
+            var stops = new Dictionary<string, GtfsStop>();
+            foreach (var p in ReadCsv(Path.Combine(folder, "stops.csv"), ';'))
+            {
+                double? lat = Coordinate(p["stop_lat"], 40.7, 41.7), lon = Coordinate(p["stop_lon"], 27.9, 30.0);
+                stops[p["stop_id"]] = new GtfsStop(p["stop_id"], p["stop_code"].Trim(), TitleCase(p["stop_name"]),
+                    lat != null && lon != null ? lat : null, lat != null && lon != null ? lon : null);
+            }
+
+            var lines = new Dictionary<string, string>();   // route_id → hat kodu
+            foreach (var p in ReadCsv(Path.Combine(folder, "routes.csv"), ';'))
+                lines[p["route_id"]] = FixMojibake(p["route_short_name"]).Trim();
+
+            var tripRoute = new Dictionary<string, string>();
+            foreach (var p in ReadCsv(Path.Combine(folder, "trips.csv"), ';'))
+                tripRoute[p["trip_id"]] = p["route_id"];
+
+            var trips = ReadStopTimes(Path.Combine(folder, "stop_times.zip"), tripRoute, out var sampleStops);
+
+            var routes = new List<GtfsRoute>();
+            foreach (var group in trips.Values.Where(t => t.Seconds > 0).GroupBy(t => t.RouteId))
+            {
+                if (!lines.TryGetValue(group.Key, out var line) || !sampleStops.TryGetValue(group.Key, out var sequence) || sequence.Count < 2)
+                    continue;
+                routes.Add(new GtfsRoute(group.Key, line, VehicleOf(line), sequence, group.Average(t => t.Seconds), group.Count()));
+            }
+            return new GtfsData(stops, routes, downloadedAt);
+        }
+
+        // Her seferin ilk ve son durak saati (süre için) ve her hattın bir seferinin durak dizisi.
+        // Dosya 6 milyon satır; bütün seferlerin durak dizileri tutulmaz (aynı hattın seferleri aynı duraklardan geçiyor).
+        private static Dictionary<string, Trip> ReadStopTimes(string zipPath, Dictionary<string, string> tripRoute,
+                                                              out Dictionary<string, List<string>> sampleStops)
+        {
+            var trips = new Dictionary<string, Trip>();
+            var samples = new Dictionary<string, SortedList<int, string>>();
+            var sampleTrip = new Dictionary<string, string>();   // route → durak dizisi alınan sefer
+
+            using var zip = ZipFile.OpenRead(zipPath);
+            using var reader = new StreamReader(zip.Entries.OrderByDescending(e => e.Length).First().Open(), Encoding.UTF8);
+            reader.ReadLine();   // başlık: trip_id,stop_id,stop_sequence,arrival_time,departure_time,timepoint
+            string? row;
+            while ((row = reader.ReadLine()) != null)
+            {
+                var c = row.Split(',');
+                if (c.Length < 5 || !tripRoute.TryGetValue(c[0], out var route) || !int.TryParse(c[2], out int seq))
+                    continue;
+
+                if (!trips.TryGetValue(c[0], out var trip))
+                    trips[c[0]] = trip = new Trip(route);
+                trip.Add(seq, Time(c[3]) ?? Time(c[4]), Time(c[4]) ?? Time(c[3]));
+
+                if (sampleTrip.TryAdd(route, c[0]))
+                    samples[route] = new SortedList<int, string>();
+                if (sampleTrip[route] == c[0])
+                    samples[route][seq] = c[1];
+            }
+            sampleStops = samples.ToDictionary(s => s.Key, s => s.Value.Values.ToList());
+            return trips;
+        }
+
+        // "13:05:00" → saniye (gece yarısını geçen seferlerde saat 24'ten büyük olabilir)
+        private static int? Time(string s)
+        {
+            var p = s.Split(':');
+            return p.Length == 3 && int.TryParse(p[0], out int h) && int.TryParse(p[1], out int m) && int.TryParse(p[2], out int sec)
+                ? h * 3600 + m * 60 + sec
+                : null;
+        }
+
+        // Noktalı virgülle ayrılmış, başlıklı CSV (İETT dosyalarında tırnak yok)
+        private static IEnumerable<Dictionary<string, string>> ReadCsv(string path, char separator)
+        {
+            using var reader = new StreamReader(path, Encoding.UTF8);
+            var header = (reader.ReadLine() ?? "").Split(separator).Select(h => h.Trim()).ToArray();
+            string? line;
+            while ((line = reader.ReadLine()) != null)
+            {
+                var cells = line.Split(separator);
+                var row = new Dictionary<string, string>();
+                for (int i = 0; i < header.Length; i++)
+                    row[header[i]] = i < cells.Length ? cells[i] : "";
+                yield return row;
+            }
+        }
+
+        // "410.191.700.005.564" → 41,0191700005564; "41.0050678" olduğu gibi; okunamazsa / İstanbul dışındaysa null
+        internal static double? Coordinate(string s, double min, double max)
+        {
+            var m = Regex.Match(s ?? "", @"^[\d.]+");
+            if (!m.Success)
+                return null;
+            string t = m.Value;
+            string digits = t.Replace(".", "");
+            if (digits.Length < 3)
+                return null;
+            string fixedText = t.Count(ch => ch == '.') == 1 && t.IndexOf('.') == 2 ? t : digits[..2] + "." + digits[2..];
+            double value = double.Parse(fixedText, CultureInfo.InvariantCulture);
+            return value >= min && value <= max ? value : null;
+        }
+
+        // UTF-8 baytları Windows-1252 sanılıp tekrar kodlanmış metni düzeltir: "KADIKÃ–Y" → "KADIKÖY". Bozuk değilse aynen döner.
+        internal static string FixMojibake(string s)
+        {
+            if (!s.Any(ch => ch is 'Ã' or 'Ä' or 'Å'))
+                return s;
+            var bytes = new List<byte>();
+            foreach (char ch in s)
+            {
+                int i = Array.IndexOf(Cp1252High, ch);
+                if (i >= 0)
+                    bytes.Add((byte)(0x80 + i));
+                else if (ch < 256)
+                    bytes.Add((byte)ch);
+                else
+                    bytes.AddRange(Encoding.UTF8.GetBytes(ch.ToString()));
+            }
+            return Encoding.UTF8.GetString(bytes.ToArray());
+        }
+
+        // "RIFAT ILGAZ CADDESİ" → "Rıfat Ilgaz Caddesi"
+        internal static string TitleCase(string s) =>
+            Tr.TextInfo.ToTitleCase(Regex.Replace(s, @"\s+", " ").Trim().ToLower(Tr));
+
+        internal static string VehicleOf(string line) => MetrobusCode.IsMatch(line) ? "Metrobüs" : "Otobüs";
+
+        // Bir seferin en küçük ve en büyük sıradaki durak saatleri
+        private class Trip(string routeId)
+        {
+            private int _firstSeq = int.MaxValue, _lastSeq = int.MinValue;
+            private int? _first, _last;
+
+            public string RouteId { get; } = routeId;
+            public int Seconds => _first != null && _last != null ? _last.Value - _first.Value : 0;
+
+            public void Add(int seq, int? arrival, int? departure)
+            {
+                if (seq < _firstSeq) { _firstSeq = seq; _first = departure; }
+                if (seq > _lastSeq) { _lastSeq = seq; _last = arrival; }
+            }
+        }
+    }
+}

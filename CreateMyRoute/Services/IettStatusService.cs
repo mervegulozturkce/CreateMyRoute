@@ -105,7 +105,9 @@ namespace CreateMyRoute.Services
 
         // "X, Y ve Z duraklarına uğranılmayacak / hizmet verilmeyecek", "X durağı hizmet dışı kalacak"
         private static readonly Regex Skip = new(
-            @"(.+?)\s+(?:durağına|duraklarına)\s+(?:uğranılmayacak|uğramayacak|hizmet\s+verilmeyecek)|(.+?)\s+(?:durağı|durakları)\s+hizmet\s+dışı",
+            @"(.+?)\s+(?:durağına|duraklarına)\s+(?:uğranılmayacak|uğramayacak|hizmet\s+verilmeyecek)|(.+?)\s+(?:durağı|durakları)\s+hizmet\s+dışı" +
+            // "... bulunan Bizimköy, Hamitbey ve Yalıkent durakları geçici olarak hizmet veremeyecektir" (Haziran 2025)
+            @"|(.+?)\s+(?:durağı|durakları)\s+(?:geçici\s+olarak\s+)?hizmet\s+veremeyecek",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // Geçici değişikliği bitiren duyuru: "eski güzergâhına dönmüştür", "çalışma öncesi güzergâhında", "eski haline alınacaktır"
@@ -206,7 +208,7 @@ namespace CreateMyRoute.Services
                 if (skip.Success)
                 {
                     matched = true;
-                    string names = skip.Groups[1].Success ? skip.Groups[1].Value : skip.Groups[2].Value;
+                    string names = skip.Groups.Values.Skip(1).First(g => g.Success).Value;
                     foreach (string part in Regex.Split(names, @",|\sve\s|\sile\s|durağına|duraklarına", RegexOptions.IgnoreCase))
                         foreach (var line in lines)
                             if (ResolveEnd(part, line) is string stop)
@@ -216,8 +218,10 @@ namespace CreateMyRoute.Services
                             }
                 }
 
-                // Hat bütünüyle çalışmıyor ("... hatlarımız hizmet veremeyecektir"): sadece cümlede açıkça anılan hatlar
-                if (!matched && NotServing.IsMatch(sentence) && (explicitLines.Count > 0 || metrobus))
+                // Hat bütünüyle çalışmıyor ("... hatlarımız hizmet veremeyecektir"): sadece cümlede açıkça anılan hatlar.
+                // Cümle durak / istasyondan söz ediyorsa kapanan şey o duraklardır, hat değil: tanınmadıysa hat kapatılmaz.
+                if (!matched && NotServing.IsMatch(sentence) && (explicitLines.Count > 0 || metrobus) &&
+                    !Regex.IsMatch(sentence, @"\b(?:durak|durağ|istasyon)", RegexOptions.IgnoreCase))
                     foreach (var line in lines)
                         if (!effects.Lines.Contains(line))
                         {
@@ -486,6 +490,11 @@ namespace CreateMyRoute.Services
                     if (!stopsByLine.TryGetValue(c.Line, out var stops))
                         stopsByLine[c.Line] = stops = new Dictionary<string, string>();
                     stops.TryAdd(Key(c.From), c.From);
+                    // Aynı adlı duraklar şehirde birden fazla yerdeyse grafta durak koduyla yazılı: "Atatürk Caddesi (100031)".
+                    // Duyuru kodsuz yazar; hattın kendi durakları arasında kodsuz ad da aranır (bir hatta aynı ad tek yerde)
+                    string bare = Regex.Replace(c.From, @"\s*\(\d+\)$", "");
+                    if (bare != c.From)
+                        stops.TryAdd(Key(bare), c.From);
                 }
             _lineByCode = lineByCode;
             _metrobusLines = metrobus;

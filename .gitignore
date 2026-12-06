@@ -362,3 +362,6 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 /CreateMyRoute/Data/favoriler.json
+
+# İETT GTFS dosyaları (uygulama günde bir indirir)
+**/App_Data/

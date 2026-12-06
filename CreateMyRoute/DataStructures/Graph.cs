@@ -87,6 +87,17 @@ namespace CreateMyRoute.DataStructures
                 c.DurationSec = seconds;
         }
 
+        // Bağlantısı kalmamış durağı siler (eski veriden kalan, İETT'de olmayan durak). Bağlantısı varsa silinmez. O(1)
+        public bool RemoveStop(string name) =>
+            _adjacency.TryGetValue(name, out var list) && list.Count == 0 && _adjacency.Remove(name);
+
+        // Bir araç türünün bütün bağlantılarına aynı süre verilir (minibüs / dolmuş: otobüs ortalaması). O(E)
+        public void SetVehicleDuration(string vehicle, int seconds)
+        {
+            foreach (var c in _adjacency.Values.SelectMany(list => list).Where(c => c.Vehicle == vehicle))
+                c.DurationSec = seconds;
+        }
+
         // Hat parçası kapanışları uygulanmış graf (İETT duyuruları). Yoksa grafın kendisi döner.
         // segments: hat bu iki durak arasında çalışmıyor; lineStops: hat bu durağa uğramıyor.
         // Zaman: O(V + E) kopya + her kapanış için O(V + E)

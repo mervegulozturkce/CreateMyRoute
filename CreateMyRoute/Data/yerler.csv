@@ -11,7 +11,7 @@ Kız Kulesi,Tarihi Yerler,Salacak,60
 Beylerbeyi Sarayı,Tarihi Yerler,Beylerbeyi,60
 Eyüp Sultan Camii,Tarihi Yerler,Eyüpsultan,30
 Kariye Camii,Tarihi Yerler,Edirnekapı,45
-Yedikule Hisarı,Tarihi Yerler,Yedikule,45
+Yedikule Hisarı,Tarihi Yerler,Yedikule Sahil,45
 Mihrimah Sultan Camii,Tarihi Yerler,Üsküdar,20
 Yeni Cami,Tarihi Yerler,Eminönü,20
 Ortaköy Camii,Tarihi Yerler,Ortaköy,20
@@ -72,12 +72,12 @@ Balat Sokakları,Yeme-İçme ve Çarşılar,Balat,60
 Beşiktaş Çarşısı,Yeme-İçme ve Çarşılar,Beşiktaş,45
 İstiklal Caddesi,Yeme-İçme ve Çarşılar,Taksim,60
 Ortaköy Kumpircileri,Yeme-İçme ve Çarşılar,Ortaköy,30
-Kuzguncuk Sokakları,Yeme-İçme ve Çarşılar,Kuzguncuk,45
+Kuzguncuk Sokakları,Yeme-İçme ve Çarşılar,Kuzguncuk-Şehit Samet Uslu,45
 Çengelköy Kahvaltıcıları,Yeme-İçme ve Çarşılar,Çengelköy,60
 Arnavutköy Balıkçıları,Yeme-İçme ve Çarşılar,Arnavutköy,60
 Galata Köprüsü,Manzara Noktaları,Karaköy,30
 Piyer Loti Tepesi,Manzara Noktaları,Piyer Loti,45
-Çamlıca Tepesi,Manzara Noktaları,Büyük Çamlıca,60
+Çamlıca Tepesi,Manzara Noktaları,Büyük Çamlıca Camii,60
 Salacak Sahili,Manzara Noktaları,Salacak,30
 Sapphire Seyir Terası,Manzara Noktaları,4.Levent,45
 Arnavutköy Sahili,Manzara Noktaları,Arnavutköy,30
@@ -86,16 +86,16 @@ Kandilli Sahili,Manzara Noktaları,Kandilli,30
 Haydarpaşa Garı,Tarihi Yerler,Haydarpaşa,20
 Yoros Kalesi,Tarihi Yerler,Anadolu Kavağı,60
 Şile Feneri,Tarihi Yerler,Şile,30
-Büyük Çamlıca Camii,Tarihi Yerler,Büyük Çamlıca,30
+Büyük Çamlıca Camii,Tarihi Yerler,Büyük Çamlıca Camii,30
 Vadistanbul AVM,Alışveriş Merkezleri,Vadistanbul,60
 Brandium AVM,Alışveriş Merkezleri,Ataşehir,60
 Nişantaşı Caddeleri,Alışveriş Merkezleri,Nişantaşı,60
 Belgrad Ormanı,Parklar ve Doğa,Bahçeköy,120
-Polonezköy Tabiat Parkı,Parklar ve Doğa,Polonezköy,120
-Kilyos Plajı,Parklar ve Doğa,Kilyos,120
+Polonezköy Tabiat Parkı,Parklar ve Doğa,Polonezköy Muhtarlığı,120
+Kilyos Plajı,Parklar ve Doğa,Kilyos Merkez,120
 Riva Sahili,Parklar ve Doğa,Riva,90
 Kumkapı Balıkçıları,Yeme-İçme ve Çarşılar,Kumkapı,60
 Cihangir Kafeleri,Yeme-İçme ve Çarşılar,Cihangir,45
-Garipçe Köyü,Manzara Noktaları,Garipçe,60
+Garipçe Köyü,Manzara Noktaları,Garipçe Merkez,60
 Küçük Çamlıca Korusu,Manzara Noktaları,Küçük Çamlıca,45
 Aydos Ormanı,Parklar ve Doğa,Aydos Ormanı,120

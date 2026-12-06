@@ -56,6 +56,29 @@ builder.Services.AddSingleton(sp =>
         if (rail.Unlocated.Count > 0)
             log.LogInformation("İBB verisinde konumu bulunamayan, sadece adla eşleşen istasyonlar: {Stations}", string.Join(", ", rail.Unlocated));
     }
+
+    // Otobüs ve metrobüs: İETT GTFS (günde bir indirilir, diskte saklanır); minibüs / dolmuş otobüs ortalamasıyla
+    var gtfs = sp.GetRequiredService<IettGtfsService>().LoadAsync().GetAwaiter().GetResult();
+    var bus = gtfs == null ? BusUpdate.None : BusNetworkBuilder.Apply(graph, gtfs, rail.Locations);
+    if (bus.Lines == 0)
+        log.LogWarning("İETT hatları okunamadı; CSV'deki otobüs hatları kullanılıyor");
+    else
+    {
+        log.LogInformation("İETT hatları {Date:dd.MM.yyyy} verisinden: {Lines} hat yönü, {Stops} durak; otobüs durak arası ortalaması {Avg:0} sn",
+            gtfs!.DownloadedAt, bus.Lines, bus.Stops, bus.AverageSegmentSeconds);
+    }
+
+    // Eski veriden kalıp bağlantısı kalmayan duraklar silinir (aramada çıkmasın); gezi yeri / semt kaydı
+    // bunlardan birini gösteriyorsa silinmez, uyarı yazılır (yerler.csv / semtler.csv düzeltilmeli)
+    var referenced = sp.GetRequiredService<PlaceStore>().All.Select(p => p.Stop)
+        .Concat(sp.GetRequiredService<AreaStore>().All.Select(a => a.Stop))
+        .ToHashSet();
+    int removed = bus.Orphans.Count(stop => !referenced.Contains(stop) && graph.RemoveStop(stop));
+    var broken = referenced.Where(stop => graph.GetNeighbors(stop).Count == 0).Order().ToList();
+    if (removed > 0)
+        log.LogInformation("İETT'de olmayan {Count} eski durak silindi", removed);
+    if (broken.Count > 0)
+        log.LogWarning("Gezi yeri / semt kayıtlarının durağı grafta bağlantısız: {Stops}", string.Join(", ", broken));
     return graph;
 });
 
@@ -72,6 +95,14 @@ builder.Services.AddHttpClient(RailStationsService.HttpClientName, c =>
     c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0");
 });
 builder.Services.AddSingleton<RailStationsService>();
+
+// İETT GTFS dosyaları (~25 MB) günde bir indirilir: 2 dk
+builder.Services.AddHttpClient(IettGtfsService.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromMinutes(2);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0");
+});
+builder.Services.AddSingleton<IettGtfsService>();
 
 // Durak adı otomatik tamamlama için Trie, graftaki duraklardan bir kez kurulur
 builder.Services.AddSingleton(sp =>
