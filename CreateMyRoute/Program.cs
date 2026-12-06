@@ -2,7 +2,8 @@
 // Program.cs — uygulamanın başlangıcı
 // İçindekiler:
 //   - Servislerin kaydı: graf, Trie, StopIndex, planlayıcılar, favoriler, gezi yerleri, semtler
-//   - Canlı veri servisleri: Metro İstanbul (hatlar ve sefer durumu), İBB istasyon konumları, Şehir Hatları, İETT, İBB trafik, yapay zekâ
+//   - Canlı veri servisleri: Metro İstanbul (hatlar ve sefer durumu), İBB istasyon konumları, Şehir Hatları, İETT, İBB trafik,
+//     OpenRouteService (yürüme süreleri), yapay zekâ
 //   - Açılışta grafın yüklenmesi, İETT duyurularının arka planda okunması ve web uygulamasının ayarları
 // ============================================================
 // bu uygulamada iki sıralama algoritması =>merge sort-quick sort
@@ -74,9 +75,30 @@ builder.Services.AddSingleton(sp =>
         .Concat(sp.GetRequiredService<AreaStore>().All.Select(a => a.Stop))
         .ToHashSet();
     int removed = bus.Orphans.Count(stop => !referenced.Contains(stop) && graph.RemoveStop(stop));
-    var broken = referenced.Where(stop => graph.GetNeighbors(stop).Count == 0).Order().ToList();
     if (removed > 0)
         log.LogInformation("İETT'de olmayan {Count} eski durak silindi", removed);
+
+    // Yürüme: konumu bilinen yakın durak çiftleri arasındaki gerçek yaya yolu süresi (OpenRouteService), en fazla 10 dk.
+    // Sonuçlar diskte saklanır; ilk açılışta birkaç dakika sürer, sonra sadece yeni / eskimiş çiftler sorulur.
+    var stopLocations = rail.Locations.Where(kv => graph.HasStop(kv.Key)).Select(kv => kv.Value with { Name = kv.Key, Line = "" })
+        .Concat(bus.Locations.Values.Where(p => graph.HasStop(p.Name)))
+        .GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First());
+    var candidates = WalkingNetworkBuilder.Candidates(stopLocations);
+    var walkTimes = sp.GetRequiredService<WalkingService>().GetAsync(candidates).GetAwaiter().GetResult();
+    var walk = WalkingNetworkBuilder.Apply(graph, walkTimes);
+    log.LogInformation("Yürüme bağlantıları: {Links} (en fazla {Max} dk; {Known}/{Candidates} durak çiftinin süresi biliniyor)",
+        walk.Links, WalkingNetworkBuilder.MaxWalkSeconds / 60, walkTimes.Count, candidates.Count);
+    if (walk.Removed.Count > 0)
+        log.LogInformation("Elle yazılmış yürüme bağlantılarından yerine ORS süresi gelmeyenler (konum yok ya da 10 dk'dan uzun): {Links}",
+            string.Join(", ", walk.Removed));
+
+    // Elle yazılmış yürüme bağlantısından başka bağlantısı olmayan eski duraklar da silinir (aramada çıkmasın)
+    int unlinked = graph.Stops.Where(stop => !referenced.Contains(stop)).ToList().Count(graph.RemoveStop);
+    if (unlinked > 0)
+        log.LogInformation("Bağlantısı kalmayan {Count} eski durak silindi", unlinked);
+
+    // Gezi yeri / semt kaydının durağına hiçbir bağlantı kalmadıysa o yere rota bulunamaz: kayıt düzeltilmeli
+    var broken = referenced.Where(stop => graph.GetNeighbors(stop).Count == 0).Order().ToList();
     if (broken.Count > 0)
         log.LogWarning("Gezi yeri / semt kayıtlarının durağı grafta bağlantısız: {Stops}", string.Join(", ", broken));
     return graph;
@@ -103,6 +125,15 @@ builder.Services.AddHttpClient(IettGtfsService.HttpClientName, c =>
     c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0");
 });
 builder.Services.AddSingleton<IettGtfsService>();
+
+// OpenRouteService yaya matrisi: sorgu başına 3500 süre, büyük sorgular birkaç saniye sürebilir
+builder.Services.AddHttpClient(WalkingService.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(60);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0 (ders projesi)");
+    c.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+});
+builder.Services.AddSingleton<WalkingService>();
 
 // Durak adı otomatik tamamlama için Trie, graftaki duraklardan bir kez kurulur
 builder.Services.AddSingleton(sp =>

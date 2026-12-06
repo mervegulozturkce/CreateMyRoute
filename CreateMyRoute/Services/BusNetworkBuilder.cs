@@ -1,7 +1,7 @@
 // ============================================================
 // BusNetworkBuilder.cs — İETT'nin otobüs ve metrobüs hatlarını (GTFS) grafa uygular
 // İçindekiler:
-//   - BusUpdate: eklenen hat / durak sayısı, otobüs ortalaması, bağlantısı kalmayan eski duraklar
+//   - BusUpdate: eklenen hat / durak sayısı, otobüs ortalaması, bağlantısı kalmayan eski duraklar, durak konumları
 //   - Apply: eski (elle yazılmış) otobüs / metrobüs hatları silinir, İETT'ninkiler eklenir;
 //     minibüs ve dolmuşa otobüs ortalaması verilir
 //   - Places: aynı adlı duraklar birbirine yakınsa tek durak (yolun iki yakası, aynı meydan)
@@ -16,10 +16,12 @@ using CreateMyRoute.Models;
 
 namespace CreateMyRoute.Services
 {
-    // AverageSegmentSeconds: bütün otobüs hatlarının durak arası ortalaması (minibüs / dolmuşa verilir)
-    public record BusUpdate(int Lines, int Stops, double AverageSegmentSeconds, List<string> Orphans)
+    // AverageSegmentSeconds: bütün otobüs hatlarının durak arası ortalaması (minibüs / dolmuşa verilir).
+    // Locations: graftaki otobüs duraklarının konumu (raylı istasyonla birleşenler hariç: onların konumu istasyonunki)
+    public record BusUpdate(int Lines, int Stops, double AverageSegmentSeconds, List<string> Orphans,
+                            Dictionary<string, StationPoint> Locations)
     {
-        public static readonly BusUpdate None = new(0, 0, 0, new());
+        public static readonly BusUpdate None = new(0, 0, 0, new(), new());
     }
 
     public static class BusNetworkBuilder
@@ -78,7 +80,11 @@ namespace CreateMyRoute.Services
                 graph.SetVehicleDuration(vehicle, (int)Math.Round(average));
 
             var orphans = oldStops.Where(s => graph.GetNeighbors(s).Count == 0).ToList();
-            return new BusUpdate(lines, names.Values.Distinct().Count(), average, orphans);
+            // Durağın konumu: o ada bağlanan İETT kayıtlarının ortası (yolun iki yakası tek durak)
+            var busLocations = used.Where(s => s.Lat != null && names.ContainsKey(s.Id) && !locations.ContainsKey(names[s.Id]))
+                .GroupBy(s => names[s.Id])
+                .ToDictionary(g => g.Key, g => new StationPoint(g.Key, "", g.Average(s => s.Lat!.Value), g.Average(s => s.Lon!.Value)));
+            return new BusUpdate(lines, names.Values.Distinct().Count(), average, orphans, busLocations);
         }
 
         // Aynı adlı duraklardan birbirine yakın olanlar bir yer (zincirleme: A–B yakın, B–C yakın → A, B, C bir yer).

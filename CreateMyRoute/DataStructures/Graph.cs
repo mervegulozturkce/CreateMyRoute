@@ -1,10 +1,10 @@
 ﻿// ============================================================
 // Graph.cs — durak ve bağlantılardan oluşan graf (komşuluk listesi)
 // İçindekiler:
-//   - Kurma: AddStop, AddConnection (her bağlantı iki yönlü eklenir)
+//   - Kurma: AddStop, AddConnection (her bağlantı iki yönlü eklenir), AddDirected (tek yön: yürüme)
 //   - Okuma: HasStop, GetNeighbors, GetLines, CountLineLinks
 //   - Hat süresi: SetLineDuration (açıklanmış süreler, Marmaray)
-//   - Kapanışlar (dinamik kenar kaldırma): WithClosures, RemoveLine, CloseStop
+//   - Kapanışlar (dinamik kenar kaldırma): WithClosures, RemoveLine, RemoveVehicle, CloseStop
 //   - Hat parçası kapanışları (İETT): WithLineClosures, RemoveLineSegment, CloseLineAt, RemoveLink
 //   - Canlı trafik: WithTraffic (karayolu sürelerini trafiğe göre uzatır / kısaltır)
 //   - Clone: aramaya özel kopya (ortak graf bozulmasın)
@@ -45,6 +45,18 @@ namespace CreateMyRoute.DataStructures
                 DurationSec = c.DurationSec
             });
             ConnectionCount++;
+        }
+
+        // Tek yönlü bağlantı: yürüme süresi iki yönde farklı olabilir (ORS her yönü ayrı hesaplar).
+        // Ters yönü zaten varsa iki yönlü bir bağlantı sayılır, sayaç artmaz.
+        public void AddDirected(Connection c)
+        {
+            if (!_adjacency.ContainsKey(c.From) || !_adjacency.ContainsKey(c.To))
+                throw new ArgumentException($"Bilinmeyen durak: {c.From} - {c.To}");
+
+            if (!_adjacency[c.To].Any(back => back.To == c.From && back.Line == c.Line && back.Vehicle == c.Vehicle))
+                ConnectionCount++;
+            _adjacency[c.From].Add(c);
         }
 
         public bool HasStop(string name) => _adjacency.ContainsKey(name);
@@ -156,6 +168,19 @@ namespace CreateMyRoute.DataStructures
             foreach (var list in _adjacency.Values)
                 removed += list.RemoveAll(c => c.Line == line);
             ConnectionCount -= removed / 2;   // her bağlantı iki yönde saklanıyor
+        }
+
+        // Bir araç türünün bütün bağlantıları silinir (elle yazılmış yürüme bağlantıları). O(V + E)
+        public void RemoveVehicle(string vehicle)
+        {
+            var links = new HashSet<(string, string)>();
+            foreach (var list in _adjacency.Values)
+            {
+                foreach (var c in list.Where(c => c.Vehicle == vehicle))
+                    links.Add(string.CompareOrdinal(c.From, c.To) < 0 ? (c.From, c.To) : (c.To, c.From));
+                list.RemoveAll(c => c.Vehicle == vehicle);
+            }
+            ConnectionCount -= links.Count;
         }
 
         // Hattın iki durak arasındaki parçası kapalı ("Zincirlikuyu – Söğütlüçeşme arasında hizmet veremeyecek").
