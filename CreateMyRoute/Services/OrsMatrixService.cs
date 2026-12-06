@@ -1,13 +1,15 @@
 // ============================================================
-// WalkingService.cs — duraklar arası yürüme süreleri (OpenRouteService, gerçek yaya yolları)
+// OrsMatrixService.cs — iki nokta arası yol süreleri (OpenRouteService matrix servisi)
 // İçindekiler:
-//   - WalkTime: iki nokta arası yürüme süresi ve mesafesi (ORS'nin cevabı), sorulduğu tarih
-//   - GetAsync: istenen çiftler önbellekte yoksa ya da eskiyse ORS matrix servisine sorulur, önbellek güncellenir
+//   - Profiller: Walking (yaya yolları: aktarma yürüyüşü), Driving (araç: minibüs / dolmuş, resmî süresi yok)
+//   - OrsTime: iki nokta arası süre ve mesafe (ORS'nin cevabı), sorulduğu tarih
+//   - GetAsync: istenen çiftler önbellekte yoksa ya da eskiyse ORS'ye sorulur, önbellek güncellenir
 //   - Batches: soruların ORS'nin sorgu başına 3500 süre sınırına göre gruplanması
 // ============================================================
-// Kaynak: OpenRouteService (HeiGIT), foot-walking profili, OpenStreetMap yaya yolları.
-// Anahtar User Secrets'ta: "OpenRouteService:ApiKey". Yoksa yürüme bağlantısı eklenmez (tahmin yapılmaz).
-// Ücretsiz planın sınırı günde 500 matrix sorgusu: sonuçlar App_Data/yurume.json'da saklanır, aynı çift tekrar sorulmaz.
+// Kaynak: OpenRouteService (HeiGIT), OpenStreetMap yolları. Araç süresi trafiksiz yol süresidir (yol türü / hız sınırı).
+// Anahtar User Secrets'ta: "OpenRouteService:ApiKey". Yoksa bağlantı eklenmez (yerine tahmin konmaz).
+// Ücretsiz planın sınırı günde 500 matrix sorgusu (iki profil toplam): sonuçlar App_Data'da profil başına bir dosyada
+// saklanır (yurume.json, arac.json), aynı çift tekrar sorulmaz. Kota biterse kalanlar sonraki açılışta sorulur.
 // Sitede "© openrouteservice.org by HeiGIT | Harita verisi © OpenStreetMap katkıcıları" yazmak kullanım şartı (_Layout).
 using System.Net;
 using System.Net.Http.Json;
@@ -16,51 +18,57 @@ using System.Text.Json;
 namespace CreateMyRoute.Services
 {
     // Seconds = null: ORS bu iki nokta arasında yaya yolu bulamadı (bağlantı eklenmez)
-    public record WalkTime(double? Seconds, double? Meters, DateTime AskedAt);
+    public record OrsTime(double? Seconds, double? Meters, DateTime AskedAt);
 
-    public class WalkingService(IHttpClientFactory httpClientFactory, IConfiguration configuration, IWebHostEnvironment env,
-                                ILogger<WalkingService> logger)
+    public class OrsMatrixService(IHttpClientFactory httpClientFactory, IConfiguration configuration, IWebHostEnvironment env,
+                                  ILogger<OrsMatrixService> logger)
     {
+        public const string Walking = "foot-walking";
+        public const string Driving = "driving-car";
+
         public const string HttpClientName = "OpenRouteService";
         public const string Attribution = "© openrouteservice.org by HeiGIT | Harita verisi © OpenStreetMap katkıcıları";
 
         // Eski api.openrouteservice.org adresi Kasım 2026'da kapandı (410)
-        private const string Url = "https://api.heigit.org/openrouteservice/v2/matrix/foot-walking";
+        private const string Url = "https://api.heigit.org/openrouteservice/v2/matrix/";
 
         // ORS'nin sorgu başına sınırı: kaynak × hedef ≤ 3500
         internal const int MaxRoutesPerRequest = 3500;
 
-        // Yaya yolları değişebilir (OSM güncellenir): bundan eski cevaplar yeniden sorulur
+        // Yollar değişebilir (OSM güncellenir): bundan eski cevaplar yeniden sorulur ve dosyadan silinir
         private static readonly TimeSpan MaxAge = TimeSpan.FromDays(30);
 
-        private string CacheFile => Path.Combine(env.ContentRootPath, "App_Data", "yurume.json");
+        private string CacheFile(string profile) =>
+            Path.Combine(env.ContentRootPath, "App_Data", profile == Walking ? "yurume.json" : "arac.json");
 
         public bool HasKey => !string.IsNullOrWhiteSpace(configuration["OpenRouteService:ApiKey"]);
 
         // pairs: (başlangıç, varış) konumları. Dönen sözlükte önbellekte / ORS'de cevabı olan her çift var;
         // kota biter ya da servis cevap vermezse eksik çiftler eksik kalır (bir sonraki açılışta sorulur).
-        public async Task<Dictionary<(StationPoint From, StationPoint To), WalkTime>> GetAsync(
+        public async Task<Dictionary<(StationPoint From, StationPoint To), OrsTime>> GetAsync(string profile,
             IReadOnlyCollection<(StationPoint From, StationPoint To)> pairs)
         {
-            var cache = LoadCache();
+            var cache = LoadCache(profile);
             var missing = pairs.Where(p => !cache.TryGetValue(Key(p.From, p.To), out var w) || DateTime.Now - w.AskedAt > MaxAge).ToList();
 
             if (missing.Count > 0 && !HasKey)
-                logger.LogWarning("OpenRouteService anahtarı yok (User Secrets: OpenRouteService:ApiKey); {Count} durak çiftinin yürüme süresi sorulamadı",
-                    missing.Count);
+                logger.LogWarning("OpenRouteService anahtarı yok (User Secrets: OpenRouteService:ApiKey); {Count} durak çiftinin {Profile} süresi sorulamadı",
+                    missing.Count, profile);
             else if (missing.Count > 0)
-                await AskAsync(missing, cache);
+                await AskAsync(profile, missing, cache);
 
-            // Artık istenmeyen kayıtlar (kaldırılan duraklar, eski sürümün fazladan sakladıkları) dosyadan atılır
-            var needed = pairs.Select(p => Key(p.From, p.To)).ToHashSet();
-            if (cache.Keys.Any(k => !needed.Contains(k)))
+            // Eskimiş (MaxAge'i geçmiş) kayıtlar dosyadan atılır. Bu açılışta istenmeyen ama taze kayıtlar kalır:
+            // kaynak geçici olarak okunamadığında (internet yok, İBB cevap vermiyor) durak listesi kısalır, silinirse
+            // sonraki açılışta hepsi yeniden sorulup kota boşa harcanırdı.
+            var stale = cache.Where(kv => DateTime.Now - kv.Value.AskedAt > MaxAge).Select(kv => kv.Key).ToList();
+            if (stale.Count > 0)
             {
-                foreach (var k in cache.Keys.Where(k => !needed.Contains(k)).ToList())
+                foreach (var k in stale)
                     cache.Remove(k);
-                SaveCache(cache);
+                SaveCache(profile, cache);
             }
 
-            var result = new Dictionary<(StationPoint, StationPoint), WalkTime>();
+            var result = new Dictionary<(StationPoint, StationPoint), OrsTime>();
             foreach (var p in pairs)
                 if (cache.TryGetValue(Key(p.From, p.To), out var w))
                     result[p] = w;
@@ -100,12 +108,12 @@ namespace CreateMyRoute.Services
             return batches;
         }
 
-        private async Task AskAsync(List<(StationPoint From, StationPoint To)> missing, Dictionary<string, WalkTime> cache)
+        private async Task AskAsync(string profile, List<(StationPoint From, StationPoint To)> missing, Dictionary<string, OrsTime> cache)
         {
             var batches = Batches(missing);
             var wanted = missing.Select(p => Key(p.From, p.To)).ToHashSet();   // sorgudaki diğer çiftler saklanmaz (dosya şişmesin)
-            logger.LogInformation("Yürüme süreleri OpenRouteService'e soruluyor: {Pairs} durak çifti, {Requests} sorgu (ilk açılışta birkaç dakika sürebilir)",
-                missing.Count, batches.Count);
+            logger.LogInformation("OpenRouteService'e {Profile} süreleri soruluyor: {Pairs} durak çifti, {Requests} sorgu (ilk açılışta birkaç dakika sürebilir)",
+                profile, missing.Count, batches.Count);
 
             var client = httpClientFactory.CreateClient(HttpClientName);
             client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", configuration["OpenRouteService:ApiKey"]);
@@ -114,7 +122,7 @@ namespace CreateMyRoute.Services
             {
                 foreach (var (sources, targets) in batches)
                 {
-                    var answer = await SendAsync(client, sources, targets);
+                    var answer = await SendAsync(client, profile, sources, targets);
                     if (answer == null)
                         break;   // kota bitti ya da servis cevap vermiyor: kalanlar sonraki açılışta
 
@@ -122,25 +130,26 @@ namespace CreateMyRoute.Services
                     for (int i = 0; i < sources.Count; i++)
                         for (int j = 0; j < targets.Count; j++)
                             if (wanted.Contains(Key(sources[i], targets[j])))
-                                cache[Key(sources[i], targets[j])] = new WalkTime(durations[i][j], distances[i][j], DateTime.Now);
+                                cache[Key(sources[i], targets[j])] = new OrsTime(durations[i][j], distances[i][j], DateTime.Now);
 
                     if (++done % 25 == 0)
                     {
-                        logger.LogInformation("Yürüme süreleri: {Done}/{Total} sorgu", done, batches.Count);
-                        SaveCache(cache);   // yarıda kesilirse sorulanlar kaybolmasın
+                        logger.LogInformation("OpenRouteService {Profile}: {Done}/{Total} sorgu", profile, done, batches.Count);
+                        SaveCache(profile, cache);   // yarıda kesilirse sorulanlar kaybolmasın
                     }
                 }
             }
             finally
             {
-                SaveCache(cache);
+                SaveCache(profile, cache);
             }
             if (done < batches.Count)
-                logger.LogWarning("Yürüme süreleri yarım kaldı ({Done}/{Total} sorgu); kalanlar bir sonraki açılışta sorulacak", done, batches.Count);
+                logger.LogWarning("OpenRouteService {Profile} süreleri yarım kaldı ({Done}/{Total} sorgu); kalanlar bir sonraki açılışta sorulacak",
+                    profile, done, batches.Count);
         }
 
         // Tek matrix sorgusu. Dakikalık sınıra takılırsa bekleyip yeniden dener; günlük kota bittiyse null.
-        private async Task<(double?[][] Durations, double?[][] Distances)?> SendAsync(HttpClient client, List<StationPoint> sources,
+        private async Task<(double?[][] Durations, double?[][] Distances)?> SendAsync(HttpClient client, string profile, List<StationPoint> sources,
                                                                                      List<StationPoint> targets)
         {
             var locations = sources.Concat(targets).Select(p => new[] { p.Lon, p.Lat }).ToList();
@@ -156,7 +165,7 @@ namespace CreateMyRoute.Services
             {
                 try
                 {
-                    using var response = await client.PostAsJsonAsync(Url, body);
+                    using var response = await client.PostAsJsonAsync(Url + profile, body);
                     if (response.StatusCode == HttpStatusCode.TooManyRequests)
                     {
                         if (response.Headers.TryGetValues("X-Ratelimit-Remaining", out var left) && left.First() == "0")
@@ -184,26 +193,45 @@ namespace CreateMyRoute.Services
             return null;
         }
 
-        private Dictionary<string, WalkTime> LoadCache()
+        private Dictionary<string, OrsTime> LoadCache(string profile)
         {
             try
             {
-                if (File.Exists(CacheFile))
-                    return JsonSerializer.Deserialize<Dictionary<string, WalkTime>>(File.ReadAllText(CacheFile)) ?? new();
+                if (File.Exists(CacheFile(profile)))
+                    return JsonSerializer.Deserialize<Dictionary<string, OrsTime>>(File.ReadAllText(CacheFile(profile))) ?? new();
             }
             catch (Exception ex) when (ex is IOException or JsonException)
             {
-                logger.LogWarning("Yürüme önbelleği okunamadı, yeniden sorulacak: {Message}", ex.Message);
+                logger.LogWarning("OpenRouteService {Profile} önbelleği okunamadı, yeniden sorulacak: {Message}", profile, ex.Message);
             }
             return new();
         }
 
-        private void SaveCache(Dictionary<string, WalkTime> cache)
+        // Dosya o an başka bir programca tutuluyorsa (virüs tarayıcı) birkaç kez denenir; olmazsa uygulama çökmez,
+        // cevaplar bellekte kullanılır, dosyaya bir sonraki kayıtta yazılır
+        private void SaveCache(string profile, Dictionary<string, OrsTime> cache)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(CacheFile)!);
-            string temp = CacheFile + ".yaziliyor";
-            File.WriteAllText(temp, JsonSerializer.Serialize(cache));
-            File.Move(temp, CacheFile, overwrite: true);
+            string file = CacheFile(profile);
+            string temp = file + ".yaziliyor";
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                    File.WriteAllText(temp, JsonSerializer.Serialize(cache));
+                    File.Move(temp, file, overwrite: true);
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    if (attempt == 3)
+                    {
+                        logger.LogWarning("OpenRouteService {Profile} önbelleği diske yazılamadı: {Message}", profile, ex.Message);
+                        return;
+                    }
+                    Thread.Sleep(500 * attempt);
+                }
+            }
         }
 
         private static string Short(string text) => text.Length > 300 ? text[..300] : text;

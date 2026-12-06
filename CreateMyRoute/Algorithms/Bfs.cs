@@ -3,7 +3,8 @@
 // İçindekiler:
 //   - FindFewestStops: en az duraklı rota (klasik BFS)
 //   - FindFewestTransfers: en az aktarmalı rota (0-1 BFS: aynı hatla devam bu tur, aktarma sonraki tur)
-//   - Key: (durak, hat) durumunun anahtarı
+//   - Key: (durak, hat, yürüyerek mi gelindi) durumunun anahtarı
+// Art arda iki yürüme yok (kullanıcının kararı): yürüme en fazla 10 dk'lık tek parça, sonra bir araca binilir
 // ============================================================
 //en az durakla giden rotayı bulan algoritma. burası çok işe yarıyor:)
 using CreateMyRoute.DataStructures;
@@ -13,7 +14,8 @@ namespace CreateMyRoute.Algorithms
 {
     public static class Bfs
     {
-        // En az durak geçerek gidilen rota. Zaman: O(V + E), bellek: O(V)
+        // En az durak geçerek gidilen rota. Durum = (durak, yürüyerek mi gelindi): yürüyerek gelinen yerden yeniden yürünmez.
+        // Zaman: O(V + E), bellek: O(V)
         public static RouteResult? FindFewestStops(Graph graph, string from, string to)
         {
             if (!graph.HasStop(from) || !graph.HasStop(to))
@@ -21,32 +23,34 @@ namespace CreateMyRoute.Algorithms
             if (from == to)
                 return new RouteResult();
 
-            var visited = new HashSet<string> { from };
-            var cameBy = new Dictionary<string, Connection>();   // durak → oraya hangi bağlantıyla gelindi
-            var queue = new MyQueue<string>();
-            queue.Enqueue(from);
+            string startKey = Key(from, "", false);
+            var visited = new HashSet<string> { startKey };
+            var cameBy = new Dictionary<string, (Connection Conn, string PrevKey)>();   // durum → oraya hangi bağlantıyla gelindi
+            var queue = new MyQueue<(string Stop, bool Walked)>();
+            queue.Enqueue((from, false));
 
             while (!queue.IsEmpty)
             {
-                string current = queue.Dequeue();
+                var (current, walked) = queue.Dequeue();
+                string key = Key(current, "", walked);
                 if (current == to)
-                    break;   // varışa ulaşıldı
+                    return PathBuilder.Build(cameBy, startKey, key);   // varışa ulaşıldı
 
                 foreach (var c in graph.GetNeighbors(current))
                 {
-                    if (visited.Contains(c.To))
-                        continue;   // bu durağa daha önce daha kısa yoldan gelindi
+                    bool isWalk = c.Line == "";
+                    if (isWalk && walked)
+                        continue;   // art arda ikinci yürüme yok
+                    string nextKey = Key(c.To, "", isWalk);
+                    if (!visited.Add(nextKey))
+                        continue;   // bu duruma daha önce daha kısa yoldan gelindi
 
-                    visited.Add(c.To);
-                    cameBy[c.To] = c;
-                    queue.Enqueue(c.To);
+                    cameBy[nextKey] = (c, key);
+                    queue.Enqueue((c.To, isWalk));
                 }
             }
 
-            if (!cameBy.ContainsKey(to))
-                return null;   // varışa giden yol yok
-
-            return PathBuilder.Build(cameBy, from, to);
+            return null;   // varışa giden yol yok
         }
 
         // En az aktarmalı rota: 0-1 BFS.
@@ -61,19 +65,19 @@ namespace CreateMyRoute.Algorithms
             if (from == to)
                 return new RouteResult();
 
-            string startKey = Key(from, "");   // başlangıçta henüz hiçbir hatta değiliz
+            string startKey = Key(from, "", false);   // başlangıçta henüz hiçbir hatta değiliz
             var done = new HashSet<string>();
             var cameBy = new Dictionary<string, (Connection Conn, string PrevKey)>();
-            var current = new MyQueue<(string Stop, string Line, Connection? Conn, string PrevKey)>();
-            var next = new MyQueue<(string Stop, string Line, Connection? Conn, string PrevKey)>();
-            current.Enqueue((from, "", null, ""));
+            var current = new MyQueue<(string Stop, string Line, bool Walked, Connection? Conn, string PrevKey)>();
+            var next = new MyQueue<(string Stop, string Line, bool Walked, Connection? Conn, string PrevKey)>();
+            current.Enqueue((from, "", false, null, ""));
 
             while (!current.IsEmpty)
             {
                 while (!current.IsEmpty)   // bu turdaki (aynı aktarma sayılı) bütün durumlar
                 {
-                    var (stop, line, conn, prevKey) = current.Dequeue();
-                    string key = Key(stop, line);
+                    var (stop, line, walked, conn, prevKey) = current.Dequeue();
+                    string key = Key(stop, line, walked);
                     if (!done.Add(key))
                         continue;   // bu duruma daha önce daha az (ya da eşit) aktarmayla varıldı
                     if (conn != null)
@@ -85,13 +89,15 @@ namespace CreateMyRoute.Algorithms
                     foreach (var c in graph.GetNeighbors(stop))
                     {
                         bool isWalk = c.Line == "";
+                        if (isWalk && walked)
+                            continue;   // art arda ikinci yürüme yok
                         string nextLine = isWalk ? line : c.Line;
                         bool isTransfer = !isWalk && line != "" && c.Line != line;
 
                         if (isTransfer)
-                            next.Enqueue((c.To, nextLine, c, key));      // bir aktarma daha: sonraki tura
+                            next.Enqueue((c.To, nextLine, isWalk, c, key));      // bir aktarma daha: sonraki tura
                         else
-                            current.Enqueue((c.To, nextLine, c, key));   // aynı hat ya da yürüme: bu tura
+                            current.Enqueue((c.To, nextLine, isWalk, c, key));   // aynı hat ya da yürüme: bu tura
                     }
                 }
 
@@ -101,6 +107,6 @@ namespace CreateMyRoute.Algorithms
             return null;   // varışa giden yol yok
         }
 
-        private static string Key(string stop, string line) => $"{stop}|{line}";
+        private static string Key(string stop, string line, bool walked) => $"{stop}|{line}|{(walked ? "y" : "")}";
     }
 }

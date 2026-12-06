@@ -20,8 +20,11 @@ namespace CreateMyRoute.Services
     {
         public static readonly TrafficStatus Unknown = new(null, DateTime.MinValue, DateTime.MinValue);
 
-        // Karayolu süre katsayısı: ortalamadan yoğunsa > 1 (süre uzar), sakinse < 1 (kısalır). İndeks 54, ortalama 30,6 → 1,18
+        // Tarife süresine (İETT otobüs) katsayı: ortalamadan yoğunsa > 1 (süre uzar), sakinse < 1 (kısalır). İndeks 54, ortalama 30,6 → 1,18
         public double Factor => Index != null && Average != null ? (1 + Index.Value / 100.0) / (1 + Average.Value / 100.0) : 1;
+
+        // Trafiksiz yol süresine (ORS: minibüs / dolmuş) katsayı: indeks serbest akışa göre yüzde fazla süre. İndeks 54 → 1,54
+        public double FreeFlowFactor => Index != null ? 1 + Index.Value / 100.0 : 1;
 
         // Ekranda gösterilen yoğunluk puanı
         public string Level => Index switch

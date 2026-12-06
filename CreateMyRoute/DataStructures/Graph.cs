@@ -103,13 +103,6 @@ namespace CreateMyRoute.DataStructures
         public bool RemoveStop(string name) =>
             _adjacency.TryGetValue(name, out var list) && list.Count == 0 && _adjacency.Remove(name);
 
-        // Bir araç türünün bütün bağlantılarına aynı süre verilir (minibüs / dolmuş: otobüs ortalaması). O(E)
-        public void SetVehicleDuration(string vehicle, int seconds)
-        {
-            foreach (var c in _adjacency.Values.SelectMany(list => list).Where(c => c.Vehicle == vehicle))
-                c.DurationSec = seconds;
-        }
-
         // Hat parçası kapanışları uygulanmış graf (İETT duyuruları). Yoksa grafın kendisi döner.
         // segments: hat bu iki durak arasında çalışmıyor; lineStops: hat bu durağa uğramıyor.
         // Zaman: O(V + E) kopya + her kapanış için O(V + E)
@@ -127,24 +120,29 @@ namespace CreateMyRoute.DataStructures
             return copy;
         }
 
-        // Trafik uygulanmış graf: otobüs, minibüs ve dolmuş süreleri factor ile çarpılır (1,4 → 20 dk 28 dk; 0,8 → 16 dk).
-        // Bağlantı nesneleri ortak grafla paylaşıldığı için değiştirilmez, karayolu bağlantıları için yenisi oluşturulur.
+        // Trafik uygulanmış graf: bütün karayolu araçlarının süreleri aynı katsayıyla çarpılır (1,4 → 20 dk 28 dk; 0,8 → 16 dk)
+        public Graph WithTraffic(double factor) => WithTraffic(vehicle => RouteResult.IsRoad(vehicle) ? factor : 1);
+
+        // Araç türüne göre katsayı (otobüs tarifesi ortalama trafiğe, minibüs süresi trafiksiz yola göre).
+        // Bağlantı nesneleri ortak grafla paylaşıldığı için değiştirilmez, katsayısı 1 olmayanlar için yenisi oluşturulur.
         // Zaman: O(V + E)
-        public Graph WithTraffic(double factor)
+        public Graph WithTraffic(Func<string, double> factorOf)
         {
-            if (factor == 1)
+            var factors = new Dictionary<string, double>();
+            double Of(string vehicle) => factors.TryGetValue(vehicle, out var f) ? f : factors[vehicle] = factorOf(vehicle);
+            if (_adjacency.Values.SelectMany(l => l).Select(c => c.Vehicle).Distinct().All(v => Of(v) == 1))
                 return this;   // trafik ortalamada ya da bilinmiyor: süreler olduğu gibi
 
             var copy = new Graph();
             foreach (var (stop, list) in _adjacency)
-                copy._adjacency[stop] = list.Select(c => RouteResult.IsRoad(c.Vehicle)
+                copy._adjacency[stop] = list.Select(c => Of(c.Vehicle) is var f && f != 1
                     ? new Connection
                     {
                         From = c.From,
                         To = c.To,
                         Vehicle = c.Vehicle,
                         Line = c.Line,
-                        DurationSec = (int)Math.Round(c.DurationSec * factor)
+                        DurationSec = (int)Math.Round(c.DurationSec * f)
                     }
                     : c).ToList();
             copy.ConnectionCount = ConnectionCount;

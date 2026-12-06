@@ -49,9 +49,9 @@ namespace CreateMyRoute.Services
             return pairs;
         }
 
-        // walks: ORS'nin cevapları (WalkingService.GetAsync). Eski yürüme bağlantıları her durumda silinir:
+        // walks: ORS'nin cevapları (OrsMatrixService.GetAsync). Eski yürüme bağlantıları her durumda silinir:
         // süreleri elle yazılmıştı (tahmin), yerine yalnızca ORS'nin süresi konur.
-        public static WalkUpdate Apply(Graph graph, IReadOnlyDictionary<(StationPoint From, StationPoint To), WalkTime> walks)
+        public static WalkUpdate Apply(Graph graph, IReadOnlyDictionary<(StationPoint From, StationPoint To), OrsTime> walks)
         {
             var old = graph.Stops.SelectMany(s => graph.GetNeighbors(s)).Where(c => c.Vehicle == Vehicle)
                 .Select(c => (c.From, c.To)).ToList();

@@ -5,7 +5,9 @@
 //   - Batches: her sorgu ORS'nin 3500 süre sınırında, her çift bir sorguda
 //   - Apply: eski yürüme silinir, 10 dk'yı geçmeyen ORS süreleri tek yönlü eklenir
 //   - Graph.AddDirected / RemoveVehicle: bağlantı sayacı
+//   - Arama: art arda iki yürüme yok (iki kısa yürüyüş 10 dk sınırını aşmasın), yürü-bin-yürü olur
 // ============================================================
+using CreateMyRoute.Algorithms;
 using CreateMyRoute.DataStructures;
 using CreateMyRoute.Models;
 using CreateMyRoute.Services;
@@ -47,7 +49,7 @@ namespace CreateMyRoute.Tests
             var points = Enumerable.Range(0, 30).Select(i => new StationPoint($"S{i}", "", 41 + i * 0.001, 29)).ToList();
             var pairs = points.SelectMany(a => points.Where(b => b != a).Select(b => (a, b))).ToList();   // 870 çift
 
-            var batches = WalkingService.Batches(pairs, max: 100);
+            var batches = OrsMatrixService.Batches(pairs, max: 100);
 
             Assert.All(batches, b => Assert.True(b.Sources.Count * b.Targets.Count <= 100));
             var covered = batches.SelectMany(b => b.Sources.SelectMany(s => b.Targets.Select(t => (s, t)))).ToHashSet();
@@ -60,7 +62,7 @@ namespace CreateMyRoute.Tests
             var source = new StationPoint("K", "", 41, 29);
             var pairs = Enumerable.Range(0, 250).Select(i => (source, new StationPoint($"H{i}", "", 41, 29 + i * 0.0001))).ToList();
 
-            var batches = WalkingService.Batches(pairs, max: 100);
+            var batches = OrsMatrixService.Batches(pairs, max: 100);
 
             Assert.Equal(3, batches.Count);
             Assert.All(batches, b => Assert.True(b.Targets.Count <= 100));
@@ -76,7 +78,7 @@ namespace CreateMyRoute.Tests
             g.AddConnection(new Connection { From = "Kadıköy", To = "Haydarpaşa", Vehicle = "Yürüme", Line = "", DurationSec = 600 });
             var haydarpasa = new StationPoint("Haydarpaşa", "", 40.9966, 29.0181);
             var now = DateTime.Now;
-            var walks = new Dictionary<(StationPoint, StationPoint), WalkTime>
+            var walks = new Dictionary<(StationPoint, StationPoint), OrsTime>
             {
                 [(Sirkeci, Eminonu)] = new(250.4, 330, now),
                 [(Eminonu, Sirkeci)] = new(262, 345, now),          // ters yön farklı olabilir
@@ -112,5 +114,41 @@ namespace CreateMyRoute.Tests
             Assert.Equal(1, g.ConnectionCount);
             Assert.All(g.GetNeighbors("A"), c => Assert.Equal("M1", c.Line));
         }
-    }
+    
+        // A ─yürü 6─ B ─yürü 6─ C   (iki yürüyüş: 12 dk, yasak)
+        // A ─X 8──── D ─X 8──── C   (otobüs: 16 dk)
+        private static Graph WalkChain()
+        {
+            var g = new Graph();
+            foreach (var s in new[] { "A", "B", "C", "D" })
+                g.AddStop(s);
+            g.AddConnection(new Connection { From = "A", To = "B", Vehicle = "Yürüme", Line = "", DurationSec = 360 });
+            g.AddConnection(new Connection { From = "B", To = "C", Vehicle = "Yürüme", Line = "", DurationSec = 360 });
+            g.AddConnection(new Connection { From = "A", To = "D", Vehicle = "Otobüs", Line = "X", DurationSec = 480 });
+            g.AddConnection(new Connection { From = "D", To = "C", Vehicle = "Otobüs", Line = "X", DurationSec = 480 });
+            return g;
+        }
+
+        [Fact]
+        public void Search_NeverChainsTwoWalks()
+        {
+            var g = WalkChain();
+
+            foreach (var route in new[] { Dijkstra.FindFastest(g, "A", "C"), Bfs.FindFewestStops(g, "A", "C"), Bfs.FindFewestTransfers(g, "A", "C") })
+                Assert.Equal(new[] { "X", "X" }, route!.Steps.Select(s => s.Line));
+            Assert.Equal(16, Dijkstra.AllTimesFrom(g, "A")["C"]);
+        }
+
+        [Fact]
+        public void Search_AllowsWalkRideWalk()
+        {
+            var g = WalkChain();
+            g.AddStop("E");
+            g.AddConnection(new Connection { From = "C", To = "E", Vehicle = "Yürüme", Line = "", DurationSec = 120 });
+
+            var route = Dijkstra.FindFastest(g, "B", "E")!;   // B → A yürü, X ile C, C → E yürü
+
+            Assert.Equal(new[] { "", "X", "X", "" }, route.Steps.Select(s => s.Line));
+        }
+}
 }

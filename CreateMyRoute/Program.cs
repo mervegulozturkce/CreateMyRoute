@@ -3,7 +3,7 @@
 // İçindekiler:
 //   - Servislerin kaydı: graf, Trie, StopIndex, planlayıcılar, favoriler, gezi yerleri, semtler
 //   - Canlı veri servisleri: Metro İstanbul (hatlar ve sefer durumu), İBB istasyon konumları, Şehir Hatları, İETT, İBB trafik,
-//     OpenRouteService (yürüme süreleri), yapay zekâ
+//     İBB minibüs / taksi dolmuş hatları, OpenRouteService (yürüme ve minibüs / dolmuş süreleri), yapay zekâ
 //   - Açılışta grafın yüklenmesi, İETT duyurularının arka planda okunması ve web uygulamasının ayarları
 // ============================================================
 // bu uygulamada iki sıralama algoritması =>merge sort-quick sort
@@ -58,7 +58,7 @@ builder.Services.AddSingleton(sp =>
             log.LogInformation("İBB verisinde konumu bulunamayan, sadece adla eşleşen istasyonlar: {Stations}", string.Join(", ", rail.Unlocated));
     }
 
-    // Otobüs ve metrobüs: İETT GTFS (günde bir indirilir, diskte saklanır); minibüs / dolmuş otobüs ortalamasıyla
+    // Otobüs ve metrobüs: İETT GTFS (günde bir indirilir, diskte saklanır)
     var gtfs = sp.GetRequiredService<IettGtfsService>().LoadAsync().GetAwaiter().GetResult();
     var bus = gtfs == null ? BusUpdate.None : BusNetworkBuilder.Apply(graph, gtfs, rail.Locations);
     if (bus.Lines == 0)
@@ -78,13 +78,31 @@ builder.Services.AddSingleton(sp =>
     if (removed > 0)
         log.LogInformation("İETT'de olmayan {Count} eski durak silindi", removed);
 
+    // Konumu bilinen duraklar (graftaki adıyla): raylı istasyonlar ve İETT durakları
+    var ors = sp.GetRequiredService<OrsMatrixService>();
+    var known = rail.Locations.Select(kv => kv.Value with { Name = kv.Key, Line = "" })
+        .Concat(bus.Locations.Values)
+        .GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First());
+
+    // Minibüs ve taksi dolmuş: hatlar ve duraklar İBB'den (günde bir); resmî süre yok, süre OpenRouteService'in araç süresi
+    // (kullanıcının kararı). Eski, elle yazılmış minibüs / dolmuş bağlantıları her durumda kaldırılır (süreleri yanlıştı).
+    var minibusData = sp.GetRequiredService<MinibusService>().LoadAsync().GetAwaiter().GetResult();
+    var minibusPlan = minibusData == null ? MinibusPlan.None : MinibusNetworkBuilder.Plan(graph, minibusData, known);
+    var driveTimes = ors.GetAsync(OrsMatrixService.Driving, minibusPlan.Segments.Select(s => (s.From, s.To)).Distinct().ToList())
+        .GetAwaiter().GetResult();
+    var minibus = MinibusNetworkBuilder.Apply(graph, minibusPlan, driveTimes);
+    log.LogInformation("Minibüs / dolmuş: {Lines} hat, {Links} durak arası bağlantı (İBB güzergâhı, ORS araç süresi); süresi alınamayan {Missing} parça",
+        minibus.Lines, minibus.Links, minibus.Missing);
+    if (minibusPlan.Empty.Count > 0)
+        log.LogInformation("Güzergâhında durak bulunamayan minibüs / dolmuş hatları: {Lines}", string.Join(", ", minibusPlan.Empty));
+    foreach (var (name, at) in minibusPlan.Locations)
+        known.TryAdd(name, at);
+
     // Yürüme: konumu bilinen yakın durak çiftleri arasındaki gerçek yaya yolu süresi (OpenRouteService), en fazla 10 dk.
     // Sonuçlar diskte saklanır; ilk açılışta birkaç dakika sürer, sonra sadece yeni / eskimiş çiftler sorulur.
-    var stopLocations = rail.Locations.Where(kv => graph.HasStop(kv.Key)).Select(kv => kv.Value with { Name = kv.Key, Line = "" })
-        .Concat(bus.Locations.Values.Where(p => graph.HasStop(p.Name)))
-        .GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First());
+    var stopLocations = known.Where(kv => graph.HasStop(kv.Key)).ToDictionary();
     var candidates = WalkingNetworkBuilder.Candidates(stopLocations);
-    var walkTimes = sp.GetRequiredService<WalkingService>().GetAsync(candidates).GetAwaiter().GetResult();
+    var walkTimes = ors.GetAsync(OrsMatrixService.Walking, candidates).GetAwaiter().GetResult();
     var walk = WalkingNetworkBuilder.Apply(graph, walkTimes);
     log.LogInformation("Yürüme bağlantıları: {Links} (en fazla {Max} dk; {Known}/{Candidates} durak çiftinin süresi biliniyor)",
         walk.Links, WalkingNetworkBuilder.MaxWalkSeconds / 60, walkTimes.Count, candidates.Count);
@@ -126,14 +144,22 @@ builder.Services.AddHttpClient(IettGtfsService.HttpClientName, c =>
 });
 builder.Services.AddSingleton<IettGtfsService>();
 
-// OpenRouteService yaya matrisi: sorgu başına 3500 süre, büyük sorgular birkaç saniye sürebilir
-builder.Services.AddHttpClient(WalkingService.HttpClientName, c =>
+// İBB minibüs / taksi dolmuş hatları ve durakları (~9 MB): günde bir, 2 dk
+builder.Services.AddHttpClient(MinibusService.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromMinutes(2);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0");
+});
+builder.Services.AddSingleton<MinibusService>();
+
+// OpenRouteService matrisi (yaya ve araç süreleri): sorgu başına 3500 süre, büyük sorgular birkaç saniye sürebilir
+builder.Services.AddHttpClient(OrsMatrixService.HttpClientName, c =>
 {
     c.Timeout = TimeSpan.FromSeconds(60);
     c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0 (ders projesi)");
     c.DefaultRequestHeaders.Accept.ParseAdd("application/json");
 });
-builder.Services.AddSingleton<WalkingService>();
+builder.Services.AddSingleton<OrsMatrixService>();
 
 // Durak adı otomatik tamamlama için Trie, graftaki duraklardan bir kez kurulur
 builder.Services.AddSingleton(sp =>

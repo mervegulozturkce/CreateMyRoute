@@ -53,11 +53,11 @@
                                 ⓘ Süre canlı değil: bakanlığın açıkladığı sürelerden (@stated.Summary), duraklara eşit bölündü
                             </span>
                         }
-                        else if (BusNetworkBuilder.AverageVehicles.Contains(leg.Vehicle))
+                        else if (MinibusNetworkBuilder.Vehicles.Contains(leg.Vehicle))
                         {
                             <br />
                             <span class="text-muted small">
-                                ⓘ @leg.Vehicle için resmî süre yok: İETT otobüslerinin durak arası ortalaması kullanıldı
+                                ⓘ Tahmini süre: @leg.Vehicle için resmî süre yok; İBB güzergâhında OpenRouteService araç süresi, anlık trafikle
                             </span>
                         }
                         else if (leg.Vehicle == WalkingNetworkBuilder.Vehicle)
@@ -101,9 +101,13 @@
         @if (Model.Traffic.Factor != 1)
         {
             <span>
-                · Son 24 saatin ortalaması @Model.Traffic.Average?.ToString("0"); otobüs, minibüs ve dolmuş süreleri
+                · Son 24 saatin ortalaması @Model.Traffic.Average?.ToString("0"); otobüs süreleri
                 %@Math.Abs(Math.Round((Model.Traffic.Factor - 1) * 100)) @(Model.Traffic.Factor > 1 ? "uzatılarak" : "kısaltılarak") hesaplandı.
             </span>
+        }
+        @if (Model.Traffic.FreeFlowFactor != 1)
+        {
+            <span>· Minibüs ve dolmuş süreleri trafiksiz yol süresinden %@Math.Round((Model.Traffic.FreeFlowFactor - 1) * 100) uzatıldı.</span>
         }
     </div>
 }

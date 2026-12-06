@@ -1,7 +1,7 @@
 // ============================================================
 // PathBuilder.cs — algoritmanın bulduğu yolu baştan sona doğru sıraya dizer (MyStack kullanır)
 // İçindekiler:
-//   - Build (iki sürüm): varıştan geriye 'nereden geldim' kayıtlarını izler, yığına koyar
+//   - Build: varıştan geriye 'nereden geldim' kayıtlarını izler, yığına koyar
 //   - ToResult: yığından çıkararak rotayı doğru sırayla RouteResult'a yazar
 // ============================================================
 // rotayı tersten gelebiliriz, stack gerekli
@@ -16,22 +16,7 @@ namespace CreateMyRoute.Algorithms
     // Yığına atıp geri çekince sıra kendiliğinden düzelir (son giren ilk çıkar).
     public static class PathBuilder
     {
-        // BFS için: durum = durak adı
-        public static RouteResult Build(Dictionary<string, Connection> cameBy, string from, string to)
-        {
-            var stack = new MyStack<Connection>();
-            string current = to;
-            while (current != from)
-            {
-                var step = cameBy[current];
-                stack.Push(step);
-                current = step.From;
-            }
-
-            return ToResult(stack);
-        }
-
-        // Dijkstra için: durum = durak + hat, her durum kendinden önceki durumu da tutar
+        // Durum = durak + hat (+ yürüyerek mi gelindi), her durum kendinden önceki durumu da tutar
         public static RouteResult Build(Dictionary<string, (Connection Conn, string PrevKey)> cameBy, string startKey, string endKey)
         {
             var stack = new MyStack<Connection>();

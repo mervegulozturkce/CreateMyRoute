@@ -167,7 +167,9 @@ namespace CreateMyRoute.Pages
         private Graph Network() =>
             graph.WithClosures(Metro.ClosedLines.Concat(Ferry.ClosedLines).Concat(Iett.ClosedLines).ToList(), Metro.ClosedStops)
                  .WithLineClosures(Iett.ClosedSegments, Iett.SkippedStops)
-                 .WithTraffic(Traffic.Factor);
+                 .WithTraffic(vehicle => MinibusNetworkBuilder.Vehicles.Contains(vehicle) ? Traffic.FreeFlowFactor   // ORS: trafiksiz süre
+                                       : RouteResult.IsRoad(vehicle) ? Traffic.Factor                                // İETT tarifesi: ortalama trafik
+                                       : 1);
 
         private SearchHistory LoadHistory() => SearchHistory.FromJson(HttpContext.Session.GetString(HistoryKey));
 

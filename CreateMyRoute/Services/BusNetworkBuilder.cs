@@ -2,8 +2,7 @@
 // BusNetworkBuilder.cs — İETT'nin otobüs ve metrobüs hatlarını (GTFS) grafa uygular
 // İçindekiler:
 //   - BusUpdate: eklenen hat / durak sayısı, otobüs ortalaması, bağlantısı kalmayan eski duraklar, durak konumları
-//   - Apply: eski (elle yazılmış) otobüs / metrobüs hatları silinir, İETT'ninkiler eklenir;
-//     minibüs ve dolmuşa otobüs ortalaması verilir
+//   - Apply: eski (elle yazılmış) otobüs / metrobüs hatları silinir, İETT'ninkiler eklenir
 //   - Places: aynı adlı duraklar birbirine yakınsa tek durak (yolun iki yakası, aynı meydan)
 //   - StopNames: graftaki durak adları (istasyonla birleşme, aynı adlı uzak duraklara durak kodu)
 // ============================================================
@@ -16,7 +15,7 @@ using CreateMyRoute.Models;
 
 namespace CreateMyRoute.Services
 {
-    // AverageSegmentSeconds: bütün otobüs hatlarının durak arası ortalaması (minibüs / dolmuşa verilir).
+    // AverageSegmentSeconds: bütün otobüs hatlarının durak arası ortalaması (bilgi için, log'a yazılır).
     // Locations: graftaki otobüs duraklarının konumu (raylı istasyonla birleşenler hariç: onların konumu istasyonunki)
     public record BusUpdate(int Lines, int Stops, double AverageSegmentSeconds, List<string> Orphans,
                             Dictionary<string, StationPoint> Locations)
@@ -26,9 +25,6 @@ namespace CreateMyRoute.Services
 
     public static class BusNetworkBuilder
     {
-        // Minibüs ve dolmuşun resmî verisi yok; otobüs ortalaması kullanılır (kullanıcının kararı), ekranda belirtilir
-        public static readonly string[] AverageVehicles = { "Minibüs", "Dolmuş" };
-
         // locations: graftaki raylı durakların konumları (RailUpdate.Locations)
         public static BusUpdate Apply(Graph graph, GtfsData data, IReadOnlyDictionary<string, StationPoint> locations)
         {
@@ -73,11 +69,9 @@ namespace CreateMyRoute.Services
                     lines++;
             }
 
-            // Minibüs / dolmuş: bütün otobüs hatlarının durak arası ortalaması (durak arası sayısıyla ağırlıklı)
+            // Bütün otobüs hatlarının durak arası ortalaması (durak arası sayısıyla ağırlıklı)
             var bus = data.Routes.Where(r => r.Vehicle == "Otobüs").ToList();
             double average = bus.Sum(r => r.TripSeconds) / bus.Sum(r => r.StopIds.Count - 1);
-            foreach (var vehicle in AverageVehicles)
-                graph.SetVehicleDuration(vehicle, (int)Math.Round(average));
 
             var orphans = oldStops.Where(s => graph.GetNeighbors(s).Count == 0).ToList();
             // Durağın konumu: o ada bağlanan İETT kayıtlarının ortası (yolun iki yakası tek durak)

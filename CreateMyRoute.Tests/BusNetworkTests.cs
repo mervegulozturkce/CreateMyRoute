@@ -4,7 +4,7 @@
 //   - Coordinate / FixMojibake / TitleCase / VehicleOf: İETT dosyalarındaki bozukluklar (Aralık 2026 verisinden örnekler)
 //   - Parse: küçük bir GTFS klasöründen hat, durak dizisi ve ortalama sefer süresi
 //   - Places / StopNames: yolun iki yakası tek durak, uzak aynı adlı duraklar kodla ayrılır, istasyona yakın durak birleşir
-//   - Apply: eski otobüs hatları silinir, süreler ortalama, minibüs / dolmuşa otobüs ortalaması
+//   - Apply: eski otobüs hatları silinir, süreler ortalama, durak konumları
 // ============================================================
 using System.IO.Compression;
 using CreateMyRoute.DataStructures;
@@ -132,7 +132,7 @@ namespace CreateMyRoute.Tests
         }
 
         [Fact]
-        public void Apply_ReplacesOldBusLinesAndGivesMinibusTheBusAverage()
+        public void Apply_ReplacesOldBusLinesWithIettLines()
         {
             var g = new Graph();
             foreach (var s in new[] { "Kadıköy", "Altıyol", "Eski Durak", "Bostancı" })
@@ -162,7 +162,8 @@ namespace CreateMyRoute.Tests
             Assert.Contains(g.GetNeighbors("Altıyol"), c => c.Line == "11ÇB" && c.To == "Moda");
             Assert.Contains(g.GetNeighbors("Kadıköy"), c => c.Vehicle == "Metrobüs");
             Assert.Equal(120, update.AverageSegmentSeconds);   // sadece otobüs: 240 sn / 2 ara
-            Assert.Equal(120, g.GetNeighbors("Kadıköy").Single(c => c.Vehicle == "Dolmuş").DurationSec);
+            Assert.Equal(900, g.GetNeighbors("Kadıköy").Single(c => c.Vehicle == "Dolmuş").DurationSec);   // otobüs dışı araca dokunulmaz
+            Assert.Equal(40.99, update.Locations["Kadıköy"].Lat, 4);
             Assert.True(g.RemoveStop("Eski Durak"));
             Assert.False(g.RemoveStop("Kadıköy"));   // bağlantısı olan durak silinmez
         }
