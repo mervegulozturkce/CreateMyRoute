@@ -14,13 +14,17 @@ namespace CreateMyRoute.Algorithms
     // BFS ve Dijkstra ortak kullanır: "hangi duruma hangi bağlantıyla gelindi" bilgisinden rotayı çıkarır.
     // Varıştan geriye doğru yürürüz, adımlar ters sırada gelir.
     // Yığına atıp geri çekince sıra kendiliğinden düzelir (son giren ilk çıkar).
+    // Aramadaki bir durum: hangi durakta, en son hangi hatta (yürürken son binilen hat), buraya yürüyerek mi gelindi.
+    // Değer tipi (struct): her adımda "durak|hat" metni üretmekten çok daha hafif (bellek ayrılmaz)
+    public readonly record struct SearchState(string Stop, string Line, bool Walked);
+
     public static class PathBuilder
     {
-        // Durum = durak + hat (+ yürüyerek mi gelindi), her durum kendinden önceki durumu da tutar
-        public static RouteResult Build(Dictionary<string, (Connection Conn, string PrevKey)> cameBy, string startKey, string endKey)
+        // Durum = durak + hat + yürüyerek mi gelindi, her durum kendinden önceki durumu da tutar
+        public static RouteResult Build(Dictionary<SearchState, (Connection Conn, SearchState PrevKey)> cameBy, SearchState startKey, SearchState endKey)
         {
             var stack = new MyStack<Connection>();
-            string current = endKey;
+            var current = endKey;
             while (current != startKey)
             {
                 var (conn, prevKey) = cameBy[current];

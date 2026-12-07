@@ -23,16 +23,16 @@ namespace CreateMyRoute.Algorithms
             if (from == to)
                 return new RouteResult();
 
-            string startKey = Key(from, "", false);
-            var visited = new HashSet<string> { startKey };
-            var cameBy = new Dictionary<string, (Connection Conn, string PrevKey)>();   // durum → oraya hangi bağlantıyla gelindi
+            var startKey = Key(from, "", false);
+            var visited = new HashSet<SearchState> { startKey };
+            var cameBy = new Dictionary<SearchState, (Connection Conn, SearchState PrevKey)>();   // durum → oraya hangi bağlantıyla gelindi
             var queue = new MyQueue<(string Stop, bool Walked)>();
             queue.Enqueue((from, false));
 
             while (!queue.IsEmpty)
             {
                 var (current, walked) = queue.Dequeue();
-                string key = Key(current, "", walked);
+                var key = Key(current, "", walked);
                 if (current == to)
                     return PathBuilder.Build(cameBy, startKey, key);   // varışa ulaşıldı
 
@@ -41,7 +41,7 @@ namespace CreateMyRoute.Algorithms
                     bool isWalk = c.Line == "";
                     if (isWalk && walked)
                         continue;   // art arda ikinci yürüme yok
-                    string nextKey = Key(c.To, "", isWalk);
+                    var nextKey = Key(c.To, "", isWalk);
                     if (!visited.Add(nextKey))
                         continue;   // bu duruma daha önce daha kısa yoldan gelindi
 
@@ -65,19 +65,19 @@ namespace CreateMyRoute.Algorithms
             if (from == to)
                 return new RouteResult();
 
-            string startKey = Key(from, "", false);   // başlangıçta henüz hiçbir hatta değiliz
-            var done = new HashSet<string>();
-            var cameBy = new Dictionary<string, (Connection Conn, string PrevKey)>();
-            var current = new MyQueue<(string Stop, string Line, bool Walked, Connection? Conn, string PrevKey)>();
-            var next = new MyQueue<(string Stop, string Line, bool Walked, Connection? Conn, string PrevKey)>();
-            current.Enqueue((from, "", false, null, ""));
+            var startKey = Key(from, "", false);   // başlangıçta henüz hiçbir hatta değiliz
+            var done = new HashSet<SearchState>();
+            var cameBy = new Dictionary<SearchState, (Connection Conn, SearchState PrevKey)>();
+            var current = new MyQueue<(string Stop, string Line, bool Walked, Connection? Conn, SearchState PrevKey)>();
+            var next = new MyQueue<(string Stop, string Line, bool Walked, Connection? Conn, SearchState PrevKey)>();
+            current.Enqueue((from, "", false, null, default));
 
             while (!current.IsEmpty)
             {
                 while (!current.IsEmpty)   // bu turdaki (aynı aktarma sayılı) bütün durumlar
                 {
                     var (stop, line, walked, conn, prevKey) = current.Dequeue();
-                    string key = Key(stop, line, walked);
+                    var key = Key(stop, line, walked);
                     if (!done.Add(key))
                         continue;   // bu duruma daha önce daha az (ya da eşit) aktarmayla varıldı
                     if (conn != null)
@@ -107,6 +107,6 @@ namespace CreateMyRoute.Algorithms
             return null;   // varışa giden yol yok
         }
 
-        private static string Key(string stop, string line, bool walked) => $"{stop}|{line}|{(walked ? "y" : "")}";
+        private static SearchState Key(string stop, string line, bool walked) => new(stop, line, walked);
     }
 }

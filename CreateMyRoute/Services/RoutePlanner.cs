@@ -38,18 +38,26 @@ namespace CreateMyRoute.Services
                     candidates.Add(route);   // aynı rotayı başka bir strateji bulduysa tekrar ekleme
             }
 
-            // Farklı stratejilerle aday rotalar
-            Add(Dijkstra.FindFastest(g, from, to));                                 // en hızlı
-            Add(Dijkstra.FindFastest(g, from, to, transferPenaltyMin: 20));         // az aktarmalı
-            Add(Dijkstra.FindFastest(g, from, to, transferPenaltyMin: 60));         // en az aktarmalı
-            Add(Bfs.FindFewestStops(g, from, to));                                  // en az duraklı
-            Add(Bfs.FindFewestTransfers(g, from, to));                              // en az aktarmalı (BFS)
-            Add(Dijkstra.FindFastest(g, from, to,
-                allow: c => RouteResult.IsRail(c.Vehicle) || c.Vehicle == "Yürüme"));   // sadece raylı sistem
-            Add(Dijkstra.FindFastest(g, from, to,
-                allow: c => c.Vehicle != "Yürüme"));                                     // yürümesiz
-            Add(Dijkstra.FindFastest(g, from, to,
-                cost: c => c.Vehicle == "Vapur" ? c.DurationSec / 4 : c.DurationSec));   // vapuru cazip göster
+            // Farklı stratejilerle aday rotalar. Birbirinden bağımsızlar (graf sadece okunur): aynı anda çalışırlar,
+            // sonuçlar yine bu sırayla eklenir (aynı rotayı iki strateji bulursa öndeki kalır)
+            var strategies = new Func<RouteResult?>[]
+            {
+                () => Dijkstra.FindFastest(g, from, to),                                  // en hızlı
+                () => Dijkstra.FindFastest(g, from, to, transferPenaltyMin: 20),          // az aktarmalı
+                () => Dijkstra.FindFastest(g, from, to, transferPenaltyMin: 60),          // en az aktarmalı
+                () => Bfs.FindFewestStops(g, from, to),                                   // en az duraklı
+                () => Bfs.FindFewestTransfers(g, from, to),                               // en az aktarmalı (BFS)
+                () => Dijkstra.FindFastest(g, from, to,
+                    allow: c => RouteResult.IsRail(c.Vehicle) || c.Vehicle == "Yürüme"),  // sadece raylı sistem
+                () => Dijkstra.FindFastest(g, from, to,
+                    allow: c => c.Vehicle != "Yürüme"),                                    // yürümesiz
+                () => Dijkstra.FindFastest(g, from, to,
+                    cost: c => c.Vehicle == "Vapur" ? c.DurationSec / 4 : c.DurationSec),  // vapuru cazip göster
+            };
+            var found = new RouteResult?[strategies.Length];
+            Parallel.For(0, strategies.Length, i => found[i] = strategies[i]());
+            foreach (var route in found)
+                Add(route);
 
             if (candidates.Count == 0)
                 return candidates;

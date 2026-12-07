@@ -3,7 +3,7 @@
 // İçindekiler:
 //   - Profiller: Walking (yaya yolları: aktarma yürüyüşü), Driving (araç: minibüs / dolmuş, resmî süresi yok)
 //   - OrsTime: iki nokta arası süre ve mesafe (ORS'nin cevabı), sorulduğu tarih
-//   - GetAsync: istenen çiftler önbellekte yoksa ya da eskiyse ORS'ye sorulur, önbellek güncellenir
+//   - GetAsync: önbellekte olmayan çiftler ve en eski birkaç bin kayıt (yenileme günlere yayılır) ORS'ye sorulur
 //   - Batches: soruların ORS'nin sorgu başına 3500 süre sınırına göre gruplanması
 // ============================================================
 // Kaynak: OpenRouteService (HeiGIT), OpenStreetMap yolları. Araç süresi trafiksiz yol süresidir (yol türü / hız sınırı).
@@ -35,8 +35,16 @@ namespace CreateMyRoute.Services
         // ORS'nin sorgu başına sınırı: kaynak × hedef ≤ 3500
         internal const int MaxRoutesPerRequest = 3500;
 
-        // Yollar değişebilir (OSM güncellenir): bundan eski cevaplar yeniden sorulur ve dosyadan silinir
-        private static readonly TimeSpan MaxAge = TimeSpan.FromDays(30);
+        // Yollar değişebilir (OSM güncellenir): bundan eski cevaplar yenilenir. Yenilenene kadar eski cevap kullanılır.
+        internal static readonly TimeSpan MaxAge = TimeSpan.FromDays(30);
+
+        // Bir açılışta yenilenecek en fazla eski çift (en eskiler önce, ~25-40 sorgu). Hepsinin süresi aynı gün dolar;
+        // bir günde yenilenseler ~600 sorguyla günlük 500'lük kota aşılırdı. Günde bir açılışla ~340 bin çift 30 günde döner.
+        internal const int RefreshPerRun = 15_000;
+
+        // Bu kadar eski ve artık istenmeyen kayıt dosyadan silinir (kaldırılan duraklar). Taze kayıt hiç silinmez:
+        // kaynak geçici olarak okunamadığında durak listesi kısalır, silinirse sonra yeniden sorulup kota boşa giderdi.
+        private static readonly TimeSpan DropAfter = TimeSpan.FromDays(90);
 
         private string CacheFile(string profile) =>
             Path.Combine(env.ContentRootPath, "App_Data", profile == Walking ? "yurume.json" : "arac.json");
@@ -49,7 +57,7 @@ namespace CreateMyRoute.Services
             IReadOnlyCollection<(StationPoint From, StationPoint To)> pairs)
         {
             var cache = LoadCache(profile);
-            var missing = pairs.Where(p => !cache.TryGetValue(Key(p.From, p.To), out var w) || DateTime.Now - w.AskedAt > MaxAge).ToList();
+            var missing = ToAsk(pairs, cache, DateTime.Now);
 
             if (missing.Count > 0 && !HasKey)
                 logger.LogWarning("OpenRouteService anahtarı yok (User Secrets: OpenRouteService:ApiKey); {Count} durak çiftinin {Profile} süresi sorulamadı",
@@ -57,13 +65,11 @@ namespace CreateMyRoute.Services
             else if (missing.Count > 0)
                 await AskAsync(profile, missing, cache);
 
-            // Eskimiş (MaxAge'i geçmiş) kayıtlar dosyadan atılır. Bu açılışta istenmeyen ama taze kayıtlar kalır:
-            // kaynak geçici olarak okunamadığında (internet yok, İBB cevap vermiyor) durak listesi kısalır, silinirse
-            // sonraki açılışta hepsi yeniden sorulup kota boşa harcanırdı.
-            var stale = cache.Where(kv => DateTime.Now - kv.Value.AskedAt > MaxAge).Select(kv => kv.Key).ToList();
-            if (stale.Count > 0)
+            var needed = pairs.Select(p => Key(p.From, p.To)).ToHashSet();
+            var dropped = cache.Where(kv => DateTime.Now - kv.Value.AskedAt > DropAfter && !needed.Contains(kv.Key)).Select(kv => kv.Key).ToList();
+            if (dropped.Count > 0)
             {
-                foreach (var k in stale)
+                foreach (var k in dropped)
                     cache.Remove(k);
                 SaveCache(profile, cache);
             }
@@ -73,6 +79,22 @@ namespace CreateMyRoute.Services
                 if (cache.TryGetValue(Key(p.From, p.To), out var w))
                     result[p] = w;
             return result;
+        }
+
+        // Sorulacak çiftler: önbellekte hiç olmayanların hepsi, eskimişlerden en eski RefreshPerRun tanesi
+        internal static List<(StationPoint From, StationPoint To)> ToAsk(IEnumerable<(StationPoint From, StationPoint To)> pairs,
+                                                                         IReadOnlyDictionary<string, OrsTime> cache, DateTime now)
+        {
+            var absent = new List<(StationPoint, StationPoint)>();
+            var stale = new List<((StationPoint, StationPoint) Pair, DateTime AskedAt)>();
+            foreach (var p in pairs)
+            {
+                if (!cache.TryGetValue(Key(p.From, p.To), out var w))
+                    absent.Add(p);
+                else if (now - w.AskedAt > MaxAge)
+                    stale.Add((p, w.AskedAt));
+            }
+            return absent.Concat(stale.OrderBy(s => s.AskedAt).Take(RefreshPerRun).Select(s => s.Pair)).ToList();
         }
 
         // Aynı kaynaktan çıkan sorular birlikte; bir sorgudaki kaynak × hedef sayısı sınırı aşmaz.
@@ -237,7 +259,7 @@ namespace CreateMyRoute.Services
         private static string Short(string text) => text.Length > 300 ? text[..300] : text;
 
         // Konum ~1 m hassasiyetle: durağın adı değişse de aynı yer aynı cevabı kullanır
-        private static string Key(StationPoint a, StationPoint b) =>
+        internal static string Key(StationPoint a, StationPoint b) =>
             FormattableString.Invariant($"{a.Lat:0.00000},{a.Lon:0.00000}>{b.Lat:0.00000},{b.Lon:0.00000}");
 
         private record MatrixResponse(

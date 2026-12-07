@@ -3,6 +3,7 @@
 // İçindekiler:
 //   - Candidates: kuş uçuşu yakın çiftler iki yönde, uzaklar ve aynı durak sorulmaz
 //   - Batches: her sorgu ORS'nin 3500 süre sınırında, her çift bir sorguda
+//   - ToAsk: önbellekte olmayanların hepsi, eskimişlerden en eskiler (yenileme günlere yayılır), tazeler sorulmaz
 //   - Apply: eski yürüme silinir, 10 dk'yı geçmeyen ORS süreleri tek yönlü eklenir
 //   - Graph.AddDirected / RemoveVehicle: bağlantı sayacı
 //   - Arama: art arda iki yürüme yok (iki kısa yürüyüş 10 dk sınırını aşmasın), yürü-bin-yürü olur
@@ -54,6 +55,29 @@ namespace CreateMyRoute.Tests
             Assert.All(batches, b => Assert.True(b.Sources.Count * b.Targets.Count <= 100));
             var covered = batches.SelectMany(b => b.Sources.SelectMany(s => b.Targets.Select(t => (s, t)))).ToHashSet();
             Assert.All(pairs, p => Assert.Contains(p, covered));
+        }
+
+        [Fact]
+        public void ToAsk_AbsentAllStaleOldestFirstFreshNever()
+        {
+            var now = new DateTime(2026, 12, 8);
+            var points = Enumerable.Range(0, OrsMatrixService.RefreshPerRun + 20)
+                .Select(i => new StationPoint($"S{i}", "", 41, 29 + i * 0.00001)).ToList();
+            var pairs = points.Skip(1).Select(p => (points[0], p)).ToList();
+            var cache = new Dictionary<string, OrsTime>();
+            for (int i = 0; i < pairs.Count - 1; i++)   // sonuncusu önbellekte yok
+            {
+                var asked = i < 10 ? now : now - OrsMatrixService.MaxAge - TimeSpan.FromHours(i);   // ilk 10 taze, diğerleri eski
+                cache[OrsMatrixService.Key(pairs[i].Item1, pairs[i].Item2)] = new OrsTime(60, 80, asked);
+            }
+
+            var ask = OrsMatrixService.ToAsk(pairs, cache, now);
+
+            Assert.Equal(1 + OrsMatrixService.RefreshPerRun, ask.Count);
+            Assert.Contains(pairs[^1], ask);                                   // hiç sorulmamış
+            Assert.DoesNotContain(pairs[0], ask);                               // taze
+            Assert.Contains(pairs[^2], ask);                                    // en eski
+            Assert.DoesNotContain(pairs[10], ask);                              // eski ama sırası gelmedi (en yenisi)
         }
 
         [Fact]

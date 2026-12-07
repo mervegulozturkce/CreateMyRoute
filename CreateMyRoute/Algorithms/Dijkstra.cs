@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // Dijkstra.cs — en kısa süreli rota (MinHeap kullanır)
 // İçindekiler:
 //   - FindFastest: iki durak arası en hızlı rota; aktarma cezası, allow (hangi bağlantılar), cost (maliyet) ayarlanabilir
@@ -22,6 +22,12 @@ namespace CreateMyRoute.Algorithms
         // yeniden yürünemez (iki kısa yürüyüş birleşip 10 dk sınırını aşmasın).
         // Durum sayısı en fazla bağlantı sayısı kadar olduğu için zaman: O(E log E), bellek: O(E)
         //
+        // Budama (sonucu değiştirmez): bir durağa araçla en erken t dakikada varılmışsa, aynı durağa t + aktarma cezası
+        // ya da daha geç varan durumlar genişletilmez. t'de varan yolcu inip istediği hatta ceza ödeyerek binse bile
+        // en geç t + ceza'da yola devam eder; geç varanın yapabileceği her şeyi en az onun kadar erken yapar.
+        // (Yürüyerek varılan durum ölçü alınmaz: oradan yeniden yürünemez, geç varan ama yürüyebilen durumu kapsamaz.)
+        // Bir otobüs durağından 15 hat geçiyorsa 15 ayrı durum oluşuyordu; çoğu bu kuralla hiç açılmaz.
+        //
         // allow: hangi bağlantılar kullanılabilir (null = hepsi), örn. "sadece raylı sistem"
         // cost:  bir bağlantının algoritmaya göre maliyeti, saniye (null = süresi), örn. vapuru cazip göstermek için
         public static RouteResult? FindFastest(
@@ -38,21 +44,26 @@ namespace CreateMyRoute.Algorithms
                 return new RouteResult();
 
             int penalty = transferPenaltyMin * 60;
-            string startKey = Key(from, "", false);   // başlangıçta henüz hiçbir hatta değiliz
-            var bestTime = new Dictionary<string, int> { [startKey] = 0 };       // şimdiye kadar bulunan en kısa süre
-            var cameBy = new Dictionary<string, (Connection Conn, string PrevKey)>();
-            var done = new HashSet<string>();                                     // süresi kesinleşen durumlar
+            var startKey = Key(from, "", false);   // başlangıçta henüz hiçbir hatta değiliz
+            var bestTime = new Dictionary<SearchState, int> { [startKey] = 0 };       // şimdiye kadar bulunan en kısa süre
+            var cameBy = new Dictionary<SearchState, (Connection Conn, SearchState PrevKey)>();
+            var done = new HashSet<SearchState>();                                     // süresi kesinleşen durumlar
             var heap = new MinHeap<(string Stop, string Line, bool Walked)>();
             heap.Push((from, "", false), 0);
+            var firstArrival = new Dictionary<string, int>();   // durak → araçla (yürümeden) en erken varış
 
-            string? endKey = null;
+            SearchState? endKey = null;
             while (!heap.IsEmpty)
             {
                 var ((stop, line, walked), time) = heap.Pop();   // henüz kesinleşmemiş en yakın durum
-                string key = Key(stop, line, walked);
+                var key = Key(stop, line, walked);
 
                 if (!done.Add(key))
                     continue;   // aynı durumun daha eski (daha uzun) kaydı, atla
+                if (Dominated(firstArrival, stop, time, penalty))
+                    continue;   // bu durağa ceza payından da önce varılmış: bu durumdan daha iyi bir yol çıkmaz
+                if (!walked)
+                    firstArrival.TryAdd(stop, time);
 
                 if (stop == to)
                 {
@@ -74,7 +85,9 @@ namespace CreateMyRoute.Algorithms
                     bool isTransfer = !isWalk && line != "" && c.Line != line;
                     int stepCost = cost?.Invoke(c) ?? c.DurationSec;
                     int newTime = time + stepCost + (isTransfer ? penalty : 0);
-                    string nextKey = Key(c.To, nextLine, isWalk);
+                    if (Dominated(firstArrival, c.To, newTime, penalty))
+                        continue;
+                    var nextKey = Key(c.To, nextLine, isWalk);
 
                     if (!bestTime.TryGetValue(nextKey, out int oldTime) || newTime < oldTime)
                     {
@@ -88,7 +101,7 @@ namespace CreateMyRoute.Algorithms
             if (endKey == null)
                 return null;   // varışa giden yol yok
 
-            return PathBuilder.Build(cameBy, startKey, endKey);
+            return PathBuilder.Build(cameBy, startKey, endKey.Value);
         }
 
         // Tek bir başlangıçtan BÜTÜN duraklara en kısa süre (aktarma cezası dahil).
@@ -104,16 +117,21 @@ namespace CreateMyRoute.Algorithms
 
             int penalty = transferPenaltyMin * 60;
 
-            var bestTime = new Dictionary<string, int> { [Key(from, "", false)] = 0 };
-            var done = new HashSet<string>();
+            var bestTime = new Dictionary<SearchState, int> { [Key(from, "", false)] = 0 };
+            var done = new HashSet<SearchState>();
             var heap = new MinHeap<(string Stop, string Line, bool Walked)>();
             heap.Push((from, "", false), 0);
+            var firstArrival = new Dictionary<string, int>();   // FindFastest'teki budama
 
             while (!heap.IsEmpty)
             {
                 var ((stop, line, walked), time) = heap.Pop();
                 if (!done.Add(Key(stop, line, walked)))
                     continue;
+                if (Dominated(firstArrival, stop, time, penalty))
+                    continue;
+                if (!walked)
+                    firstArrival.TryAdd(stop, time);
 
                 // Bir durağa ilk kesinleşen durum (hangi hatla gelinirse gelinsin) o durağın en kısasıdır
                 result.TryAdd(stop, time);
@@ -126,7 +144,9 @@ namespace CreateMyRoute.Algorithms
                     string nextLine = isWalk ? line : c.Line;
                     bool isTransfer = !isWalk && line != "" && c.Line != line;
                     int newTime = time + c.DurationSec + (isTransfer ? penalty : 0);
-                    string nextKey = Key(c.To, nextLine, isWalk);
+                    if (Dominated(firstArrival, c.To, newTime, penalty))
+                        continue;
+                    var nextKey = Key(c.To, nextLine, isWalk);
 
                     if (!bestTime.TryGetValue(nextKey, out int oldTime) || newTime < oldTime)
                     {
@@ -139,6 +159,10 @@ namespace CreateMyRoute.Algorithms
             return result.ToDictionary(r => r.Key, r => Connection.Minutes(r.Value));
         }
 
-        private static string Key(string stop, string line, bool walked) => $"{stop}|{line}|{(walked ? "y" : "")}";
+        // Durağa araçla t'de varılmışsa t + ceza ve sonrası gereksiz (FindFastest'teki açıklama)
+        private static bool Dominated(Dictionary<string, int> firstArrival, string stop, int time, int penalty) =>
+            firstArrival.TryGetValue(stop, out int first) && time >= first + penalty;
+
+        private static SearchState Key(string stop, string line, bool walked) => new(stop, line, walked);
     }
 }
