@@ -58,9 +58,21 @@ builder.Services.AddSingleton(sp =>
             log.LogInformation("İBB verisinde konumu bulunamayan, sadece adla eşleşen istasyonlar: {Stations}", string.Join(", ", rail.Unlocated));
     }
 
+    // İskeleler: konumları İBB'den (Şehir Hatları iskeleleri). Raylı istasyonla aynı adlıysa istasyonun konumu kalır.
+    // Otobüs / minibüs durağı iskeleyle ada göre değil konuma göre birleşsin diye otobüslerden önce bilinmeli.
+    var piers = PierService.Locate(graph, sp.GetRequiredService<PierService>().LoadAsync().GetAwaiter().GetResult());
+    var stationsAndPiers = new Dictionary<string, StationPoint>(rail.Locations);
+    foreach (var (name, at) in piers)
+        if (!stationsAndPiers.TryAdd(name, at) && stationsAndPiers[name].MetersTo(at) > RailNetworkBuilder.SameStationMeters)
+            log.LogWarning("{Stop}: iskele aynı adlı istasyondan {Meters:0} m uzakta ama grafta aynı durak (aktarma süresiz)",
+                name, stationsAndPiers[name].MetersTo(at));
+    var unlocatedPiers = PierService.PierStops(graph).Where(s => !piers.ContainsKey(s)).ToList();
+    log.LogInformation("İskele konumları İBB'den: {Count} iskele{Missing}", piers.Count,
+        unlocatedPiers.Count > 0 ? $"; listede olmayan (konumsuz): {string.Join(", ", unlocatedPiers)}" : "");
+
     // Otobüs ve metrobüs: İETT GTFS (günde bir indirilir, diskte saklanır)
     var gtfs = sp.GetRequiredService<IettGtfsService>().LoadAsync().GetAwaiter().GetResult();
-    var bus = gtfs == null ? BusUpdate.None : BusNetworkBuilder.Apply(graph, gtfs, rail.Locations);
+    var bus = gtfs == null ? BusUpdate.None : BusNetworkBuilder.Apply(graph, gtfs, stationsAndPiers);
     if (bus.Lines == 0)
         log.LogWarning("İETT hatları okunamadı; CSV'deki otobüs hatları kullanılıyor");
     else
@@ -80,7 +92,7 @@ builder.Services.AddSingleton(sp =>
 
     // Konumu bilinen duraklar (graftaki adıyla): raylı istasyonlar ve İETT durakları
     var ors = sp.GetRequiredService<OrsMatrixService>();
-    var known = rail.Locations.Select(kv => kv.Value with { Name = kv.Key, Line = "" })
+    var known = stationsAndPiers.Select(kv => kv.Value with { Name = kv.Key, Line = "" })
         .Concat(bus.Locations.Values)
         .GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First());
 
@@ -143,6 +155,14 @@ builder.Services.AddHttpClient(IettGtfsService.HttpClientName, c =>
     c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0");
 });
 builder.Services.AddSingleton<IettGtfsService>();
+
+// İBB Şehir Hatları iskele konumları (küçük KML): günde bir
+builder.Services.AddHttpClient(PierService.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(30);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0");
+});
+builder.Services.AddSingleton<PierService>();
 
 // İBB minibüs / taksi dolmuş hatları ve durakları (~9 MB): günde bir, 2 dk
 builder.Services.AddHttpClient(MinibusService.HttpClientName, c =>
