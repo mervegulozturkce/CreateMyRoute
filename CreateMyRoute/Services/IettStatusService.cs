@@ -6,7 +6,7 @@
 //   - Evaluate, Listed: bugün geçerli duyurular (tarihli ya da bitişi duyurulmamış geçici); sadece İETT'nin listesindekiler
 //   - ReadPageAsync, Limited: liste sayfası okuma, aynı anda indirme sınırı
 //   - IsOngoing, Ends, LineCodes: geçici değişiklik ve onu bitiren "eski güzergâhına dönmüştür" duyuruları
-//   - Analyze: duyurudan kapanacak hatları, hat parçalarını ve uğranmayacak durakları çıkarır
+//   - Analyze: duyurudan kapanacak hatları, hat parçalarını ve uğranmayacak durakları çıkarır ("X yönünde" ise sadece o yön)
 //   - AnnouncedDays: bayram duyurularındaki "20 Mart Cuma | Cumartesi Tarifesi" satırları (tarih → tarife günü)
 //   - IsActiveNow, Hours: duyurudaki saat aralığı şu anı kapsıyor mu
 //   - LinesIn, ResolveEnd, ResolveStart, Sentences: metin okuma yardımcıları
@@ -37,8 +37,8 @@ namespace CreateMyRoute.Services
     public record IettStatus(
         List<IettNotice> Notices,
         List<string> ClosedLines,
-        List<(string Line, string From, string To)> ClosedSegments,
-        List<(string Line, string Stop)> SkippedStops,
+        List<(string Line, string From, string To, string? Toward)> ClosedSegments,
+        List<(string Line, string Stop, string? Toward)> SkippedStops,
         DateTime CheckedAt,
         Dictionary<DateTime, ServiceDay> AnnouncedDays)
     {
@@ -53,11 +53,12 @@ namespace CreateMyRoute.Services
         public string Text => Title + "\n" + Body;
     }
 
-    // Bir duyurunun rotalara etkisi (Analyze'ın sonucu)
+    // Bir duyurunun rotalara etkisi (Analyze'ın sonucu).
+    // Toward: kapanış sadece hattın bu durağa giden yönünde ("Bakırköy yönünde"); null ise iki yönde
     internal record IettEffects(
         List<string> Lines,
-        List<(string Line, string From, string To)> Segments,
-        List<(string Line, string Stop)> Stops,
+        List<(string Line, string From, string To, string? Toward)> Segments,
+        List<(string Line, string Stop, string? Toward)> Stops,
         List<string> Applied);
 
     public class IettStatusService(IHttpClientFactory httpClientFactory, Graph graph, ILogger<IettStatusService> logger)
@@ -110,6 +111,13 @@ namespace CreateMyRoute.Services
             @"(.+?)\s+(?:durağına|duraklarına)\s+(?:uğranılmayacak|uğramayacak|hizmet\s+verilmeyecek)|(.+?)\s+(?:durağı|durakları)\s+hizmet\s+dışı" +
             // "... bulunan Bizimköy, Hamitbey ve Yalıkent durakları geçici olarak hizmet veremeyecektir" (Haziran 2025)
             @"|(.+?)\s+(?:durağı|durakları)\s+(?:geçici\s+olarak\s+)?hizmet\s+veremeyecek",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // Yön: "Bakırköy yönünde", "Avcılar yönündeki güzergâhlarında", "Kazlıçeşme istikametine". Yön sözcüğünden önceki
+        // en fazla 4 kelime; hattın bir durağına (genelde son durak) karşılık gelirse kapanış sadece o yöne uygulanır.
+        // "Gidiş / dönüş yönünde", "iki yönde" bir durağa karşılık gelmez: iki yön kapanır.
+        private static readonly Regex Direction = new(
+            @"(\S+(?:\s+\S+){0,3}?)\s+(?:yönünde|yönündeki|yönüne|yönü|[iİ]stikametinde|[iİ]stikametindeki|[iİ]stikametine|[iİ]stikameti)(?!\p{L})",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // Geçici değişikliği bitiren duyuru: "eski güzergâhına dönmüştür", "çalışma öncesi güzergâhında", "eski haline alınacaktır"
@@ -183,9 +191,19 @@ namespace CreateMyRoute.Services
             BuildLines();
             var effects = new IettEffects(new(), new(), new(), new());
             List<string> context = new();   // son anılan hat listesi: sonraki cümleler ("Hattımız ...") ona aittir
+            // Önceki cümle yönle bitiyorsa (başlık: "Bu kapsamda hattımız Haramidere yönünde;") o yön sonraki cümleye taşınır.
+            // Yön cümlenin ortasındaysa ("... Söğütlüçeşme yönündeki güzergâhına bağlanması öngörülmektedir.") taşınmaz.
+            List<string> carried = new();
 
             foreach (string sentence in Sentences(text))
             {
+                var matches = Direction.Matches(sentence);
+                var ownDirection = matches.Select(m => m.Groups[1].Value).ToList();
+                var directions = ownDirection.Count > 0 ? ownDirection : carried;
+                carried = matches.Count > 0 && matches[^1].Index + matches[^1].Length == sentence.TrimEnd(' ', ';', ':', ',').Length
+                    ? new List<string> { matches[^1].Groups[1].Value }
+                    : new List<string>();
+
                 var explicitLines = LinesIn(sentence);
                 bool metrobus = explicitLines.Count == 0 && sentence.Contains("metrobüs", StringComparison.OrdinalIgnoreCase);
                 if (explicitLines.Count > 0)
@@ -194,16 +212,21 @@ namespace CreateMyRoute.Services
                 if (lines.Count == 0)
                     continue;
 
+                // Hattın bu cümledeki yönü: yön sözcüğünden önceki ad hattın bir durağıysa o durak
+                string? Toward(string line) => directions.Select(d => ResolveEnd(d, line)).FirstOrDefault(s => s != null);
+                static string In(string? toward) => toward == null ? "" : $" ({toward} yönünde)";
+
                 bool matched = false;
 
                 // Hattın bir parçası çalışmıyor: "Zincirlikuyu – Söğütlüçeşme istasyonları arasında hizmet veremeyecek"
                 var between = Between.Match(sentence);
                 if (between.Success && NotServing.IsMatch(sentence[between.Index..]))
                     foreach (var line in lines)
-                        if (ResolveEnd(between.Groups[1].Value, line) is string a && ResolveStart(between.Groups[2].Value, line) is string b)
+                        if (ResolveEnd(between.Groups[1].Value, line) is string a && ResolveStart(between.Groups[2].Value, line) is string b && a != b)
                         {
-                            effects.Segments.Add((line, a, b));
-                            effects.Applied.Add($"{line}: {a} – {b} arası kapalı");
+                            string? toward = Toward(line);
+                            effects.Segments.Add((line, a, b, toward));
+                            effects.Applied.Add($"{line}: {a} – {b} arası kapalı{In(toward)}");
                             matched = true;
                         }
 
@@ -213,10 +236,12 @@ namespace CreateMyRoute.Services
                 {
                     matched = true;   // tanınan kalıp: hat bütünüyle kapatılmaz
                     foreach (var line in lines)
-                        if (ResolveEnd(detour.Groups[1].Value, line) is string a && ResolveEnd(detour.Groups[2].Value, line) is string b)
+                        // a == b: yolun iki yakasındaki duraklar grafta tek durak, aradaki parça yok (ekranda kapanmış gibi gösterilmez)
+                        if (ResolveEnd(detour.Groups[1].Value, line) is string a && ResolveEnd(detour.Groups[2].Value, line) is string b && a != b)
                         {
-                            effects.Segments.Add((line, a, b));
-                            effects.Applied.Add($"{line}: {a} – {b} arası güzergâh dışı");
+                            string? toward = Toward(line);
+                            effects.Segments.Add((line, a, b, toward));
+                            effects.Applied.Add($"{line}: {a} – {b} arası güzergâh dışı{In(toward)}");
                         }
                 }
 
@@ -230,8 +255,9 @@ namespace CreateMyRoute.Services
                         foreach (var line in lines)
                             if (ResolveEnd(part, line) is string stop)
                             {
-                                effects.Stops.Add((line, stop));
-                                effects.Applied.Add($"{line}: {stop} durağına uğramıyor");
+                                string? toward = Toward(line);
+                                effects.Stops.Add((line, stop, toward));
+                                effects.Applied.Add($"{line}: {stop} durağına uğramıyor{In(toward)}");
                             }
                 }
 
@@ -245,6 +271,9 @@ namespace CreateMyRoute.Services
                             effects.Lines.Add(line);
                             effects.Applied.Add($"{line}: hat çalışmıyor");
                         }
+
+                if (matched)
+                    carried = new();   // yön bu cümlenin kapanışına aitti, sonrakine taşınmaz
             }
             return effects;
         }
@@ -367,8 +396,8 @@ namespace CreateMyRoute.Services
             var all = announcements.OrderBy(a => a.Id).ToList();
             var notices = new List<IettNotice>();
             var closedLines = new List<string>();
-            var segments = new List<(string, string, string)>();
-            var skipped = new List<(string, string)>();
+            var segments = new List<(string, string, string, string?)>();
+            var skipped = new List<(string, string, string?)>();
 
             foreach (var a in all)
             {

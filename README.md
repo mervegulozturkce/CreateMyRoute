@@ -28,7 +28,7 @@
 - **7 sıralama ölçütü:** En kısa süre, en az aktarma, en az durak, en az ulaşım aracı türü, en az yürüme, trafiksiz (en çok raylı sistem), manzaralı (en çok vapur).
 - **Alternatif rotalar:** Gösterilen rotaların hatları cezalandırılıp Dijkstra tekrar çalıştırılır; farklı hatlardan giden 2 rota daha önerilir.
 - **Gerçek yürüme süreleri:** Duraklar arası yürüme, OpenStreetMap yaya yolları üzerinden hesaplanan süredir (OpenRouteService), kuş uçuşu değil. En fazla 10 dk; art arda iki yürüme yok (yürü → bin → yürü olur).
-- **Kapalı yollar (canlı):** Metro İstanbul'un sefer durumlarındaki kapalı hat ve istasyonlar ile Şehir Hatları'nın bugünkü duyurularındaki iptal edilen vapur hatları rotalarda kullanılmaz (saatli iptalde hat, duyuruda listelenen ilk ve son sefer saati arasında kapalıdır). Kapalı istasyonda araç durmadan geçer. İETT'nin bugünkü duyuruları her aramada okunur: çalışmayan otobüs / metrobüs hatları, kapalı hat parçaları ("Zincirlikuyu – Söğütlüçeşme arasında hizmet veremeyecek") ve uğranmayan duraklar, duyurudaki saatler içinde rotalarda kullanılmaz. Bitiş tarihi verilmeyen geçici değişiklikler, İETT "eski güzergâhına dönmüştür" diye duyurana kadar geçerli sayılır.
+- **Kapalı yollar (canlı):** Metro İstanbul'un sefer durumlarındaki kapalı hat ve istasyonlar ile Şehir Hatları'nın bugünkü duyurularındaki iptal edilen vapur hatları rotalarda kullanılmaz (saatli iptalde hat, duyuruda listelenen ilk ve son sefer saati arasında kapalıdır). Kapalı istasyonda araç durmadan geçer. İETT'nin bugünkü duyuruları her aramada okunur: çalışmayan otobüs / metrobüs hatları, kapalı hat parçaları ("Zincirlikuyu – Söğütlüçeşme arasında hizmet veremeyecek") ve uğranmayan duraklar, duyurudaki saatler içinde rotalarda kullanılmaz. Duyuru bir yön belirtiyorsa ("Bakırköy yönünde", "Haramidere istikametinde") kapanış sadece hattın o yönüne uygulanır, ters yön çalışmaya devam eder; "gidiş / dönüş yönünde" gibi bir durağa karşılık gelmeyen yönlerde iki yön birden kapanır. Bitiş tarihi verilmeyen geçici değişiklikler, İETT "eski güzergâhına dönmüştür" diye duyurana kadar geçerli sayılır.
 - **Bugünün tarifesi:** Hafta içi, cumartesi ve pazar tarifeleri ayrıdır; bugün seferi olmayan otobüs / metrobüs bağlantıları ve vapur hatları rotalarda kullanılmaz. İETT bayramlarda tarih tarih hangi tarifenin uygulanacağını duyurur ("20 Mart Cuma | Cumartesi Tarifesi"); bu duyurular okunur, duyuru yoksa haftanın günü geçerlidir. Vapurda Şehir Hatları'nın tarifesi "Pazar ve resmî tatil günleri" dediği için tam gün resmî tatil pazar tarifesi sayılır (tatil günleri Diyanet'in resmî tatil listesinden). Arefe (yarım gün) normal gün sayılır. Özel tarife uygulanan gün sonuç sayfasında belirtilir.
 - **Canlı yoğunluk puanı:** İBB'nin 5 dakikada bir güncellenen trafik indeksi gösterilir (🟢 akıcı, 🟡 normal, 🟠 yoğun, 🔴 çok yoğun) ve karayolu sürelerine yansıtılır (ayrıntı: *Süreler nereden geliyor?*).
 - **Yazarken öneri:** "ka" yazınca Kadıköy, Kabataş, Karaköy... önerilir.
@@ -69,7 +69,7 @@ Vapur tarifesinde bilinen sınırlar: gece seferleri (tarifedeki "GECELER" tablo
 | `Data/` | Başlangıç grafı (`duraklar.csv`, `baglantilar.csv`; açılışta resmî verilerle güncellenir), `yerler.csv`, `semtler.csv` |
 | `App_Data/` | İndirilen veriler ve OpenRouteService önbelleği (git'e gönderilmez) |
 | `tools/CreateMyRoute.DataGen/` | Başlangıç CSV'lerini üreten program |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 213 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 217 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -193,8 +193,8 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 | Gezi sırası (dal ve sınır) | `BestOrder.Find` | En kötü O(k! · k), k ≤ 5 | O(k) |
 | Rota seçenekleri | `RoutePlanner.Plan` | 6 Dijkstra + 2 BFS (paralel) + en fazla 4 Dijkstra (alternatif) → O(T log T) | O(T) |
 | Gezi yeri önerisi | `TourPlanner.FindCandidates` | 2 × `AllTimesFrom` + sıralama → O(T log T) | O(T) |
-| Hat parçası kapatma | `Graph.RemoveLineSegment` | O(V + E) (hat üzerinde BFS) | O(V) |
-| Hattın bir durağa uğramaması | `Graph.CloseLineAt` | O(d), d = durağın bağlantı sayısı | O(d) |
+| Hat parçası kapatma | `Graph.RemoveLineSegment` | O(V + E) (hat üzerinde BFS; yön verilirse yön için bir BFS daha) | O(V) |
+| Hattın bir durağa uğramaması | `Graph.CloseLineAt` | O(d), d = durağın bağlantı sayısı; yön verilirse O(V + E) | O(d); yön verilirse O(V) |
 | Yürüme adayları (ızgara) | `WalkingNetworkBuilder.Candidates` | O(V · yakındaki durak): 1 km'lik hücrelere bölünür, her durak sadece komşu hücrelere bakar | O(V) |
 | Durağın güzergâh üstünde olup olmadığı | `MinibusNetworkBuilder.OnRoute` | O(çizgi noktası · yakındaki durak) (~100 m'lik ızgara) | O(durak) |
 | CSV yükleme | `CsvLoader.LoadGraph` | O(V + E) | O(V + E) |
@@ -220,7 +220,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **213 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **217 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests
@@ -235,7 +235,7 @@ dotnet test CreateMyRoute.Tests
 | `GraphTests.cs` | Bağlantının iki yönlü eklenmesi, hat silme, durak kapatma (araç durmadan geçer, yürüme kalır), kapanışların asıl grafı bozmaması, trafikte otobüsün uzayıp rotanın raylıya geçmesi |
 | `RoutingTests.cs` | Elle kurulmuş küçük graflarda BFS, 0-1 BFS (yürüme aktarma sayılmaz), Dijkstra (aktarma cezası, `allow`, `cost`); `BestOrder`'ın bütün sıraları tek tek deneyen yöntemle aynı sonucu vermesi; gerçek veride rastgele yolculuklarda algoritmaların birbirini doğrulaması; `RoutePlanner` kartlarının geçerli ve birbirinden farklı olması |
 | `ServiceTests.cs` | Geri al / yinele ve JSON'a yazıp okuma; yazılan adı durağa çevirme; Metro İstanbul cevabından kapalı hat / istasyon okuma; Şehir Hatları duyurusunun bugüne ait olup olmadığı, hangi hatları kapattığı ve saatli iptalde hangi saatlerde kapalı olduğu; trafik indeksinden puan ve katsayı |
-| `IettStatusTests.cs` | Hattın sadece bir parçasını kapatma (diğer hatlar ve asıl graf bozulmaz); gerçek İETT duyuru metinlerinden (maraton, tören, yarış) kapanan metrobüs parçası, güzergâh dışı kalan duraklar, çalışmayan hatlar; tarihlerin hat kodu sanılmaması; saat aralığı; bitişi duyurulmamış geçici değişikliğin sürmesi, dönüş duyurusuyla bitmesi; sitenin HTML'ini okuma |
+| `IettStatusTests.cs` | Hattın sadece bir parçasını kapatma (diğer hatlar ve asıl graf bozulmaz); gerçek İETT duyuru metinlerinden (maraton, tören, yarış) kapanan metrobüs parçası, güzergâh dışı kalan duraklar, çalışmayan hatlar; duyurudaki yön ("Bakırköy yönünde" → sadece o yön kapanır, başlık cümlesinden taşınan yön, "gidiş yönünde" → iki yön); tarihlerin hat kodu sanılmaması; saat aralığı; bitişi duyurulmamış geçici değişikliğin sürmesi, dönüş duyurusuyla bitmesi; sitenin HTML'ini okuma |
 | `RailNetworkTests.cs` | Metro İstanbul hat sayfasından istasyonlar ve sefer süresi; İBB istasyon konumları (inşaattakiler alınmaz); aynı adlı uzak istasyonların ayrılması (Çarşı), yakınların birleşmesi (İkitelli Sanayi); Marmaray'ın açıklanmış süresinin durak aralarına bölünmesi |
 | `BusNetworkTests.cs` | İETT dosyalarındaki bozuklukların düzeltilmesi (bozuk koordinat, iki kez kodlanmış Türkçe harf, büyük harfli ad); hat, durak dizisi ve ortalama sefer süresi; yolun iki yakasının tek durak olması, uzak aynı adlı durakların kodla ayrılması |
 | `MinibusTests.cs` | İBB GeoJSON'undan hat ve durak; güzergâh üstündeki durakların sırası; ORS süresi olmayan parçanın eklenmemesi; minibüse trafiksiz süre katsayısı, otobüse tarife katsayısı |

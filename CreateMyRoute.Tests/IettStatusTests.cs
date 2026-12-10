@@ -1,7 +1,9 @@
 // ============================================================
 // IettStatusTests.cs — İETT duyurularının okunması ve hat parçası kapanışları
 // İçindekiler:
-//   - RemoveLineSegment / CloseLineAt / WithLineClosures: hattın sadece bir parçası kapanır, asıl graf bozulmaz
+//   - RemoveLineSegment / CloseLineAt / WithLineClosures: hattın sadece bir parçası kapanır, asıl graf bozulmaz;
+//     yön verilirse sadece o yön kapanır (ters yön çalışır)
+//   - Analyze (yön): "X yönünde" / "X istikametinde" → sadece X yönü; önceki cümleden taşınan yön; gidiş / dönüş → iki yön
 //   - Analyze: gerçek İETT duyuru metinlerinden (Ekim 2026) kapanacak hat, hat parçası ve durak
 //   - IsActiveNow / Hours: duyurudaki saat aralığı
 //   - Evaluate: tarihsiz geçici değişiklik İETT bittiğini duyurana kadar geçerli; belirli güne ait duyuru sadece o gün
@@ -70,11 +72,40 @@ namespace CreateMyRoute.Tests
         {
             var g = BusGraph();
 
-            var closed = g.WithLineClosures(new[] { ("98E", "P", "Q") }, new[] { ("98E", "S") });
+            var closed = g.WithLineClosures(new[] { ("98E", "P", "Q", (string?)null) }, new[] { ("98E", "S", (string?)null) });
 
             Assert.Null(Dijkstra.FindFastest(closed, "P", "S"));
             Assert.NotNull(Dijkstra.FindFastest(g, "P", "S"));
-            Assert.Same(g, g.WithLineClosures(Array.Empty<(string, string, string)>(), Array.Empty<(string, string)>()));
+            Assert.Same(g, g.WithLineClosures(Array.Empty<(string, string, string, string?)>(), Array.Empty<(string, string, string?)>()));
+        }
+
+        [Fact]
+        public void RemoveLineSegment_YönVerilirse_SadeceOYönKapanır()
+        {
+            var g = BusGraph();
+
+            g.RemoveLineSegment("98E", "Q", "S", toward: "S");   // S yönünde Q–S arası güzergâh dışı
+
+            Assert.DoesNotContain(g.GetNeighbors("Q"), c => c.Line == "98E" && c.To == "R");
+            Assert.DoesNotContain(g.GetNeighbors("R"), c => c.Line == "98E" && c.To == "S");
+            Assert.Contains(g.GetNeighbors("S"), c => c.Line == "98E" && c.To == "R");   // ters yön çalışıyor
+            Assert.Contains(g.GetNeighbors("R"), c => c.Line == "98E" && c.To == "Q");
+            Assert.Null(Dijkstra.FindFastest(g.WithClosures(new[] { "M9" }, Array.Empty<string>()), "P", "S"));
+            Assert.NotNull(Dijkstra.FindFastest(g, "S", "P"));
+            Assert.Equal(4, g.ConnectionCount);   // tek yönü kalan bağlantılar hâlâ var
+        }
+
+        [Fact]
+        public void CloseLineAt_YönVerilirse_SadeceOYöndekiSeferlerUğramaz()
+        {
+            var g = BusGraph();
+
+            g.CloseLineAt("98E", "R", toward: "P");   // P yönündeki seferler R'ye uğramıyor
+
+            Assert.DoesNotContain(g.GetNeighbors("S"), c => c.Line == "98E" && c.To == "R");   // P yönünde R'ye varılamaz
+            Assert.DoesNotContain(g.GetNeighbors("R"), c => c.Line == "98E" && c.To == "Q");   // P yönünde R'den binilemez
+            Assert.Contains(g.GetNeighbors("Q"), c => c.Line == "98E" && c.To == "R");         // S yönü uğruyor
+            Assert.Contains(g.GetNeighbors("R"), c => c.Line == "98E" && c.To == "S");
         }
     }
 
@@ -94,7 +125,7 @@ namespace CreateMyRoute.Tests
         {
             var effects = Service(TestData.RealGraph).Analyze(Marathon);
 
-            Assert.Equal(new[] { ("34", "Zincirlikuyu", "Söğütlüçeşme") }, effects.Segments);
+            Assert.Equal(new[] { ("34", "Zincirlikuyu", "Söğütlüçeşme", (string?)null) }, effects.Segments);   // yön yok: iki yön
             Assert.Empty(effects.Lines);   // "hizmet verecektir" cümlesi hattı kapatmaz
 
             var closed = TestData.RealGraph.WithLineClosures(effects.Segments, effects.Stops);
@@ -119,10 +150,54 @@ namespace CreateMyRoute.Tests
                 "16D HATTI Cemil Topuzlu Caddesi'nin kapatılması nedeniyle hattımız alternatif güzergâh üzerinden hizmet verecektir. " +
                 "Bezmialem Dragos Hastanesi durağı hizmet dışı kalacaktır.");
 
-            Assert.Equal(new[] { ("98E", "Talatpaşa Bulvarı", "İncirli (E-5)") }, detour.Segments);
-            Assert.Equal(new[] { ("16D", "Bezmialem Dragos Hastanesi") }, skip.Stops);
+            Assert.Equal(new[] { ("98E", "Talatpaşa Bulvarı", "İncirli (E-5)", (string?)null) }, detour.Segments);   // "Bakırköy" bu grafta yok
+            Assert.Equal(new[] { ("16D", "Bezmialem Dragos Hastanesi", (string?)null) }, skip.Stops);
             Assert.Empty(detour.Lines);
             Assert.Empty(skip.Lines);
+        }
+
+        [Fact]
+        public void YönBelirtilmiş_GüzergahDışı_SadeceOYönKapanır()
+        {
+            var g = new Graph();
+            foreach (var s in new[] { "Avcılar", "Talatpaşa Bulvarı", "Ara", "İncirli (E-5)", "Bakırköy" })
+                g.AddStop(s);
+            TestData.Add(g, "Avcılar", "Talatpaşa Bulvarı", "Otobüs", "98E", 2);
+            TestData.Add(g, "Talatpaşa Bulvarı", "Ara", "Otobüs", "98E", 2);
+            TestData.Add(g, "Ara", "İncirli (E-5)", "Otobüs", "98E", 2);
+            TestData.Add(g, "İncirli (E-5)", "Bakırköy", "Otobüs", "98E", 2);
+
+            // Gerçek duyuru (İETT 3346, Ekim 2026)
+            var effects = Service(g).Analyze(
+                "98E\nBakırköy yönünde Talatpaşa Bulvarı durağından güzergâh dışına çıkılarak dönüş yönündeki İncirli (E-5) durağından güzergâha girilecektir.");
+
+            Assert.Equal(new[] { ("98E", "Talatpaşa Bulvarı", "İncirli (E-5)", (string?)"Bakırköy") }, effects.Segments);
+            Assert.Contains("98E: Talatpaşa Bulvarı – İncirli (E-5) arası güzergâh dışı (Bakırköy yönünde)", effects.Applied);
+
+            var closed = g.WithLineClosures(effects.Segments, effects.Stops);
+            Assert.DoesNotContain(closed.GetNeighbors("Talatpaşa Bulvarı"), c => c.To == "Ara");   // Bakırköy yönü
+            Assert.Contains(closed.GetNeighbors("Ara"), c => c.To == "Talatpaşa Bulvarı");         // Avcılar yönü çalışıyor
+        }
+
+        [Fact]
+        public void Yön_ÖncekiCümledenTaşınır_GidişDönüşİkiYönüKapatır()
+        {
+            var g = new Graph();
+            foreach (var s in new[] { "Beylikdüzü", "Bağlar Caddesi", "Haramidere" })
+                g.AddStop(s);
+            TestData.Add(g, "Beylikdüzü", "Bağlar Caddesi", "Otobüs", "BM6", 2);
+            TestData.Add(g, "Bağlar Caddesi", "Haramidere", "Otobüs", "BM6", 2);
+
+            // İETT 3325 / 3304 (Eylül 2026) biçiminde: yön başlık cümlesinde, uğranmayan durak sonraki satırda
+            var carried = Service(g).Analyze("BM6 hattımızda kalıcı güzergâh değişikliği yapılmıştır.\nBu kapsamda hattımız Haramidere yönünde;\nBağlar Caddesi durağına uğramayacaktır.");
+            // İETT 3344 biçiminde: "Gidiş yönünde" bir durak değil
+            var both = Service(g).Analyze("BM6 hattımızda gidiş yönünde Bağlar Caddesi durağına uğranılmayacak.");
+            // İETT 3341 (Ekim 2026) biçiminde: yön cümlenin ortasında, sonraki cümleye taşınmaz
+            var notCarried = Service(g).Analyze("BM6 hattımız alternatif güzergâhtan Haramidere yönündeki güzergâhına bağlanacaktır. Bağlar Caddesi durağı hizmet dışı kalacaktır.");
+
+            Assert.Equal(new[] { ("BM6", "Bağlar Caddesi", (string?)"Haramidere") }, carried.Stops);
+            Assert.Equal(new[] { ("BM6", "Bağlar Caddesi", (string?)null) }, both.Stops);
+            Assert.Equal(new[] { ("BM6", "Bağlar Caddesi", (string?)null) }, notCarried.Stops);
         }
 
         [Fact]
@@ -143,7 +218,8 @@ namespace CreateMyRoute.Tests
                 "durakları geçici olarak hizmet veremeyecektir. Çalışmalar süresince ilgili hatlarda geçici güzergâh değişikliği uygulanacaktır.");
 
             Assert.Empty(effects.Lines);   // önceden 300 hattının tamamı kapanıyordu
-            Assert.Equal(new[] { ("300", "Bizimköy"), ("300", "Hamitbey (123)"), ("300", "Yalıkent") }, effects.Stops);
+            // "Avcılar yönündeki güzergâhlarında": Avcılar hattın durağı, kapanış sadece Avcılar yönünde
+            Assert.Equal(new[] { ("300", "Bizimköy", (string?)"Avcılar"), ("300", "Hamitbey (123)", (string?)"Avcılar"), ("300", "Yalıkent", (string?)"Avcılar") }, effects.Stops);
         }
 
         [Fact]
@@ -209,7 +285,7 @@ namespace CreateMyRoute.Tests
             var ongoing = service.Evaluate(new[] { Temporary(1, new DateTime(2026, 10, 20)) }, now);
             var notice = Assert.Single(ongoing.Notices);
             Assert.Equal(new DateTime(2026, 10, 20), notice.Since);   // 1,5 ay önce yayımlandı ama hâlâ geçerli
-            Assert.Equal(new[] { ("34", "Zincirlikuyu", "Söğütlüçeşme") }, ongoing.ClosedSegments);
+            Assert.Equal(new[] { ("34", "Zincirlikuyu", "Söğütlüçeşme", (string?)null) }, ongoing.ClosedSegments);
 
             var ended = service.Evaluate(new[] { Temporary(1, new DateTime(2026, 10, 20)), Returned(2, new DateTime(2026, 11, 1)) }, now);
             Assert.Empty(ended.ClosedSegments);

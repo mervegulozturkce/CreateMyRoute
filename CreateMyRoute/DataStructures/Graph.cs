@@ -5,7 +5,7 @@
 //   - Okuma: HasStop, GetNeighbors, GetLines, CountLineLinks
 //   - Hat süresi: SetLineDuration (açıklanmış süreler, Marmaray)
 //   - Kapanışlar (dinamik kenar kaldırma): WithClosures, RemoveLine, RemoveVehicle, CloseStop
-//   - Hat parçası kapanışları (İETT): WithLineClosures, RemoveLineSegment, CloseLineAt, RemoveLink
+//   - Hat parçası kapanışları (İETT): WithLineClosures, RemoveLineSegment, CloseLineAt, RemoveLink (iki yön ya da duyurudaki yön), LineDistances
 //   - Tarife günü: WithoutLinks (bugün seferi olmayan otobüs bağlantıları tek geçişte çıkarılır)
 //   - Canlı trafik: WithTraffic (karayolu sürelerini trafiğe göre uzatır / kısaltır)
 //   - Clone: aramaya özel kopya (ortak graf bozulmasın)
@@ -106,18 +106,19 @@ namespace CreateMyRoute.DataStructures
 
         // Hat parçası kapanışları uygulanmış graf (İETT duyuruları). Yoksa grafın kendisi döner.
         // segments: hat bu iki durak arasında çalışmıyor; lineStops: hat bu durağa uğramıyor.
+        // Toward: kapanış sadece hattın bu durağa giden yönünde ("Bakırköy yönünde"); null ise iki yönde.
         // Zaman: O(V + E) kopya + her kapanış için O(V + E)
-        public Graph WithLineClosures(IEnumerable<(string Line, string From, string To)> segments,
-                                      IEnumerable<(string Line, string Stop)> lineStops)
+        public Graph WithLineClosures(IEnumerable<(string Line, string From, string To, string? Toward)> segments,
+                                      IEnumerable<(string Line, string Stop, string? Toward)> lineStops)
         {
             if (!segments.Any() && !lineStops.Any())
                 return this;
 
             var copy = Clone();
-            foreach (var (line, from, to) in segments)
-                copy.RemoveLineSegment(line, from, to);
-            foreach (var (line, stop) in lineStops)
-                copy.CloseLineAt(line, stop);
+            foreach (var (line, from, to, toward) in segments)
+                copy.RemoveLineSegment(line, from, to, toward);
+            foreach (var (line, stop, toward) in lineStops)
+                copy.CloseLineAt(line, stop, toward);
             return copy;
         }
 
@@ -205,7 +206,8 @@ namespace CreateMyRoute.DataStructures
         // Hattın iki durak arasındaki parçası kapalı ("Zincirlikuyu – Söğütlüçeşme arasında hizmet veremeyecek").
         // Hattın kendi bağlantıları üzerinde BFS ile from'dan to'ya giden yol bulunur, yoldaki bağlantılar silinir.
         // Hattın geri kalanı çalışmaya devam eder. Yol yoksa (durak o hatta değil) hiçbir şey değişmez. O(V + E)
-        public bool RemoveLineSegment(string line, string from, string to)
+        // toward verilirse sadece hattın o durağa giden yönündeki bağlantılar silinir (ters yön çalışır).
+        public bool RemoveLineSegment(string line, string from, string to, string? toward = null)
         {
             if (from == to || !HasStop(from) || !HasStop(to))
                 return false;
@@ -223,20 +225,23 @@ namespace CreateMyRoute.DataStructures
             if (!previous.ContainsKey(to))
                 return false;
 
+            var distance = toward == null ? null : LineDistances(line, toward);
             for (string stop = to; stop != from; stop = previous[stop])
-                RemoveLink(line, previous[stop], stop);
+                RemoveLink(line, previous[stop], stop, distance);
             return true;
         }
 
         // Hat bu durağa uğramıyor: hattın bu duraktaki bağlantıları silinir, diğer hatlar durmaya devam eder.
         // CloseStop'tan farkı: komşular birbirine bağlanmaz, çünkü otobüs başka yoldan gider ve o yolun süresi bilinmiyor
-        // (tahmin edilmez). O(d), d = durağın bağlantı sayısı
-        public void CloseLineAt(string line, string stop)
+        // (tahmin edilmez). O(d), d = durağın bağlantı sayısı; toward verilirse + O(V + E) (hattın yönü)
+        // toward verilirse sadece hattın o durağa giden yönündeki seferler bu durağa uğramaz.
+        public void CloseLineAt(string line, string stop, string? toward = null)
         {
             if (!_adjacency.TryGetValue(stop, out var list))
                 return;
+            var distance = toward == null ? null : LineDistances(line, toward);
             foreach (var c in list.Where(c => c.Line == line).ToList())
-                RemoveLink(line, stop, c.To);
+                RemoveLink(line, stop, c.To, distance);
         }
 
         // Durak kapalı: araçlar durmadan geçer. O(d²), d = durağın bağlantı sayısı
@@ -276,12 +281,42 @@ namespace CreateMyRoute.DataStructures
             }
         }
 
-        // a ile b arasındaki hat bağlantısını iki yönde de siler
-        private void RemoveLink(string line, string a, string b)
+        // a ile b arasındaki hat bağlantısını siler. distance null ise iki yönde de; değilse sadece hedefe yaklaşan yönde
+        // (hedefe uzaklığı azalan: a → b ya da b → a). Diğer yön kaldıysa bağlantı sayısı değişmez.
+        private void RemoveLink(string line, string a, string b, Dictionary<string, int>? distance = null)
         {
-            int removed = _adjacency[a].RemoveAll(c => c.To == b && c.Line == line);
-            _adjacency[b].RemoveAll(c => c.To == a && c.Line == line);
-            ConnectionCount -= removed;
+            if (distance == null)
+            {
+                int ab = _adjacency[a].RemoveAll(c => c.To == b && c.Line == line);
+                int ba = _adjacency[b].RemoveAll(c => c.To == a && c.Line == line);
+                ConnectionCount -= Math.Max(ab, ba);   // bir yönü önceden silinmiş olabilir
+                return;
+            }
+            if (!distance.TryGetValue(a, out int da) || !distance.TryGetValue(b, out int db) || da == db)
+                return;   // yönü belli değil (hedef bu parçanın ötesinde değil): dokunulmaz
+            var (from, to) = db < da ? (a, b) : (b, a);
+            if (_adjacency[from].RemoveAll(c => c.To == to && c.Line == line) > 0 &&
+                !_adjacency[to].Any(c => c.To == from && c.Line == line))
+                ConnectionCount--;
+        }
+
+        // Hattın bağlantıları üzerinde target'a uzaklık (durak sayısı): BFS. Yön bulmak için (hedefe yaklaşan bağlantı). O(V + E)
+        private Dictionary<string, int> LineDistances(string line, string target)
+        {
+            var distance = new Dictionary<string, int>();
+            if (!HasStop(target))
+                return distance;
+            distance[target] = 0;
+            var queue = new Queue<string>();
+            queue.Enqueue(target);
+            while (queue.Count > 0)
+            {
+                string stop = queue.Dequeue();
+                foreach (var c in _adjacency[stop])
+                    if (c.Line == line && distance.TryAdd(c.To, distance[stop] + 1))
+                        queue.Enqueue(c.To);
+            }
+            return distance;
         }
     }
 }
