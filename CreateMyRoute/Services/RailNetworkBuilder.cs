@@ -3,6 +3,7 @@
 // İçindekiler:
 //   - RailUpdate: uygulanan hatlar, yeni duraklar, konumu bulunamayan istasyonlar, durakların konumları
 //   - Apply: eski hat bağlantıları silinir, resmî istasyonlar ve ortalama sürelerle yeniden eklenir
+//   - AddTrains: işletme saatleri ve sefer sıklığından trenlerin istasyonlardan geçiş saatleri (durakta bekleme)
 //   - Locate: Metro İstanbul'daki istasyon adının İBB verisindeki konumu
 //   - OldNames: resmî istasyon adının grafımızdaki (CSV) durak adı, hat içinde bire bir
 //   - StopNames: aynı adlı istasyonlar ancak birbirine yakınsa aynı durak olur
@@ -24,9 +25,11 @@ namespace CreateMyRoute.Services
 {
     // Unlocated: konumu İBB verisinde bulunamayan istasyonlar ("M1A Atatürk Havalimanı"); bunlar sadece adla eşleştirilir.
     // Locations: graftaki durak adı → İBB konumu (değişmeyen Marmaray / F2 durakları dahil); otobüs duraklarını bağlamak için
-    public record RailUpdate(List<MetroLine> Lines, List<string> NewStops, List<string> Unlocated, Dictionary<string, StationPoint> Locations)
+    // Departures: tarife günü → trenlerin istasyonlardan geçiş saatleri (sefer sıklığından; işletmesi yazmayan hat yok)
+    public record RailUpdate(List<MetroLine> Lines, List<string> NewStops, List<string> Unlocated, Dictionary<string, StationPoint> Locations,
+                             Dictionary<ServiceDay, Timetable> Departures)
     {
-        public static readonly RailUpdate None = new(new(), new(), new(), new());
+        public static readonly RailUpdate None = new(new(), new(), new(), new(), new());
     }
 
     public static class RailNetworkBuilder
@@ -65,6 +68,7 @@ namespace CreateMyRoute.Services
             foreach (var code in codes)
                 graph.RemoveLine(code);
             var newStops = new List<string>();
+            var departures = Enum.GetValues<ServiceDay>().ToDictionary(day => day, _ => new Timetable());
             foreach (var line in lines)
             {
                 var stops = line.Stations.Select(s => names[(line.Code, s)]).ToList();
@@ -79,13 +83,40 @@ namespace CreateMyRoute.Services
                         From = stops[i], To = stops[i + 1], Vehicle = line.Vehicle, Line = line.Code,
                         DurationSec = Connection.Seconds(line.MinutesOf(i))
                     });
+                AddTrains(departures, line, stops);
             }
 
             var unlocated = lines.SelectMany(l => l.Stations.Where(s => !located.ContainsKey((l.Code, s))).Select(s => $"{l.Code} {s}")).ToList();
             var locations = new Dictionary<string, StationPoint>(anchors);
             foreach (var (key, point) in located)
                 locations.TryAdd(names[key], point);
-            return new RailUpdate(lines.ToList(), newStops, unlocated, locations);
+            return new RailUpdate(lines.ToList(), newStops, unlocated, locations, departures);
+        }
+
+        // Raylıda sefer saatleri yayımlanmıyor. Metro İstanbul'un yazdığı işletme saatleri ve sefer sıklığından:
+        // her iki uçtan ilk tren açılışta, sonra her sıklıkta bir tren kalkar, son tren kapanışta ya da hemen öncesinde.
+        // Tren bir istasyona kalkış + o istasyona kadarki yol süresinde gelir (yol süresi grafa eklenenle aynı).
+        // Kullanıcının kararı (Aralık 2026). Sıklık çoğu hatta pik saat için yazılı: pik dışında bekleme daha uzun olabilir.
+        internal static void AddTrains(Dictionary<ServiceDay, Timetable> departures, MetroLine line, List<string> stops)
+        {
+            if (line.Service is not MetroService service)
+                return;
+            var forward = Enumerable.Range(0, stops.Count - 1).Select(i => Connection.Seconds(line.MinutesOf(i))).ToList();
+            foreach (var (day, (open, close)) in service.Hours)
+                foreach (bool reverse in new[] { false, true })
+                {
+                    var order = reverse ? Enumerable.Reverse(stops).ToList() : stops;
+                    var times = reverse ? Enumerable.Reverse(forward).ToList() : forward;
+                    for (int start = open; start <= close; start += service.HeadwaySec)
+                    {
+                        int at = start;
+                        for (int i = 0; i + 1 < order.Count; i++)
+                        {
+                            departures[day].Add(line.Code, order[i], order[i + 1], at);
+                            at += times[i];
+                        }
+                    }
+                }
         }
 
         // Metro İstanbul'daki istasyon adlarının İBB konumları. Sırayla (her İBB noktası bir kez kullanılır):

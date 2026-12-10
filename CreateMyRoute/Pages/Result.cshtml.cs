@@ -28,6 +28,7 @@ namespace CreateMyRoute.Pages
         FerryTimetableService ferryTimetable,
         IettStatusService iettStatus,
         IettGtfsService iettGtfs,
+        MetroLinesService metroLines,
         HolidayService holidayService,
         TrafficService trafficService) : PageModel
     {
@@ -90,7 +91,10 @@ namespace CreateMyRoute.Pages
 
         public bool HasClosures => Metro.HasClosures || Ferry.ClosedLines.Count > 0 || Iett.HasClosures;
 
-        // Otobüs ve vapur sefer saatleri (bugünün ve gece yarısını geçen seferler için dünün tarifesi)
+        // Raylı hatların işletme saatleri ve sefer sıklığı (ekranda bekleme notu)
+        public IReadOnlyDictionary<string, MetroService> RailServices => metroLines.Services;
+
+        // Otobüs, vapur ve raylı sefer saatleri (bugünün ve gece yarısını geçen seferler için dünün tarifesi)
         private DepartureBoard _departures = DepartureBoard.Empty;
 
         private int StartClock => DepartureBoard.ClockOf(DepartAt);
@@ -191,11 +195,16 @@ namespace CreateMyRoute.Pages
             BusDay = ServiceCalendar.Bus(today, Iett.AnnouncedDays);
             FerryDay = ServiceCalendar.Ferry(today, holidayList);
             _departures = new DepartureBoard(
-                today: new[] { iettGtfs.Departures.GetValueOrDefault(BusDay.Day), ferryTimetable.Departures.GetValueOrDefault(FerryDay.Day) },
+                today: new[]
+                {
+                    iettGtfs.Departures.GetValueOrDefault(BusDay.Day), ferryTimetable.Departures.GetValueOrDefault(FerryDay.Day),
+                    metroLines.Departures.GetValueOrDefault(ServiceCalendar.Normal(today))
+                },
                 yesterday: new[]
                 {
                     iettGtfs.Departures.GetValueOrDefault(ServiceCalendar.Bus(yesterday, Iett.AnnouncedDays).Day),
-                    ferryTimetable.Departures.GetValueOrDefault(ServiceCalendar.Ferry(yesterday, holidayList).Day)
+                    ferryTimetable.Departures.GetValueOrDefault(ServiceCalendar.Ferry(yesterday, holidayList).Day),
+                    metroLines.Departures.GetValueOrDefault(ServiceCalendar.Normal(yesterday))
                 });
         }
 

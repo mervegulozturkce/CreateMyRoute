@@ -56,7 +56,14 @@ builder.Services.AddSingleton(sp =>
             string.Join(", ", rail.Lines.Select(l => l.Code)), rail.NewStops.Count);
         if (rail.Unlocated.Count > 0)
             log.LogInformation("İBB verisinde konumu bulunamayan, sadece adla eşleşen istasyonlar: {Stations}", string.Join(", ", rail.Unlocated));
+        var noService = rail.Lines.Where(l => l.Service == null).Select(l => l.Code).ToList();
+        log.LogInformation("Raylıda durakta bekleme sefer sıklığından: {Lines}; sayfasında işletme saati / sıklık olmayan (bekleme bilinmiyor): {Missing}",
+            string.Join(", ", rail.Lines.Where(l => l.Service != null).Select(l => $"{l.Code} {l.Service!.HeadwayText}")),
+            noService.Count > 0 ? string.Join(", ", noService) : "yok");
     }
+    var metroLines = sp.GetRequiredService<MetroLinesService>();
+    metroLines.Departures = rail.Departures;
+    metroLines.Services = rail.Lines.Where(l => l.Service != null).ToDictionary(l => l.Code, l => l.Service!);
 
     // Vapur: Şehir Hatları'nın resmî tarifesi (günde bir). Tarifede süresi olmayan eski hatlar eski süresiyle kalır
     // (ekranda "doğrulanmadı"); aynı adlı raylı istasyondan uzak iskele "X İskelesi" adını alır.

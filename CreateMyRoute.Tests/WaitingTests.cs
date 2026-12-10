@@ -218,5 +218,66 @@ namespace CreateMyRoute.Tests
             Assert.All(line.Departures!, d => Assert.Equal(new[] { ServiceDay.Weekday }, d.Days));
             Assert.Equal(20 * 60, line.Segments.Single(s => s.From == "Kadıköy").Seconds);   // süreler değişmedi
         }
+
+        // Metro İstanbul hat sayfalarındaki "İşletme Bilgileri" metinleri (Aralık 2026, sitede yazıldığı gibi)
+        [Theory]
+        [InlineData("Sefer Süresi: 52 Dakika (Tek Yönde) İşletme Saatleri: 06.00 - 00.00 Günlük Yolcu Sayısı: 300.000 Günlük Sefer Sayısı: 386 (Tek Yönde) Sefer Sıklığı: 5 Dakika (Pik Saatte)",
+                    300, "5 dk (Pik Saatte)")]
+        [InlineData("Sefer Süresi: 32 Dakika (Tek Yönde) İşletme Saatleri: 06.00 - 00.00 Günlük Sefer Sayısı: 219 (Tek Yönde) Sefer Sıklığı: Yenikapı - Hacıosman Arası 3 dk. 55 sn. Sefer Sıklığı: Sanayi Mahallesi - Seyrantepe Arası 8,5 dk. (Gün boyu)",
+                    235, "Yenikapı - Hacıosman Arası 3 dk 55 sn")]
+        [InlineData("Sefer Süresi: 26 Dk. tek yönde İşletme Saatleri: 06.00 - 00.00 Günlük Yolcu Sayısı: 85.000 Sefer Sıklığı: 7 Daika Günlük Sefer Sayısı: 240 (Çift Yönde)",
+                    420, "7 dk")]
+        [InlineData("Sefer Süresi: 26 dakika tek yön İşletme Saatleri: 06.00 - 24.00 Sefer Sıklığı (pik saatte): 9 dakika", 540, "9 dk")]
+        public void MetroParseService_HeadwayAndDailyHours(string text, int headway, string headwayText)
+        {
+            var s = MetroLinesService.ParseService(text)!;
+
+            Assert.Equal(headway, s.HeadwaySec);
+            Assert.Equal(headwayText, s.HeadwayText);
+            Assert.All(Enum.GetValues<ServiceDay>(), day => Assert.Equal((At(6, 0), DepartureBoard.Day), s.Hours[day]));
+        }
+
+        [Fact]
+        public void MetroParseService_DaySpecificHours()
+        {
+            var t3 = MetroLinesService.ParseService("Sefer Süresi: 20 Dakika İşletme Saatleri: Hafta İçi : 06.55 – 21.00 Cumartesi : 08.30 – 21.00 Pazar: 10:00 – 20:00 Günlük Yolcu Sayısı: 4.000 Günlük Sefer Sayısı: 81 Sefer Sıklığı: 10 Dakika (Pik Saatte)")!;
+            Assert.Equal((At(6, 55), At(21, 0)), t3.Hours[ServiceDay.Weekday]);
+            Assert.Equal((At(8, 30), At(21, 0)), t3.Hours[ServiceDay.Saturday]);
+            Assert.Equal((At(10, 0), At(20, 0)), t3.Hours[ServiceDay.Sunday]);
+
+            // M5: cuma 06.00'dan pazar 00.00'a kesintisiz (gece metrosu) → cumartesi bütün gün; pazar yazmıyor → hafta içi saatleri
+            var m5 = MetroLinesService.ParseService("Sefer Süresi: 50 dakika (tek yönde) Hafta İçi İşletme Saatleri: 06.00-24.00 Hafta Sonu İşletme Saatleri: Gece Metrosu uygulaması kapsamında, cuma günü 06.00 ile pazar günü 00.00 arasında kesintisiz 66 saat hizmet verilmektedir. Günlük Yolcu Sayısı: 375.000 Günlük Sefer Sayısı: 354 (çift yönde) Sefer Sıklığı: 5 Dakika (Pik Saatte)")!;
+            Assert.Equal((At(6, 0), DepartureBoard.Day), m5.Hours[ServiceDay.Weekday]);
+            Assert.Equal((0, DepartureBoard.Day), m5.Hours[ServiceDay.Saturday]);
+            Assert.Equal((At(6, 0), DepartureBoard.Day), m5.Hours[ServiceDay.Sunday]);
+
+            // Teleferik: yaz / kış saatleri, hangi ayların yaz olduğu yazmıyor → en geniş aralık
+            var tf1 = MetroLinesService.ParseService("Sefer Süresi: 3,5 Dk. İşletme Saatleri: Yaz Tarifesi: 08:00 - 20:00 Kış Tarifesi: 08:00 - 19:00 * İstasyonların işletmeye açılış ve kapanış saatleridir. Günlük Yolcu Sayısı: 1.000 Günlük Sefer Sayısı: 90 Sefer Sıklığı: 5 Dk. (Pik Saatte)")!;
+            Assert.Equal((At(8, 0), At(20, 0)), tf1.Hours[ServiceDay.Weekday]);
+
+            // F4: işletme saati ve sıklık yok
+            Assert.Null(MetroLinesService.ParseService("Sefer Süresi: 2,5 Dk Günlük Yolcu Sayısı: 3.000 Entegrasyon ..."));
+        }
+
+        [Fact]
+        public void AddTrains_BothDirectionsFromOpeningEveryHeadway()
+        {
+            // A ─2 dk─ B ─3 dk─ C; 06.00–06.10 arası 5 dakikada bir
+            var line = new MetroLine("M9", "Metro", new() { "A", "B", "C" }, 5)
+            {
+                Segments = new[] { 2.0, 3.0 },
+                Service = new MetroService(300, "5 dk",
+                    Enum.GetValues<ServiceDay>().ToDictionary(d => d, _ => (At(6, 0), At(6, 10))))
+            };
+            var departures = Enum.GetValues<ServiceDay>().ToDictionary(day => day, _ => new Timetable());
+
+            RailNetworkBuilder.AddTrains(departures, line, new() { "A", "B", "C" });
+            var t = departures[ServiceDay.Weekday];
+
+            Assert.Equal(At(6, 2), t.Next("M9", "B", "C", At(6, 1)));     // A'dan 06.00 treni B'ye 06.02'de
+            Assert.Equal(At(6, 7), t.Next("M9", "B", "C", At(6, 3)));     // sonraki 06.05 treni
+            Assert.Equal(At(6, 3), t.Next("M9", "B", "A", At(6, 1)));     // C'den 06.00 treni B'ye 3 dk sonra
+            Assert.Null(t.Next("M9", "A", "B", At(6, 11)));              // 06.10'dan sonra tren yok
+        }
     }
 }

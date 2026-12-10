@@ -55,7 +55,8 @@
 |---|---|
 | Otobüs, metrobüs | İETT GTFS sefer saatleri. Resmî veride her seferin yalnızca ilk duraktan kalkışı ve son durağa varışı var, ara durakların saati yok. Ara durağa geliş = kalkış + o seferin kendi süresi ÷ durak arası sayısı × durak sırası (sabah 40 dk süren seferle akşam 80 dk süren sefer ara duraklara farklı saatlerde gelir). Formülle hesaplandığı ekranda yazılı |
 | Vapur | Şehir Hatları tarifesinde her iskeleden kalkış saati (doğrudan resmî) |
-| Metro, Marmaray, tramvay, füniküler, teleferik, minibüs, dolmuş | Sefer saatleri yayımlanmıyor: bekleme bilinmiyor, süreye eklenmez, ekranda "bekleme bilinmiyor" yazar |
+| Metro, tramvay, füniküler, teleferik | Sefer saatleri yayımlanmıyor. Metro İstanbul'un hat sayfasındaki işletme saatleri ve sefer sıklığından ("06.00 - 00.00", "5 Dakika (Pik Saatte)"): her iki uçtan ilk tren açılışta, sonra bu aralıkla kalkıyor sayılır; istasyona geliş = kalkış + yol süresi. Sıklık çoğu hatta pik saat için yazılı, pik dışında bekleme daha uzun olabilir (ekranda yazılı). İşletme saati dışında hat kullanılmaz (gece metro yok). Güne özel saatler okunur (T3; M5'in hafta sonu kesintisiz gece metrosu); teleferikte yaz / kış ayları yazmadığı için en geniş aralık alınır |
+| M11, F4, Marmaray, minibüs, dolmuş | Sefer saati ya da sıklığı yok (M11 ve F4'ün sayfasında yazmıyor; Marmaray'ın resmî sitesi sertifika hatası yüzünden okunamıyor): bekleme bilinmiyor, süreye eklenmez, ekranda "bekleme bilinmiyor" yazar |
 
 Gece yarısını geçen seferler için dünün tarifesine de bakılır (dünün 24:20'si bugünün 00:20'si). Aktarmadaki yürüme süresi zaten ayrı bir adım (OpenRouteService). Eskiden her aktarmaya eklenen sabit 5 dk kaldırıldı; "az aktarmalı" rotaları bulmak için kullanılan 20 / 60 dk'lık aktarma cezaları yalnızca seçim içindir, ekrandaki süreye eklenmez.
 
@@ -78,7 +79,7 @@ Vapur tarifesinde bilinen sınırlar: gece seferleri (tarifedeki "GECELER" tablo
 | `Data/` | Başlangıç grafı (`duraklar.csv`, `baglantilar.csv`; açılışta resmî verilerle güncellenir), `yerler.csv`, `semtler.csv` |
 | `App_Data/` | İndirilen veriler ve OpenRouteService önbelleği (git'e gönderilmez) |
 | `tools/CreateMyRoute.DataGen/` | Başlangıç CSV'lerini üreten program |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 227 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 233 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -119,7 +120,7 @@ Yürüme ve minibüs / dolmuş süreleri: © openrouteservice.org by HeiGIT, har
 | Merge sort | `Algorithms/Sorting.cs` | Rotaları ölçüte göre sıralamak (kararlı olduğu için) |
 | Quick sort | `Algorithms/Sorting.cs` | Durak adlarını alfabetik sıralamak |
 | Binary search | `Algorithms/Searching.cs` | Yazılan adı gerçek durak adına çevirmek (`StopIndex`); `LowerBound` ile durağa gelen ilk aracı bulmak (`Timetable`) |
-| Sefer saatleri tablosu | `DataStructures/Timetable.cs`, `Services/DepartureBoard.cs` | (hat, durak, sonraki durak) → sıralı geçiş saatleri; durakta bekleme |
+| Sefer saatleri tablosu | `DataStructures/Timetable.cs`, `Services/DepartureBoard.cs` | (hat, durak, sonraki durak) → sıralı geçiş saatleri; durakta bekleme (otobüs: `BusNetworkBuilder`, vapur: `FerryNetworkBuilder`, raylı: `RailNetworkBuilder.AddTrains`) |
 | Stack | `DataStructures/MyStack.cs` | Rotayı sondan başa toplayıp düzeltmek (`PathBuilder`), geri al / yinele (`SearchHistory`) |
 | Queue | `DataStructures/MyQueue.cs` | BFS ve 0-1 BFS (iki kuyruk: bu tur / sonraki tur) |
 | Öncelik kuyruğu | `DataStructures/MinHeap.cs` | Dijkstra |
@@ -203,6 +204,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 | Durağa gelen ilk araç | `Searching.LowerBound`, `Timetable.Next`, `DepartureBoard.Board` | O(log s), s = o bağlantıdan geçen sefer sayısı | O(1) |
 | Geçiş saatlerini kurma | `BusNetworkBuilder.AddPasses` | O(sefer × durak); ilk aramada bir kez sıralama O(n log n) | O(sefer × durak) (hafta içi ~2,3 milyon geçiş) |
 | Rotanın beklemeleri | `RouteResult.Schedule` | O(p log s) | O(p) |
+| Trenlerin geçiş saatleri | `RailNetworkBuilder.AddTrains` | O(gün × 2 yön × sefer × istasyon) | aynı |
 | Gezi sırası (dal ve sınır) | `BestOrder.Find` | En kötü O(k! · k), k ≤ 5 | O(k) |
 | Rota seçenekleri | `RoutePlanner.Plan` | 6 Dijkstra + 2 BFS (paralel) + en fazla 4 Dijkstra (alternatif) → O(T log T) | O(T) |
 | Gezi yeri önerisi | `TourPlanner.FindCandidates` | 2 × `AllTimesFrom` + sıralama → O(T log T) | O(T) |
@@ -233,7 +235,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **227 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **233 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests
@@ -254,7 +256,7 @@ dotnet test CreateMyRoute.Tests
 | `MinibusTests.cs` | İBB GeoJSON'undan hat ve durak; güzergâh üstündeki durakların sırası; ORS süresi olmayan parçanın eklenmemesi; minibüse trafiksiz süre katsayısı, otobüse tarife katsayısı |
 | `PierTests.cs` | İBB GeoJSON'undan iskele noktaları (işletme adının atılması, Şehir Hatları iskelesinin seçilmesi, arabalı vapur iskelelerinin alınmaması, "Eyüp" → "Eyüpsultan"), graftaki iskelelerle eşleşme |
 | `ServiceDayTests.cs` | Diyanet tablosundan resmî tatiller (yarım gün arefe, 1,5 günlük Cumhuriyet Bayramı); gerçek İETT bayram duyurularından tarih → tarife (bayram dışındaki günler dahil, gün adı tutmayan satır alınmaz, Ocak günü sonraki yıl); duyuru yoksa haftanın günü; vapurda tatil = pazar; İETT calendar dosyasından hattın günleri; o gün seferi olmayan bağlantıların grafdan çıkarılması |
-| `WaitingTests.cs` | `LowerBound`; sonraki sefer, yön ayrımı (karşı yöne giden araç sayılmaz); ara durağa geliş seferin kendi süresiyle (sabah / akşam farklı); bilinmeyen hat, seferi kalmamış hat, gece yarısını geçen sefer (dünün tarifesi); beklemenin Dijkstra'nın seçimini değiştirmesi; aktarmada yürüdükten sonra gelen ilk otobüs, aynı hatta devam edenin beklememesi; İETT seferlerinden ve vapur tarifesinden (gece yarısını geçen satır dahil) geçiş saatleri |
+| `WaitingTests.cs` | `LowerBound`; sonraki sefer, yön ayrımı (karşı yöne giden araç sayılmaz); ara durağa geliş seferin kendi süresiyle (sabah / akşam farklı); bilinmeyen hat, seferi kalmamış hat, gece yarısını geçen sefer (dünün tarifesi); beklemenin Dijkstra'nın seçimini değiştirmesi; aktarmada yürüdükten sonra gelen ilk otobüs, aynı hatta devam edenin beklememesi; İETT seferlerinden ve vapur tarifesinden (gece yarısını geçen satır dahil) geçiş saatleri; Metro İstanbul sayfasından sefer sıklığı ve işletme saatleri (sitedeki farklı yazımlar, güne özel saatler, M5 gece metrosu, yaz / kış), trenlerin iki yönde açılıştan itibaren geçiş saatleri |
 | `FerryTimetableTests.cs` | Şehir Hatları tarife sayfasından iskele arası süre (ortanca, uğranmayan iskele, parantezli saat, gece seferleri alınmaz); tablo başlığından günler; bugün çalışmayan hatlar; vapur bağlantılarının grafa uygulanması (tarifede olmayan hattın kalması, istasyondan uzak iskelenin ayrı durak olması, eski hatların silinmesi) |
 | `WalkingTests.cs` | Yakın durak çiftlerinin bulunması (ızgara hücre sınırında da); OpenRouteService sorgularının 3500 sınırına bölünmesi; eskimiş sürelerin en eskiden başlayarak yenilenmesi; 10 dk'yı aşan yürümenin eklenmemesi; art arda iki yürümenin olmaması, yürü-bin-yürü'nün olması |
 

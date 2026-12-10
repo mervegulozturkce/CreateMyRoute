@@ -62,9 +62,16 @@
                                     <strong>Aktarma: @Duration.Format(walkMin) yürüme + @Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme = @Duration.Format(walkMin + Connection.Minutes(boarding.WaitSec))</strong>
                                 }
                                 <br />
-                                @(leg.Vehicle == FerryNetworkBuilder.Vehicle
-                                    ? "ⓘ Şehir Hatları tarifesindeki iskeleden kalkış saati"
-                                    : "ⓘ İETT sefer saatinden hesaplandı: ilk duraktan kalkış + o seferin kendi süresi durak sayısına eşit bölünerek (resmî veride ara durak saati yok)")
+                                @if (Model.RailServices.TryGetValue(leg.Line, out var rail))
+                                {
+                                    <span>ⓘ Metro İstanbul'un yazdığı sefer sıklığından hesaplandı (@rail.HeadwayText): trenler işletme açılışından itibaren bu aralıkla kalkıyor sayıldı; sefer saatleri yayımlanmıyor, pik dışında bekleme daha uzun olabilir</span>
+                                }
+                                else
+                                {
+                                    @(leg.Vehicle == FerryNetworkBuilder.Vehicle
+                                        ? "ⓘ Şehir Hatları tarifesindeki iskeleden kalkış saati"
+                                        : "ⓘ İETT sefer saatinden hesaplandı: ilk duraktan kalkış + o seferin kendi süresi durak sayısına eşit bölünerek (resmî veride ara durak saati yok)")
+                                }
                             }
                             else
                             {
@@ -416,6 +423,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
 <p class="text-muted small">
     Süreler yaklaşıktır. Durakta bekleme, yola çıkış saati @Model.DepartAt.ToString("HH:mm") alınarak durağa gelen ilk araca göre:
     otobüs ve metrobüste İETT sefer saatleri (ara durağa geliş, seferin kendi süresi durak sayısına eşit bölünerek hesaplanır),
-    vapurda Şehir Hatları tarifesi. Metro, Marmaray, tramvay, minibüs gibi sefer saati yayımlanmayan hatlarda bekleme bilinmiyor, süreye eklenmedi.
+    vapurda Şehir Hatları tarifesi; metro, tramvay, füniküler ve teleferikte Metro İstanbul'un yazdığı işletme saatleri ve sefer sıklığı
+    (trenler açılıştan itibaren bu aralıkla kalkıyor sayılır). Marmaray, minibüs gibi sefer saati ya da sıklığı bulunamayan hatlarda bekleme bilinmiyor, süreye eklenmedi.
     Aktarmadaki yürüme süresi OpenRouteService'ten (gerçek yaya yolu).
 </p>
