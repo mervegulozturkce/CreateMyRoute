@@ -171,7 +171,7 @@ namespace CreateMyRoute.Algorithms
                     {
                         if (departures != null)
                         {
-                            var boarding = departures.Board(c, startClock + time);
+                            var boarding = departures.Board(c, startClock + time, transfer: line != "");
                             if (boarding.Kind == BoardingKind.NoService)
                                 return null;
                             t += boarding.WaitSec;

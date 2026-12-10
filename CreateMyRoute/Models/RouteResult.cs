@@ -114,7 +114,7 @@ namespace CreateMyRoute.Models
                 var s = Steps[i];
                 if (Boards(s, line, walked, i > 0 ? Steps[i - 1] : null))
                 {
-                    var boarding = departures.Board(s, startClock + time);
+                    var boarding = departures.Board(s, startClock + time, transfer: line != "");
                     if (boarding.Kind == BoardingKind.NoService)
                         return false;
                     Boardings[i] = boarding;

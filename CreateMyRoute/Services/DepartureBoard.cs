@@ -25,7 +25,7 @@ namespace CreateMyRoute.Services
     {
         public const int Day = 24 * 3600;
 
-        // Kullanıcının kararı (Aralık 2026): sefer saati / sıklığı yayımlanmayan hatlarda (dolmuş, minibüs, M11, F4)
+        // Kullanıcının kararı (Aralık 2026): sefer saati / sıklığı yayımlanmayan hatlarda (dolmuş, minibüs)
         // her binişe 10 dk tahmini bekleme eklenir (resmî değil; ekranda "tahmini" yazar). Eskiden 0 sayılıyordu: süre
         // iyimser çıkıyor, arama bu araçları "beklemesiz" sanıp gereksiz aktarma öneriyordu.
         public const int UnknownWaitMinutes = 10;

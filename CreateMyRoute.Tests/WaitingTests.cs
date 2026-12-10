@@ -146,6 +146,41 @@ namespace CreateMyRoute.Tests
         }
 
         [Fact]
+        public void F4_HoursFromMetroIstanbulAnnouncement()
+        {
+            var f4 = StatedTripTimes.WithStatedService(new MetroLine("F4", "Füniküler", new List<string> { "Aşiyan", "Hisarüstü" }, 2.5));
+            var m4 = new MetroLine("M4", "Metro", new List<string> { "A", "B" }, 2);
+
+            Assert.Equal(8 * 60, f4.Service!.HeadwaySec);
+            Assert.Equal((6 * 3600, 24 * 3600), f4.Service.Hours[ServiceDay.Sunday]);
+            Assert.Null(StatedTripTimes.WithStatedService(m4).Service);   // duyurusu olmayan hat değişmez
+        }
+
+        // S ─A (10 dk, 08:00)─ X ─B (5 dk; 08:11 ve 08:20)─ T. A X'e 08:10'da varır: 08:11'deki B'ye 1 dk kalır.
+        [Fact]
+        public void Transfer_NeedsAtLeastThreeMinutesToTheNextTimedVehicle()
+        {
+            var g = new Graph();
+            foreach (var s in new[] { "S", "X", "T" })
+                g.AddStop(s);
+            TestData.Add(g, "S", "X", "Otobüs", "A", 10);
+            TestData.Add(g, "X", "T", "Otobüs", "B", 5);
+            var t = new Timetable();
+            t.Add("A", "S", "X", At(8, 0));
+            t.Add("B", "X", "T", At(8, 11));
+            t.Add("B", "X", "T", At(8, 20));
+            var board = new DepartureBoard(new[] { t });
+
+            var route = Dijkstra.FindFastest(g, "S", "T", departures: board, startClock: At(8, 0))!;
+            route.Schedule(board, At(8, 0));
+
+            Assert.Equal(At(8, 20), route.Boardings[1].At);   // 08:11'deki B'ye 1 dk kalıyordu: pay 3 dk
+            Assert.Equal(10 * 60, route.Boardings[1].WaitSec);
+            Assert.Equal(25, route.EstimatedMinutes);
+            Assert.Equal(60, board.Board(g.GetNeighbors("X").First(c => c.To == "T"), At(8, 10)).WaitSec);   // ilk binişte pay yok
+        }
+
+        [Fact]
         public void Boards_UTurnOnTheSameLineIsANewBoarding()
         {
             var ab = new Connection { From = "A", To = "B", Line = "Marmaray", Vehicle = "Marmaray" };

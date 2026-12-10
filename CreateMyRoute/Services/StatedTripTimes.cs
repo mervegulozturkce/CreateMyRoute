@@ -8,6 +8,7 @@
 //   - Apply: Marmaray süresini hattın durak aralarına mesafeyle orantılı böler (konum yoksa eşit)
 //   - ServiceWindows: her Marmaray bağlantısına binilebilen saat aralığı (uçtan kalkış + trenin o durağa varış süresi)
 //   - M11: İBB istasyonları + bakanlığın bölüm süreleriyle M11 hattı
+//   - WithStatedService: hat sayfasında işletme saati / sıklık yazmayan hatta duyurulmuş değerler (F4, M11)
 // ============================================================
 // Marmaray ve M11'in sefer saatleri TCDD Taşımacılık'ın sisteminde, ama o sistem giriş istiyor; canlı okunamıyor.
 // Bu yüzden Ulaştırma Bakanlığı'nın açıkladığı süreler kullanılır (kullanıcının kararı, Aralık 2026: "bakanlık verisi
@@ -76,6 +77,20 @@ namespace CreateMyRoute.Services
         public const string HoursSource = "resmî değil: haberlerde Halkalı'dan ilk 05:58, son 23:28; Gebze'den ilk 06:05, son 23:20 " +
                                           "(Milliyet, Karar, BirGün, CNBCE); Marmaray'ın resmî sitesi sertifika hatası yüzünden okunamıyor";
 
+        // Metro İstanbul'un hat sayfasında işletme saati / sefer sıklığı yazmayan hatlar için duyurulmuş değerler.
+        // F4: Metro İstanbul'un açılış duyurusu (28 Ekim 2022): "06.00-00.00 saatleri arasında 8 dakika aralıklarla"
+        // (metro.istanbul duyurusu, Moovit'te alıntısı). Sonraki duyurular yalnızca özel gün uzatması / bakım kapanışı.
+        // M11: işletmecinin (TCDD) saatleri giriş isteyen sistemde. İstanbul Havalimanı'nın sitesi (istairport.com):
+        // 20 dk arayla, Havalimanı→Gayrettepe 06:00–00:00, Gayrettepe→Havalimanı 06:00–00:40; Halkalı kısmı için saat
+        // yok. Kullanıcının kararı (Aralık 2026): iki uçtan 06:00–00:00 arası 20 dk'da bir (resmî işletmeci değil).
+        public static readonly IReadOnlyDictionary<string, MetroService> StatedServices = new Dictionary<string, MetroService>
+        {
+            ["F4"] = new MetroService(8 * 60, "8 dakika (Metro İstanbul açılış duyurusu, 2022)",
+                Enum.GetValues<ServiceDay>().ToDictionary(d => d, _ => (6 * 3600, 24 * 3600))),
+            ["M11"] = new MetroService(20 * 60, "20 dakika, 06:00–00:00 (İstanbul Havalimanı sitesi; işletmecinin saati okunamıyor, resmî değil)",
+                Enum.GetValues<ServiceDay>().ToDictionary(d => d, _ => (6 * 3600, 24 * 3600)))
+        };
+
         public static StatedTripTime? Find(string line) => All.FirstOrDefault(t => t.Line == line);
 
         // locations: durakların konumları (RailUpdate.Locations); bir durağın konumu yoksa süre eşit bölünür
@@ -137,6 +152,10 @@ namespace CreateMyRoute.Services
             }
             return windows;
         }
+
+        // Sayfasında işletme saati yoksa kurumun duyurusundaki saat ve sıklık (StatedServices); yoksa hat olduğu gibi
+        public static MetroLine WithStatedService(MetroLine line) =>
+            line.Service == null && StatedServices.TryGetValue(line.Code, out var service) ? line with { Service = service } : line;
 
         // M11 hattı; İBB'deki M11 istasyonları listemizle aynı değilse (yeni istasyon açılmış olabilir) null
         public static MetroLine? M11(IReadOnlyList<StationPoint> points)

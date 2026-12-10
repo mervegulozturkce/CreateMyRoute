@@ -15,7 +15,7 @@
 // Sayfada ayrıca "İşletme Saatleri: 06.00 - 00.00" ve "Sefer Sıklığı: 5 Dakika (Pik Saatte)" yazar. Raylıda sefer saatleri
 // yayımlanmıyor; durakta bekleme için trenlerin işletme açılışından itibaren bu sıklıkla kalktığı varsayılır
 // (kullanıcının kararı, Aralık 2026: sayfadaki sıklık; çoğu hatta pik saat için yazılı). Sayfasında bu bilgiler
-// olmayan hatta (M11, M12, M14, F4) bekleme bilinmez.
+// olmayan hatta (M12, M14) bekleme bilinmez; F4 ve M11'inki duyurulmuş değerlerden (StatedTripTimes.StatedServices).
 using System.Net;
 using System.Text.RegularExpressions;
 using CreateMyRoute.DataStructures;

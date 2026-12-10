@@ -22,6 +22,11 @@ namespace CreateMyRoute.Models
     public readonly record struct Boarding(BoardingKind Kind, int WaitSec = 0, int At = 0, int MinSec = 0, int MaxSec = 0,
                                            int RideSec = 0)
     {
+        // Kullanıcının kararı (Aralık 2026): saati bilinen bir araca aktarmada gelen araç en az 3 dk sonra olmalı. Otobüsün
+        // ara durağa geliş saati tahmini (sefer süresi mesafeyle bölünüyor), 0–1 dk'lık aktarmalar gerçekte çoğunlukla kaçar;
+        // İETT verisinde resmî en az aktarma süresi yok (tahmini, ekranda belirtilir).
+        public const int TransferMarginSec = 3 * 60;
+
         public static readonly Boarding Unknown = new(BoardingKind.Unknown);
         public static readonly Boarding NoService = new(BoardingKind.NoService);
     }
@@ -30,6 +35,18 @@ namespace CreateMyRoute.Models
     {
         // clock: durağa varış saati. c: binilecek bağlantı (yürüme değil)
         Boarding Board(Connection c, int clock);
+
+        // transfer: daha önce bir araca binilmiş (aktarma). Saati bilinen araçta en az TransferMarginSec sonra gelen
+        // araca binilir; bekleme payı da içerir. Saati bilinmeyen (aralık / tahmini bekleme) araçta pay eklenmez.
+        Boarding Board(Connection c, int clock, bool transfer)
+        {
+            if (!transfer)
+                return Board(c, clock);
+            var boarding = Board(c, clock + Boarding.TransferMarginSec);
+            return boarding.Kind == BoardingKind.Timed
+                ? boarding with { WaitSec = boarding.WaitSec + Boarding.TransferMarginSec }
+                : Board(c, clock);
+        }
 
         // Aynı araçta kalarak bağlantıya clock'ta girince seferin bu bağlantıdaki süresi (bilinmiyorsa 0):
         // clock'tan önce ya da tam o anda bağlantıya giren son sefer (yolcunun içinde olduğu sefer)

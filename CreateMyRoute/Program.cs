@@ -37,10 +37,10 @@ builder.Services.AddSingleton(sp =>
     var points = sp.GetRequiredService<RailStationsService>().LoadAsync();
     Task.WaitAll(lines, points);   // Trie ve StopIndex bu graftan kurulduğu için hatlar önce uygulanmalı
     // M11: istasyonlar İBB'den, süreler bakanlığın açıkladığı bölüm sürelerinden (TCDD verisi canlı okunamıyor)
-    var railLines = lines.Result.ToList();
+    var railLines = lines.Result.Select(StatedTripTimes.WithStatedService).ToList();   // F4: saat ve sıklık Metro İstanbul duyurusundan
     var m11 = StatedTripTimes.M11(points.Result);
     if (m11 != null)
-        railLines.Add(m11);
+        railLines.Add(StatedTripTimes.WithStatedService(m11));   // saat ve sıklık İstanbul Havalimanı sitesinden (resmî değil)
     else if (points.Result.Count > 0)
         sp.GetRequiredService<ILoggerFactory>().CreateLogger("Graf")
             .LogWarning("İBB'deki M11 istasyonları listemizle tutmuyor (yeni istasyon açılmış olabilir); M11 CSV'den");

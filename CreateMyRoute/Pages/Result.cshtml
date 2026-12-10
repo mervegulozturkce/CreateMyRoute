@@ -60,11 +60,12 @@
                                     int walkMin = walk?.Minutes ?? 0;
                                     <br />
                                     <strong>Aktarma: @Duration.Format(walkMin) yürüme + @Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme = @Duration.Format(walkMin + Connection.Minutes(boarding.WaitSec))</strong>
+                                    <span>(en az @Connection.Minutes(Boarding.TransferMarginSec) dk aktarma payı dahil, tahmini)</span>
                                 }
                                 <br />
                                 @if (Model.RailServices.TryGetValue(leg.Line, out var rail))
                                 {
-                                    <span>ⓘ Metro İstanbul'un yazdığı sefer sıklığından hesaplandı (@rail.HeadwayText): trenler işletme açılışından itibaren bu aralıkla kalkıyor sayıldı; sefer saatleri yayımlanmıyor, pik dışında bekleme daha uzun olabilir</span>
+                                    <span>ⓘ @(StatedTripTimes.StatedServices.ContainsKey(leg.Line) ? "Duyurulan" : "Metro İstanbul'un yazdığı") sefer sıklığından hesaplandı (@rail.HeadwayText): trenler işletme açılışından itibaren bu aralıkla kalkıyor sayıldı; sefer saatleri yayımlanmıyor, pik dışında bekleme daha uzun olabilir</span>
                                 }
                                 else
                                 {
@@ -461,6 +462,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
     Süreler yaklaşıktır. Durakta bekleme, yola çıkış saati @Model.DepartAt.ToString("HH:mm") alınarak durağa gelen ilk araca göre:
     otobüs ve metrobüste İETT sefer saatleri (ara durağa geliş, seferin kendi süresi duraklar arasına mesafeyle orantılı bölünerek hesaplanır; yolculuk süresi de binilen seferin kendi süresi),
     vapurda Şehir Hatları tarifesi; metro, tramvay, füniküler ve teleferikte Metro İstanbul'un yazdığı işletme saatleri ve sefer sıklığı
-    (trenler açılıştan itibaren bu aralıkla kalkıyor sayılır). Marmaray'da bekleme 8–15 dk (resmî değil, haberlerden; süreye ortası eklenir); Marmaray'a uç istasyondan ilk kalkış (Halkalı 05:58, Gebze 06:05) ile son kalkışa (Halkalı 23:28, Gebze 23:20) trenin o istasyona varma süresi eklenerek bulunan saatler arasında binilir (resmî değil, haberlerden). M11, F4, minibüs ve dolmuş gibi sefer saati ya da sıklığı bulunamayan hatlarda her binişe @DepartureBoard.UnknownWaitMinutes dk tahmini bekleme eklenir (resmî değil); minibüs ve dolmuşun çalışma saatleri de yayımlanmadığı için 23:00–06:00 arası bunlara binen rota önerilmez (biniş 23:00'ten önceyse yolculuk sürer).
+    (trenler açılıştan itibaren bu aralıkla kalkıyor sayılır; F4'te Metro İstanbul'un açılış duyurusu, M11'de İstanbul Havalimanı sitesindeki 06:00–00:00, 20 dk; M11'inki resmî işletmeciden değil).
+    Saati bilinen bir araca aktarmada gelen araç en az @Connection.Minutes(Boarding.TransferMarginSec) dk sonra olmalı (tahmini aktarma payı: otobüsün ara durağa geliş saati tahmini olduğu için daha kısa aktarmalar kaçabilir). Marmaray'da bekleme 8–15 dk (resmî değil, haberlerden; süreye ortası eklenir); Marmaray'a uç istasyondan ilk kalkış (Halkalı 05:58, Gebze 06:05) ile son kalkışa (Halkalı 23:28, Gebze 23:20) trenin o istasyona varma süresi eklenerek bulunan saatler arasında binilir (resmî değil, haberlerden). Minibüs ve dolmuş gibi sefer saati ya da sıklığı bulunamayan hatlarda her binişe @DepartureBoard.UnknownWaitMinutes dk tahmini bekleme eklenir (resmî değil); minibüs ve dolmuşun çalışma saatleri de yayımlanmadığı için 23:00–06:00 arası bunlara binen rota önerilmez (biniş 23:00'ten önceyse yolculuk sürer).
     Aktarmadaki yürüme süresi OpenRouteService'ten (gerçek yaya yolu).
 </p>
