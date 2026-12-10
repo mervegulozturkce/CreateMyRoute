@@ -3,7 +3,8 @@
 // İçindekiler:
 //   - GtfsStop, GtfsRoute, GtfsData: duraklar ve hatlar (her hat yönü / çeşidi ayrı)
 //   - LoadAsync: dosyaları günde bir indirir, diskte saklar; indirilemezse son indirilen kullanılır
-//   - Parse: duraklar, hatlar, seferler ve sefer saatlerinden hat başına durak dizisi ve ortalama sefer süresi
+//   - Parse: duraklar, hatlar, seferler ve sefer saatlerinden hat başına durak dizisi, ortalama sefer süresi ve tarife günleri
+//   - ReadCalendar: calendar.csv'den sefer grubunun günleri (hafta içi / cumartesi / pazar) ve tarifenin geçerlilik bitişi
 //   - Coordinate, FixMojibake, TitleCase, VehicleOf: verideki bozuklukları düzelten yardımcılar
 // ============================================================
 // Veri seti: data.ibb.gov.tr → "İETT GTFS Verisi". Dosya adresleri her seferinde veri setinin kaydından (CKAN API) okunur.
@@ -23,13 +24,18 @@ namespace CreateMyRoute.Services
     // Code: durak tabelasındaki numara ("100031"); konumu bozuk olan durakta Lat / Lon null
     public record GtfsStop(string Id, string Code, string Name, double? Lat, double? Lon);
 
-    // Bir hattın bir yönü / çeşidi (GTFS'te route). TripSeconds: seferlerin ilk–son durak süresinin ortalaması
-    public record GtfsRoute(string Id, string Line, string Vehicle, List<string> StopIds, double TripSeconds, int Trips)
+    // Bir hattın bir yönü / çeşidi (GTFS'te route). TripSeconds: seferlerin ilk–son durak süresinin ortalaması.
+    // Days: seferi olan tarife günleri (calendar.csv); null ise bilinmiyor, her gün çalışıyor sayılır
+    public record GtfsRoute(string Id, string Line, string Vehicle, List<string> StopIds, double TripSeconds, int Trips,
+                            IReadOnlySet<ServiceDay>? Days = null)
     {
         public double SegmentSeconds => TripSeconds / (StopIds.Count - 1);
+
+        public bool RunsOn(ServiceDay day) => Days == null || Days.Contains(day);
     }
 
-    public record GtfsData(Dictionary<string, GtfsStop> Stops, List<GtfsRoute> Routes, DateTime DownloadedAt);
+    // ValidUntil: tarifenin geçerlilik bitişi (calendar.csv end_date); bu tarihten sonra gün bilgisi eskimiş olur
+    public record GtfsData(Dictionary<string, GtfsStop> Stops, List<GtfsRoute> Routes, DateTime DownloadedAt, DateTime? ValidUntil = null);
 
     public class IettGtfsService(IHttpClientFactory httpClientFactory, IWebHostEnvironment env, ILogger<IettGtfsService> logger)
     {
@@ -40,7 +46,7 @@ namespace CreateMyRoute.Services
         // Dosyalar bu kadar eskiyse yeniden indirilir (İETT veri setini ayda birkaç kez günceller)
         private static readonly TimeSpan MaxAge = TimeSpan.FromDays(1);
 
-        private static readonly string[] Files = { "stops.csv", "routes.csv", "trips.csv", "stop_times.zip" };
+        private static readonly string[] Files = { "stops.csv", "routes.csv", "trips.csv", "stop_times.zip", "calendar.csv" };
 
         private static readonly CultureInfo Tr = new("tr-TR");
 
@@ -50,6 +56,13 @@ namespace CreateMyRoute.Services
         // Windows-1252'de 0x80–0x9F aralığındaki karakterler (tanımsız olanlar '\0')
         private static readonly char[] Cp1252High =
             "€\0‚ƒ„…†‡ˆ‰Š‹Œ\0Ž\0\0‘’“”•–—˜™š›œ\0žŸ".ToCharArray();
+
+        // Grafa uygulanan otobüs / metrobüs bağlantılarından, tarife gününe göre o gün seferi olmayanlar (Program.cs atar)
+        public IReadOnlyDictionary<ServiceDay, HashSet<(string Line, string From, string To)>> NotRunning { get; set; } =
+            new Dictionary<ServiceDay, HashSet<(string Line, string From, string To)>>();
+
+        // İETT tarifesinin geçerlilik bitişi (calendar.csv)
+        public DateTime? ValidUntil { get; set; }
 
         private string CacheFolder => Path.Combine(env.ContentRootPath, "App_Data", "gtfs");
 
@@ -129,19 +142,54 @@ namespace CreateMyRoute.Services
                 lines[p["route_id"]] = FixMojibake(p["route_short_name"]).Trim();
 
             var tripRoute = new Dictionary<string, string>();
+            var tripService = new Dictionary<string, string>();
             foreach (var p in ReadCsv(Path.Combine(folder, "trips.csv"), ';'))
+            {
                 tripRoute[p["trip_id"]] = p["route_id"];
+                tripService[p["trip_id"]] = p.GetValueOrDefault("service_id", "");
+            }
 
+            var serviceDays = ReadCalendar(Path.Combine(folder, "calendar.csv"), out var validUntil);
             var trips = ReadStopTimes(Path.Combine(folder, "stop_times.zip"), tripRoute, out var sampleStops);
 
             var routes = new List<GtfsRoute>();
-            foreach (var group in trips.Values.Where(t => t.Seconds > 0).GroupBy(t => t.RouteId))
+            foreach (var group in trips.Where(t => t.Value.Seconds > 0).GroupBy(t => t.Value.RouteId))
             {
                 if (!lines.TryGetValue(group.Key, out var line) || !sampleStops.TryGetValue(group.Key, out var sequence) || sequence.Count < 2)
                     continue;
-                routes.Add(new GtfsRoute(group.Key, line, VehicleOf(line), sequence, group.Average(t => t.Seconds), group.Count()));
+                // Seferlerin tarife günleri; calendar.csv yoksa ya da seferin günü orada yoksa bilinmiyor (her gün)
+                HashSet<ServiceDay>? days = null;
+                if (serviceDays != null && group.All(t => serviceDays.ContainsKey(tripService[t.Key])))
+                    days = group.SelectMany(t => serviceDays[tripService[t.Key]]).ToHashSet();
+                routes.Add(new GtfsRoute(group.Key, line, VehicleOf(line), sequence, group.Average(t => t.Value.Seconds), group.Count(), days));
             }
-            return new GtfsData(stops, routes, downloadedAt);
+            return new GtfsData(stops, routes, downloadedAt, validUntil);
+        }
+
+        // service_id → tarife günleri. calendar.csv: "0;WEEKDAYS;1;1;1;1;1;0;0;20260316;20261231"
+        // (pazartesi–cuma sütunlarından biri 1 ise hafta içi). Dosya yoksa null.
+        internal static Dictionary<string, HashSet<ServiceDay>>? ReadCalendar(string path, out DateTime? validUntil)
+        {
+            validUntil = null;
+            if (!File.Exists(path))
+                return null;
+            var result = new Dictionary<string, HashSet<ServiceDay>>();
+            foreach (var p in ReadCsv(path, ';'))
+            {
+                var days = new HashSet<ServiceDay>();
+                if (new[] { "monday", "tuesday", "wednesday", "thursday", "friday" }.Any(d => p.GetValueOrDefault(d) == "1"))
+                    days.Add(ServiceDay.Weekday);
+                if (p.GetValueOrDefault("saturday") == "1")
+                    days.Add(ServiceDay.Saturday);
+                if (p.GetValueOrDefault("sunday") == "1")
+                    days.Add(ServiceDay.Sunday);
+                result[p["service_id"].Trim()] = days;
+
+                if (DateTime.TryParseExact(p.GetValueOrDefault("end_date", "").Trim(), "yyyyMMdd", CultureInfo.InvariantCulture,
+                                           DateTimeStyles.None, out var end) && (validUntil == null || end > validUntil))
+                    validUntil = end;
+            }
+            return result;
         }
 
         // Her seferin ilk ve son durak saati (süre için) ve her hattın bir seferinin durak dizisi.

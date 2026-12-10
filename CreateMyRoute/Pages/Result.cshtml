@@ -121,6 +121,27 @@
     </div>
 }
 
+@if (Model.BusDay.IsSpecial || Model.FerryDay.IsSpecial)
+{
+    string TarifeName(ServiceDay day) => day switch
+    {
+        ServiceDay.Saturday => "cumartesi",
+        ServiceDay.Sunday => "pazar",
+        _ => "hafta içi"
+    };
+    <div class="alert alert-light border py-2 small">
+        <strong>📅 Bugünün tarifesi</strong>
+        @if (Model.FerryDay.Holiday != null)
+        {
+            <span>· Bugün resmî tatil (@Model.FerryDay.Holiday): vapurlarda Şehir Hatları'nın pazar ve resmî tatil tarifesi geçerli.</span>
+        }
+        @if (Model.BusDay.Announced)
+        {
+            <span>· İETT'nin duyurusuna göre otobüs ve metrobüsler bugün @TarifeName(Model.BusDay.Day) tarifesiyle çalışıyor; o tarifede seferi olmayan hatlar rotalarda kullanılmadı.</span>
+        }
+    </div>
+}
+
 @if (Model.Metro.Notices.Count > 0)
 {
     <div class="alert alert-info py-2">

@@ -1,7 +1,8 @@
 // ============================================================
 // BusNetworkBuilder.cs — İETT'nin otobüs ve metrobüs hatlarını (GTFS) grafa uygular
 // İçindekiler:
-//   - BusUpdate: eklenen hat / durak sayısı, otobüs ortalaması, bağlantısı kalmayan eski duraklar, durak konumları
+//   - BusUpdate: eklenen hat / durak sayısı, otobüs ortalaması, bağlantısı kalmayan eski duraklar, durak konumları,
+//     tarife gününe göre çalışmayan bağlantılar
 //   - Apply: eski (elle yazılmış) otobüs / metrobüs hatları silinir, İETT'ninkiler eklenir
 //   - Places: aynı adlı duraklar birbirine yakınsa tek durak (yolun iki yakası, aynı meydan)
 //   - StopNames: graftaki durak adları (istasyonla birleşme, aynı adlı uzak duraklara durak kodu)
@@ -16,11 +17,13 @@ using CreateMyRoute.Models;
 namespace CreateMyRoute.Services
 {
     // AverageSegmentSeconds: bütün otobüs hatlarının durak arası ortalaması (bilgi için, log'a yazılır).
-    // Locations: graftaki otobüs duraklarının konumu (raylı istasyonla birleşenler hariç: onların konumu istasyonunki)
+    // Locations: graftaki otobüs duraklarının konumu (raylı istasyonla birleşenler hariç: onların konumu istasyonunki).
+    // NotRunning: tarife günü → o gün hiçbir seferi geçmeyen bağlantılar (hat, durak, durak; iki yön de)
     public record BusUpdate(int Lines, int Stops, double AverageSegmentSeconds, List<string> Orphans,
-                            Dictionary<string, StationPoint> Locations)
+                            Dictionary<string, StationPoint> Locations,
+                            Dictionary<ServiceDay, HashSet<(string Line, string From, string To)>> NotRunning)
     {
-        public static readonly BusUpdate None = new(0, 0, 0, new(), new());
+        public static readonly BusUpdate None = new(0, 0, 0, new(), new(), new());
     }
 
     public static class BusNetworkBuilder
@@ -41,6 +44,9 @@ namespace CreateMyRoute.Services
             var names = StopNames(Places(used), graph, locations);
 
             var added = new HashSet<(string, string, string)>();
+            // Bağlantının tarife günleri: onu kullanan bütün hat çeşitlerinin (gidiş, dönüş, kısa sefer) günleri birleşir.
+            // null: günü bilinmeyen bir çeşit de geçiyor, her gün çalışıyor sayılır.
+            var linkDays = new Dictionary<(string, string, string), HashSet<ServiceDay>?>();
             int lines = 0;
             foreach (var route in data.Routes.OrderByDescending(r => r.Trips))
             {
@@ -52,6 +58,7 @@ namespace CreateMyRoute.Services
                     pending += route.SegmentSeconds;
                     if (stops[i] == stops[i + 1])
                         continue;
+                    AddDays(linkDays, (route.Line, stops[i], stops[i + 1]), route.Days);
                     if (added.Add((stops[i], stops[i + 1], route.Line)) && added.Add((stops[i + 1], stops[i], route.Line)))
                     {
                         foreach (var stop in new[] { stops[i], stops[i + 1] })
@@ -78,7 +85,11 @@ namespace CreateMyRoute.Services
             var busLocations = used.Where(s => s.Lat != null && names.ContainsKey(s.Id) && !locations.ContainsKey(names[s.Id]))
                 .GroupBy(s => names[s.Id])
                 .ToDictionary(g => g.Key, g => new StationPoint(g.Key, "", g.Average(s => s.Lat!.Value), g.Average(s => s.Lon!.Value)));
-            return new BusUpdate(lines, names.Values.Distinct().Count(), average, orphans, busLocations);
+            var notRunning = Enum.GetValues<ServiceDay>().ToDictionary(day => day, day => linkDays
+                .Where(l => l.Value != null && !l.Value.Contains(day))
+                .SelectMany(l => new[] { l.Key, (l.Key.Item1, l.Key.Item3, l.Key.Item2) })
+                .ToHashSet());
+            return new BusUpdate(lines, names.Values.Distinct().Count(), average, orphans, busLocations, notRunning);
         }
 
         // Aynı adlı duraklardan birbirine yakın olanlar bir yer (zincirleme: A–B yakın, B–C yakın → A, B, C bir yer).
@@ -145,6 +156,22 @@ namespace CreateMyRoute.Services
                     result[stop.Id] = name;
             }
             return result;
+        }
+
+        // İki yön aynı bağlantı: anahtar durak adlarının sırasına göre
+        private static void AddDays(Dictionary<(string, string, string), HashSet<ServiceDay>?> linkDays,
+                                    (string Line, string A, string B) link, IReadOnlySet<ServiceDay>? days)
+        {
+            var key = string.CompareOrdinal(link.A, link.B) < 0 ? (link.Line, link.A, link.B) : (link.Line, link.B, link.A);
+            if (!linkDays.TryGetValue(key, out var known))
+                linkDays[key] = days?.ToHashSet();
+            else if (known != null)
+            {
+                if (days == null)
+                    linkDays[key] = null;
+                else
+                    known.UnionWith(days);
+            }
         }
 
         private static double Meters(GtfsStop a, GtfsStop b) =>

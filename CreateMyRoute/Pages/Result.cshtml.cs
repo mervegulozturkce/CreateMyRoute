@@ -5,7 +5,7 @@
 //   - OnPostUndo / OnPostRedo: arama geçmişinde geri al / yinele
 //   - OnPostSaveAsync: rotayı favorilere ekler
 //   - LoadStatusAsync: Metro İstanbul, Şehir Hatları, İETT ve İBB trafik verisini alır
-//   - Network: kapanışlar ve trafik uygulanmış graf
+//   - Network: bugünün tarifesi, kapanışlar ve trafik uygulanmış graf
 //   - LoadHistory / SaveHistory: arama geçmişini oturumda saklar
 // ============================================================
 using CreateMyRoute.DataStructures;
@@ -27,6 +27,8 @@ namespace CreateMyRoute.Pages
         FerryStatusService ferryStatus,
         FerryTimetableService ferryTimetable,
         IettStatusService iettStatus,
+        IettGtfsService iettGtfs,
+        HolidayService holidayService,
         TrafficService trafficService) : PageModel
     {
         private const string HistoryKey = "SearchHistory";
@@ -75,8 +77,13 @@ namespace CreateMyRoute.Pages
         // Tarifede süresi olmayan, eski (elle yazılmış) süresiyle bırakılan vapur hatları: ekranda "doğrulanmadı" notu
         public IReadOnlySet<string> FerryUnverified => ferryTimetable.Unverified;
 
+        // Bugünün tarifesi. Otobüs: İETT bu gün için tarife duyurduysa o, yoksa haftanın günü.
+        // Vapur: tam gün resmî tatil pazar tarifesi (Şehir Hatları tarifesi "Pazar ve resmî tatil" diyor), yoksa haftanın günü.
+        public ServiceDayInfo BusDay { get; private set; } = new(ServiceCalendar.Normal(DateTime.Today));
+        public ServiceDayInfo FerryDay { get; private set; } = new(ServiceCalendar.Normal(DateTime.Today));
+
         // Şehir Hatları tarifesine göre bugün hiç seferi olmayan vapur hatları: rotalarda kullanılmaz
-        public List<string> FerryNotToday => ferryTimetable.Current?.NotRunningOn(DateTime.Today) ?? new List<string>();
+        public List<string> FerryNotToday => ferryTimetable.Current?.NotRunningOn(FerryDay.Day) ?? new List<string>();
 
         public bool HasClosures => Metro.HasClosures || Ferry.ClosedLines.Count > 0 || Iett.HasClosures;
 
@@ -164,15 +171,20 @@ namespace CreateMyRoute.Pages
             var ferry = ferryStatus.GetAsync();
             var iett = iettStatus.GetAsync();
             var traffic = trafficService.GetAsync();
+            var holidays = holidayService.GetAsync();
             Metro = await metro;
             Ferry = await ferry;
             Iett = await iett;
             Traffic = await traffic;
+            BusDay = ServiceCalendar.Bus(DateTime.Today, Iett.AnnouncedDays);
+            FerryDay = ServiceCalendar.Ferry(DateTime.Today, await holidays);
         }
 
-        // Bu aramanın grafı: bildirilen kapanış varsa kapanışlar uygulanmış kopya, yoksa asıl graf
+        // Bu aramanın grafı: bugünün tarifesinde seferi olmayan otobüs bağlantıları çıkarılmış, bildirilen kapanışlar
+        // uygulanmış kopya (hiçbiri yoksa asıl graf)
         private Graph Network() =>
-            graph.WithClosures(Metro.ClosedLines.Concat(Ferry.ClosedLines).Concat(FerryNotToday).Concat(Iett.ClosedLines).ToList(), Metro.ClosedStops)
+            graph.WithoutLinks(iettGtfs.NotRunning.GetValueOrDefault(BusDay.Day) ?? new HashSet<(string, string, string)>())
+                 .WithClosures(Metro.ClosedLines.Concat(Ferry.ClosedLines).Concat(FerryNotToday).Concat(Iett.ClosedLines).ToList(), Metro.ClosedStops)
                  .WithLineClosures(Iett.ClosedSegments, Iett.SkippedStops)
                  .WithTraffic(vehicle => MinibusNetworkBuilder.Vehicles.Contains(vehicle) ? Traffic.FreeFlowFactor   // ORS: trafiksiz süre
                                        : RouteResult.IsRoad(vehicle) ? Traffic.Factor                                // İETT tarifesi: ortalama trafik

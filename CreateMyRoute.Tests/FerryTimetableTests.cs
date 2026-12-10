@@ -70,7 +70,7 @@ namespace CreateMyRoute.Tests
             var line = FerryTimetableService.ParsePage(ThreePiers, "yedek")!;
 
             Assert.Equal("Kadıköy-Karaköy-Eminönü", line.Name);
-            Assert.Equal(Enum.GetValues<FerryDay>(), line.Days.Order());
+            Assert.Equal(Enum.GetValues<ServiceDay>(), line.Days.Order());
             var segments = line.Segments.ToDictionary(s => (s.From, s.To));
             Assert.Equal(20 * 60, segments[("Kadıköy", "Karaköy")].Seconds);   // 25, 20, 20, 20 → ortanca 20
             Assert.Equal(4, segments[("Kadıköy", "Karaköy")].Trips);
@@ -90,7 +90,7 @@ namespace CreateMyRoute.Tests
             Assert.Equal(10, segments[("Karaköy", "Kabataş")]);    // 10, 10; parantezli satır alınmaz
             Assert.Equal(2, line.Segments.Single(s => s.From == "Karaköy").Trips);
             Assert.DoesNotContain(line.Segments, s => s.From == "Bostancı" && s.To == "Kabataş");
-            Assert.Equal(new[] { FerryDay.Weekday }, line.Days);
+            Assert.Equal(new[] { ServiceDay.Weekday }, line.Days);
         }
 
         [Fact]
@@ -100,7 +100,7 @@ namespace CreateMyRoute.Tests
 
             Assert.Equal("Kadıköy-Kabataş", line.Name);
             Assert.Empty(line.Segments);
-            Assert.Equal(new[] { FerryDay.Saturday }, line.Days);
+            Assert.Equal(new[] { ServiceDay.Saturday }, line.Days);
         }
 
         [Fact]
@@ -165,12 +165,17 @@ namespace CreateMyRoute.Tests
         {
             var timetable = new FerryTimetable(new List<FerryLine>
             {
-                new("Bebek-Emirgan", new HashSet<FerryDay> { FerryDay.Sunday }, new()),
-                new("Kadıköy-Karaköy-Eminönü", Enum.GetValues<FerryDay>().ToHashSet(), new())
+                new("Bebek-Emirgan", new HashSet<ServiceDay> { ServiceDay.Sunday }, new()),
+                new("Kadıköy-Karaköy-Eminönü", Enum.GetValues<ServiceDay>().ToHashSet(), new())
             }, DateTime.Now);
 
-            Assert.Equal(new[] { "Bebek-Emirgan" }, timetable.NotRunningOn(new DateTime(2026, 12, 12)));   // cumartesi
-            Assert.Empty(timetable.NotRunningOn(new DateTime(2026, 12, 13)));                            // pazar
+            Assert.Equal(new[] { "Bebek-Emirgan" }, timetable.NotRunningOn(ServiceCalendar.Normal(new DateTime(2026, 12, 12))));   // cumartesi
+            Assert.Empty(timetable.NotRunningOn(ServiceCalendar.Normal(new DateTime(2026, 12, 13))));                            // pazar
+            // 29 Ekim 2026 Perşembe resmî tatil: pazar tarifesi, Bebek-Emirgan çalışıyor
+            var holidays = new List<Holiday> { new(new DateTime(2026, 10, 28), "Cumhuriyet Bayramı", true), new(new DateTime(2026, 10, 29), "Cumhuriyet Bayramı", false) };
+            Assert.Empty(timetable.NotRunningOn(ServiceCalendar.Ferry(new DateTime(2026, 10, 29), holidays).Day));
+            // Arefe (yarım gün) normal gün: Çarşamba, hafta içi
+            Assert.Equal(new[] { "Bebek-Emirgan" }, timetable.NotRunningOn(ServiceCalendar.Ferry(new DateTime(2026, 10, 28), holidays).Day));
         }
 
         [Fact]
@@ -185,11 +190,11 @@ namespace CreateMyRoute.Tests
             g.AddConnection(new Connection { From = "Kartal", To = "Büyükada", Vehicle = "Vapur", Line = "Kartal-Adalar", DurationSec = 1800 });
             var timetable = new FerryTimetable(new List<FerryLine>
             {
-                new("Kadıköy-Karaköy-Eminönü", Enum.GetValues<FerryDay>().ToHashSet(), new()
+                new("Kadıköy-Karaköy-Eminönü", Enum.GetValues<ServiceDay>().ToHashSet(), new()
                 {
                     new("Kadıköy", "Karaköy", 1200, 40), new("Karaköy", "Kadıköy", 1260, 40), new("Karaköy", "Eminönü", 300, 40)
                 }),
-                new("Bostancı-Adalar", Enum.GetValues<FerryDay>().ToHashSet(), new() { new("Bostancı", "Büyükada", 2100, 7) })
+                new("Bostancı-Adalar", Enum.GetValues<ServiceDay>().ToHashSet(), new() { new("Bostancı", "Büyükada", 2100, 7) })
             }, DateTime.Now);
             var piers = new List<StationPoint> { new("Bostancı", "Vapur", 40.9520, 29.0930) };
             var stations = new Dictionary<string, StationPoint> { ["Bostancı"] = new("Bostancı", "Marmaray", 40.9600, 29.1000) };   // ~1 km

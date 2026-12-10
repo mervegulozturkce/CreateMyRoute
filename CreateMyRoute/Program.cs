@@ -3,7 +3,7 @@
 // İçindekiler:
 //   - Servislerin kaydı: graf, Trie, StopIndex, planlayıcılar, favoriler, gezi yerleri, semtler
 //   - Canlı veri servisleri: Metro İstanbul (hatlar ve sefer durumu), İBB istasyon konumları, Şehir Hatları, İETT, İBB trafik,
-//     Şehir Hatları tarifesi, İBB iskele konumları, İBB minibüs / taksi dolmuş hatları, OpenRouteService (yürüme ve minibüs / dolmuş süreleri), yapay zekâ
+//     Şehir Hatları tarifesi, Diyanet resmî tatilleri, İBB iskele konumları, İBB minibüs / taksi dolmuş hatları, OpenRouteService (yürüme ve minibüs / dolmuş süreleri), yapay zekâ
 //   - Açılışta grafın yüklenmesi, İETT duyurularının arka planda okunması ve web uygulamasının ayarları
 // ============================================================
 // bu uygulamada iki sıralama algoritması =>merge sort-quick sort
@@ -75,9 +75,13 @@ builder.Services.AddSingleton(sp =>
             log.LogInformation("Tarifede süresi olmayan, eski süresiyle bırakılan vapur hatları: {Lines}", string.Join(", ", ferry.Kept));
         if (ferry.Renamed.Count > 0)
             log.LogInformation("Aynı adlı istasyondan uzak olduğu için ayrı durak olan iskeleler: {Piers}", string.Join(", ", ferry.Renamed));
-        var notToday = timetable!.NotRunningOn(DateTime.Today);
+        // Bugünün tarife günü: tam gün resmî tatil pazar sayılır (Diyanet'in resmî tatil listesi)
+        var holidays = sp.GetRequiredService<HolidayService>().GetAsync().GetAwaiter().GetResult();
+        var ferryDay = ServiceCalendar.Ferry(DateTime.Today, holidays);
+        var notToday = timetable!.NotRunningOn(ferryDay.Day);
         if (notToday.Count > 0)
-            log.LogInformation("Tarifeye göre bugün çalışmayan vapur hatları: {Lines}", string.Join(", ", notToday));
+            log.LogInformation("Tarifeye göre bugün ({Day}) çalışmayan vapur hatları: {Lines}",
+                ferryDay.Holiday ?? ferryDay.Day.ToString(), string.Join(", ", notToday));
     }
 
     // İskeleler: konumları İBB'den (Şehir Hatları iskeleleri). Raylı istasyonla aynı adlıysa istasyonun konumu kalır.
@@ -101,7 +105,15 @@ builder.Services.AddSingleton(sp =>
     {
         log.LogInformation("İETT hatları {Date:dd.MM.yyyy} verisinden: {Lines} hat yönü, {Stops} durak; otobüs durak arası ortalaması {Avg:0} sn",
             gtfs!.DownloadedAt, bus.Lines, bus.Stops, bus.AverageSegmentSeconds);
+        log.LogInformation("Tarife gününe göre seferi olmayan otobüs bağlantıları: hafta içi {Weekday}, cumartesi {Saturday}, pazar {Sunday}",
+            bus.NotRunning[ServiceDay.Weekday].Count / 2, bus.NotRunning[ServiceDay.Saturday].Count / 2, bus.NotRunning[ServiceDay.Sunday].Count / 2);
+        if (gtfs.ValidUntil < DateTime.Today)
+            log.LogWarning("İETT tarifesinin geçerliliği {Date:dd.MM.yyyy} tarihinde bitmiş; İETT yenisini yayımlayana kadar hatların günleri eski tarifeden",
+                gtfs.ValidUntil);
     }
+    var iettGtfs = sp.GetRequiredService<IettGtfsService>();
+    iettGtfs.NotRunning = bus.NotRunning;
+    iettGtfs.ValidUntil = gtfs?.ValidUntil;
 
     // Eski veriden kalıp bağlantısı kalmayan duraklar silinir (aramada çıkmasın); gezi yeri / semt kaydı
     // bunlardan birini gösteriyorsa silinmez, uyarı yazılır (yerler.csv / semtler.csv düzeltilmeli)
@@ -196,7 +208,15 @@ builder.Services.AddHttpClient(FerryTimetableService.HttpClientName, c =>
 });
 builder.Services.AddSingleton<FerryTimetableService>();
 
-// İBB Şehir Hatları iskele konumları (küçük KML): günde bir
+// Resmî tatiller (Diyanet İşleri Başkanlığı): tam gün resmî tatilde vapur pazar tarifesiyle sayılır
+builder.Services.AddHttpClient(HolidayService.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(30);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0 (ders projesi)");
+});
+builder.Services.AddSingleton<HolidayService>();
+
+// İBB deniz ulaşım iskele konumları (GeoJSON): günde bir
 builder.Services.AddHttpClient(PierService.HttpClientName, c =>
 {
     c.Timeout = TimeSpan.FromSeconds(30);

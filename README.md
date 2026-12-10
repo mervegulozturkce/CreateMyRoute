@@ -29,6 +29,7 @@
 - **Alternatif rotalar:** Gösterilen rotaların hatları cezalandırılıp Dijkstra tekrar çalıştırılır; farklı hatlardan giden 2 rota daha önerilir.
 - **Gerçek yürüme süreleri:** Duraklar arası yürüme, OpenStreetMap yaya yolları üzerinden hesaplanan süredir (OpenRouteService), kuş uçuşu değil. En fazla 10 dk; art arda iki yürüme yok (yürü → bin → yürü olur).
 - **Kapalı yollar (canlı):** Metro İstanbul'un sefer durumlarındaki kapalı hat ve istasyonlar ile Şehir Hatları'nın bugünkü duyurularındaki iptal edilen vapur hatları rotalarda kullanılmaz (saatli iptalde hat, duyuruda listelenen ilk ve son sefer saati arasında kapalıdır). Kapalı istasyonda araç durmadan geçer. İETT'nin bugünkü duyuruları her aramada okunur: çalışmayan otobüs / metrobüs hatları, kapalı hat parçaları ("Zincirlikuyu – Söğütlüçeşme arasında hizmet veremeyecek") ve uğranmayan duraklar, duyurudaki saatler içinde rotalarda kullanılmaz. Bitiş tarihi verilmeyen geçici değişiklikler, İETT "eski güzergâhına dönmüştür" diye duyurana kadar geçerli sayılır.
+- **Bugünün tarifesi:** Hafta içi, cumartesi ve pazar tarifeleri ayrıdır; bugün seferi olmayan otobüs / metrobüs bağlantıları ve vapur hatları rotalarda kullanılmaz. İETT bayramlarda tarih tarih hangi tarifenin uygulanacağını duyurur ("20 Mart Cuma | Cumartesi Tarifesi"); bu duyurular okunur, duyuru yoksa haftanın günü geçerlidir. Vapurda Şehir Hatları'nın tarifesi "Pazar ve resmî tatil günleri" dediği için tam gün resmî tatil pazar tarifesi sayılır (tatil günleri Diyanet'in resmî tatil listesinden). Arefe (yarım gün) normal gün sayılır. Özel tarife uygulanan gün sonuç sayfasında belirtilir.
 - **Canlı yoğunluk puanı:** İBB'nin 5 dakikada bir güncellenen trafik indeksi gösterilir (🟢 akıcı, 🟡 normal, 🟠 yoğun, 🔴 çok yoğun) ve karayolu sürelerine yansıtılır (ayrıntı: *Süreler nereden geliyor?*).
 - **Yazarken öneri:** "ka" yazınca Kadıköy, Kabataş, Karaköy... önerilir.
 - **Esnek arama:** Durak, gezi yeri ("Ayasofya") ya da semt adı ("Talatpaşa") yazılabilir; büyük/küçük harf ve Türkçe karakter farkı önemsizdir. Listede olmayan yer için yapay zekâ en yakın durağı önerir.
@@ -49,7 +50,12 @@
 
 Duraklardaki bekleme süresi bilinmiyor (sefer sıklığı verisi tüm hatlar için yok); bunun yerine her aktarmaya 5 dk yürüme ve bekleme eklenir.
 
-Vapur tarifesinde bilinen sınırlar: resmî tatil takvimi yok, bu yüzden tarifedeki "Pazar ve resmi tatil" yalnızca pazar günü uygulanır; gece seferleri (tarifedeki "GECELER" tabloları) rotalara alınmaz; iki iskeleli hatların tarifesinde yalnızca kalkış saatleri olduğu için yolculuk süresi okunamaz.
+Tarife günlerinde bilinen sınırlar:
+- İETT duyurusundaki hatlara özel istisnalar ("144H ... iş günü tarifesiyle çalışacaktır") okunmaz; bütün hatlar duyurudaki tarifeyle sayılır.
+- Şehir Hatları'nın bayram duyuruları okunmaz; vapurda yalnızca "tam gün resmî tatil = pazar tarifesi" kuralı uygulanır.
+- İETT'nin GTFS verisindeki tarife günleri (calendar) 16 Mart – 31 Aralık 2026 için geçerli. İETT yenisini yayımlayınca program günlük indirmede alır; yayımlanmazsa açılışta uyarı yazılır ve eski günler kullanılır.
+
+Vapur tarifesinde bilinen sınırlar: gece seferleri (tarifedeki "GECELER" tabloları) rotalara alınmaz; iki iskeleli hatların tarifesinde yalnızca kalkış saatleri olduğu için yolculuk süresi okunamaz.
 
 ## Klasör yapısı
 
@@ -57,13 +63,13 @@ Vapur tarifesinde bilinen sınırlar: resmî tatil takvimi yok, bu yüzden tarif
 |---|---|
 | `DataStructures/` | Kendi yazdığımız veri yapıları: `Graph`, `MyStack`, `MyQueue`, `MinHeap`, `Trie` |
 | `Algorithms/` | `Bfs`, `Dijkstra`, `PathBuilder`, `Sorting` (merge sort, quick sort), `Searching` (binary search), `BestOrder` |
-| `Services/` | Rota ve gezi planlama, arama geçmişi, yapay zekâ; resmî veriyi okuyanlar (`IettGtfsService`, `MetroLinesService`, `RailStationsService`, `MinibusService`, `PierService`, `FerryTimetableService`, `OrsMatrixService`); bu veriyi grafa uygulayanlar (`RailNetworkBuilder`, `BusNetworkBuilder`, `MinibusNetworkBuilder`, `FerryNetworkBuilder`, `WalkingNetworkBuilder`, `StatedTripTimes`); canlı durum (`MetroStatusService`, `FerryStatusService`, `IettStatusService`, `TrafficService`) |
+| `Services/` | Rota ve gezi planlama, arama geçmişi, yapay zekâ; resmî veriyi okuyanlar (`IettGtfsService`, `MetroLinesService`, `RailStationsService`, `MinibusService`, `PierService`, `FerryTimetableService`, `HolidayService`, `OrsMatrixService`); bu veriyi grafa uygulayanlar (`RailNetworkBuilder`, `BusNetworkBuilder`, `MinibusNetworkBuilder`, `FerryNetworkBuilder`, `WalkingNetworkBuilder`, `StatedTripTimes`); canlı durum (`MetroStatusService`, `FerryStatusService`, `IettStatusService`, `TrafficService`) |
 | `Models/` | `Connection`, `RouteResult`, `RouteLeg`, `RouteQuery`, `Place`... |
 | `Pages/` | `Index` (arama formu), `Result` (rota kartları) |
 | `Data/` | Başlangıç grafı (`duraklar.csv`, `baglantilar.csv`; açılışta resmî verilerle güncellenir), `yerler.csv`, `semtler.csv` |
 | `App_Data/` | İndirilen veriler ve OpenRouteService önbelleği (git'e gönderilmez) |
 | `tools/CreateMyRoute.DataGen/` | Başlangıç CSV'lerini üreten program |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 204 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 213 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -72,11 +78,12 @@ Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçind
 
 | Kaynak | Ne için | Ne zaman okunur |
 |---|---|---|
-| [İBB Açık Veri: İETT GTFS Verisi](https://data.ibb.gov.tr/dataset/iett-gtfs-verisi) | Otobüs ve metrobüs hatları, durakları, sefer süreleri | Günde bir indirilir |
+| [İBB Açık Veri: İETT GTFS Verisi](https://data.ibb.gov.tr/dataset/iett-gtfs-verisi) | Otobüs ve metrobüs hatları, durakları, sefer süreleri, seferlerin tarife günleri (calendar) | Günde bir indirilir |
 | [Metro İstanbul: Hatlarımız](https://www.metro.istanbul) | Raylı hatların istasyonları ve resmî sefer süreleri | Açılışta |
 | [İBB Açık Veri: Raylı Sistem İstasyon Noktaları](https://data.ibb.gov.tr/dataset/rayli-sistem-istasyon-noktalari-verisi) | İstasyon konumları (aynı adlı iki istasyon aynı yer mi?) | Açılışta |
 | İBB Açık Veri: Minibüs / Taksi Dolmuş Hatları ve Durakları | Minibüs ve dolmuş güzergâhları ve durakları | Günde bir indirilir |
 | [Şehir Hatları: Seferler](https://sehirhatlari.istanbul/tr/seferler) | Vapur hatları, uğradıkları iskeleler, iskele arası süreler ve çalıştıkları günler | Günde bir indirilir |
+| [Diyanet İşleri Başkanlığı: Resmi Tatiller](https://vakithesaplama.diyanet.gov.tr/) | Bu yılın resmî tatil günleri (arefe yarım gün) | Günde bir indirilir |
 | [İBB Açık Veri: Deniz Ulaşım İstasyonları](https://data.ibb.gov.tr/dataset/deniz-ulasim-istasyonlari-vektor-verisi) | İskele konumları (iskeleden yürüme aktarması; aynı adlı istasyondan 400 m'den uzak iskele ayrı durak olur) | Günde bir indirilir |
 | [OpenRouteService](https://openrouteservice.org) (OpenStreetMap verisi) | Yürüme ve minibüs / dolmuş süreleri | Diskte saklanır, 30 günde bir yenilenir |
 | Ulaştırma ve Altyapı Bakanlığı açıklamaları | Marmaray ve M11 sefer süreleri | Kodda sabit (canlı kaynağı yok) |
@@ -161,6 +168,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 | | durak kapatma | `CloseStop` | O(d · (d + D)) | O(d²) yeni bağlantı |
 | | kopyalama | `Clone` | O(V + E) | O(V + E) |
 | | kapanış uygulama | `WithClosures` | O(V + E) + kapanışlar | O(V + E) |
+| | bugün seferi olmayan bağlantıları çıkarma | `WithoutLinks` | O(V + E) (her bağlantı HashSet'te O(1) aranır) | O(V + E) |
 | | trafik uygulama (araç türüne göre katsayı) | `WithTraffic` | O(V + E) | O(V + E) |
 | | hat listesi | `GetLines` | O(E) | O(E) |
 | **StopIndex** (sıralı liste) | kurma | kurucu (`QuickSort`) | O(n log n), açılışta bir kez | O(n) |
@@ -212,7 +220,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **204 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **213 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests
@@ -232,6 +240,7 @@ dotnet test CreateMyRoute.Tests
 | `BusNetworkTests.cs` | İETT dosyalarındaki bozuklukların düzeltilmesi (bozuk koordinat, iki kez kodlanmış Türkçe harf, büyük harfli ad); hat, durak dizisi ve ortalama sefer süresi; yolun iki yakasının tek durak olması, uzak aynı adlı durakların kodla ayrılması |
 | `MinibusTests.cs` | İBB GeoJSON'undan hat ve durak; güzergâh üstündeki durakların sırası; ORS süresi olmayan parçanın eklenmemesi; minibüse trafiksiz süre katsayısı, otobüse tarife katsayısı |
 | `PierTests.cs` | İBB GeoJSON'undan iskele noktaları (işletme adının atılması, Şehir Hatları iskelesinin seçilmesi, arabalı vapur iskelelerinin alınmaması, "Eyüp" → "Eyüpsultan"), graftaki iskelelerle eşleşme |
+| `ServiceDayTests.cs` | Diyanet tablosundan resmî tatiller (yarım gün arefe, 1,5 günlük Cumhuriyet Bayramı); gerçek İETT bayram duyurularından tarih → tarife (bayram dışındaki günler dahil, gün adı tutmayan satır alınmaz, Ocak günü sonraki yıl); duyuru yoksa haftanın günü; vapurda tatil = pazar; İETT calendar dosyasından hattın günleri; o gün seferi olmayan bağlantıların grafdan çıkarılması |
 | `FerryTimetableTests.cs` | Şehir Hatları tarife sayfasından iskele arası süre (ortanca, uğranmayan iskele, parantezli saat, gece seferleri alınmaz); tablo başlığından günler; bugün çalışmayan hatlar; vapur bağlantılarının grafa uygulanması (tarifede olmayan hattın kalması, istasyondan uzak iskelenin ayrı durak olması, eski hatların silinmesi) |
 | `WalkingTests.cs` | Yakın durak çiftlerinin bulunması (ızgara hücre sınırında da); OpenRouteService sorgularının 3500 sınırına bölünmesi; eskimiş sürelerin en eskiden başlayarak yenilenmesi; 10 dk'yı aşan yürümenin eklenmemesi; art arda iki yürümenin olmaması, yürü-bin-yürü'nün olması |
 

@@ -6,6 +6,7 @@
 //   - Hat süresi: SetLineDuration (açıklanmış süreler, Marmaray)
 //   - Kapanışlar (dinamik kenar kaldırma): WithClosures, RemoveLine, RemoveVehicle, CloseStop
 //   - Hat parçası kapanışları (İETT): WithLineClosures, RemoveLineSegment, CloseLineAt, RemoveLink
+//   - Tarife günü: WithoutLinks (bugün seferi olmayan otobüs bağlantıları tek geçişte çıkarılır)
 //   - Canlı trafik: WithTraffic (karayolu sürelerini trafiğe göre uzatır / kısaltır)
 //   - Clone: aramaya özel kopya (ortak graf bozulmasın)
 // ============================================================
@@ -117,6 +118,26 @@ namespace CreateMyRoute.DataStructures
                 copy.RemoveLineSegment(line, from, to);
             foreach (var (line, stop) in lineStops)
                 copy.CloseLineAt(line, stop);
+            return copy;
+        }
+
+        // Verilen bağlantılar (hat, nereden, nereye) çıkarılmış graf: bugünün tarifesinde seferi olmayan otobüs bağlantıları.
+        // Liste boşsa grafın kendisi döner. Tek geçişte süzülür (her bağlantı için ayrı RemoveLineSegment yerine).
+        // Zaman: O(V + E), links HashSet olduğu için her bağlantıya O(1) bakılır
+        public Graph WithoutLinks(IReadOnlySet<(string Line, string From, string To)> links)
+        {
+            if (links.Count == 0)
+                return this;
+
+            var copy = new Graph();
+            int removed = 0;
+            foreach (var (stop, list) in _adjacency)
+            {
+                var kept = list.Where(c => c.Line == "" || !links.Contains((c.Line, c.From, c.To))).ToList();
+                removed += list.Count - kept.Count;
+                copy._adjacency[stop] = kept;
+            }
+            copy.ConnectionCount = ConnectionCount - removed / 2;   // her bağlantı iki yönde saklanıyor
             return copy;
         }
 

@@ -7,6 +7,7 @@
 //   - ReadPageAsync, Limited: liste sayfası okuma, aynı anda indirme sınırı
 //   - IsOngoing, Ends, LineCodes: geçici değişiklik ve onu bitiren "eski güzergâhına dönmüştür" duyuruları
 //   - Analyze: duyurudan kapanacak hatları, hat parçalarını ve uğranmayacak durakları çıkarır
+//   - AnnouncedDays: bayram duyurularındaki "20 Mart Cuma | Cumartesi Tarifesi" satırları (tarih → tarife günü)
 //   - IsActiveNow, Hours: duyurudaki saat aralığı şu anı kapsıyor mu
 //   - LinesIn, ResolveEnd, ResolveStart, Sentences: metin okuma yardımcıları
 //   - BuildLines, Key, Decode: yardımcılar
@@ -38,9 +39,10 @@ namespace CreateMyRoute.Services
         List<string> ClosedLines,
         List<(string Line, string From, string To)> ClosedSegments,
         List<(string Line, string Stop)> SkippedStops,
-        DateTime CheckedAt)
+        DateTime CheckedAt,
+        Dictionary<DateTime, ServiceDay> AnnouncedDays)
     {
-        public static readonly IettStatus Unknown = new(new(), new(), new(), new(), DateTime.MinValue);
+        public static readonly IettStatus Unknown = new(new(), new(), new(), new(), DateTime.MinValue, new());
 
         public bool HasClosures => ClosedLines.Count > 0 || ClosedSegments.Count > 0 || SkippedStops.Count > 0;
     }
@@ -115,6 +117,18 @@ namespace CreateMyRoute.Services
             @"eski\s+güzerg[âa]h|çalışma\s+öncesi\s+güzerg[âa]h|eski\s+haline|normal\s+güzerg[âa]h|yeniden\s+hizmete|tamamlan",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        // Bayram duyurusundaki tarife tablosu (metin küçük harfe çevrilmiş): "20 mart cuma | cumartesi tarifesi",
+        // "23 mayıs cumartesi / cumartesi" (Mayıs 2026, iki ayrı hücre), "29 ekim perşembe / cumartesi tarifesi".
+        // Gün adı tarihle uyuşmalı (yanlış okumaya karşı).
+        private static readonly Regex TarifeRow = new(
+            @"(\d{1,2})\s+(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)\s+" +
+            @"(pazartesi|salı|çarşamba|perşembe|cumartesi|cuma|pazar)\b\s*\|?\s*(cumartesi|pazar|iş\s*günü|hafta\s*içi)\b",
+            RegexOptions.Compiled);
+
+        // Tek günlük duyuru: "Otobüs ve Metrobüs seferleri Cumartesi tarifesi ile çalışacaktır" (tarih başlıkta: "19 Mayıs ...")
+        private static readonly Regex TarifeSentence = new(
+            @"seferleri\s+(cumartesi|pazar|iş\s*günü|hafta\s*içi)\s+tarifesi\s+ile\s+çalışacak", RegexOptions.Compiled);
+
         // Listedeki toplam duyuru: <input type="hidden" value="306" id="totalItems" />
         private static readonly Regex TotalItems = new(@"value=""(\d+)""\s+id=""totalItems""", RegexOptions.Compiled);
 
@@ -131,6 +145,9 @@ namespace CreateMyRoute.Services
         // İETT'nin listesinde gösterdiği duyuru sayısı (sayfadaki totalItems; Aralık 2026'da 306, Ağustos 2024'e kadar).
         // Sadece listedeki en yeni bu kadar duyuru dikkate alınır: adresi açılsa da listeden düşmüş eski duyurular sayılmaz.
         private int _listedCount;
+
+        private static readonly string[] Months =
+            { "ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık" };
 
         // Bizim grafımızdaki İETT hatları (otobüs + metrobüs): normalize kod → hat adı, hat → durakları (normalize ad → durak)
         private Dictionary<string, string>? _lineByCode;
@@ -377,8 +394,47 @@ namespace CreateMyRoute.Services
                 notices.Add(new IettNotice(a.Title, $"{BaseUrl}/Announcement/Detail/{a.Id}", Hours(a.Body), active, effects.Applied, since));
             }
             notices.Reverse();   // en yeni duyuru en üstte
-            return new IettStatus(notices, closedLines.Distinct().ToList(), segments.Distinct().ToList(), skipped.Distinct().ToList(), now);
+            return new IettStatus(notices, closedLines.Distinct().ToList(), segments.Distinct().ToList(), skipped.Distinct().ToList(), now,
+                                  AnnouncedDays(all));
         }
+
+        // Duyurulardaki tarife günleri: tarih → o gün uygulanacak tarife. Aynı tarih için sonraki duyuru öncekini geçersiz kılar.
+        // Hatlara özel istisnalar ("144H ... iş günü tarifesiyle çalışacaktır") okunmaz: bütün hatlar duyurudaki tarifeyle sayılır.
+        internal static Dictionary<DateTime, ServiceDay> AnnouncedDays(IEnumerable<Announcement> announcements)
+        {
+            var days = new Dictionary<DateTime, ServiceDay>();
+            foreach (var a in announcements.Where(a => a.Published != null).OrderBy(a => a.Id))
+            {
+                var published = a.Published!.Value;
+                string body = a.Body.ToLower(Tr);
+                foreach (Match m in TarifeRow.Matches(body))
+                {
+                    int month = Array.IndexOf(Months, m.Groups[2].Value) + 1;
+                    int day = int.Parse(m.Groups[1].Value);
+                    // Yıl yazılmıyor: yayın yılı; Aralık'ta duyurulan Ocak günü sonraki yıl
+                    int year = month < published.Month - 6 ? published.Year + 1 : published.Year;
+                    if (day < 1 || day > DateTime.DaysInMonth(year, month))
+                        continue;
+                    var date = new DateTime(year, month, day);
+                    if (Tr.DateTimeFormat.GetDayName(date.DayOfWeek).ToLower(Tr) == m.Groups[3].Value)
+                        days[date] = Tarife(m.Groups[4].Value);
+                }
+
+                var sentence = TarifeSentence.Match(body);
+                if (sentence.Success)
+                    foreach (var (date, _) in TurkishDates.Find(a.Title, published.Year))
+                        days[date] = Tarife(sentence.Groups[1].Value);
+            }
+            return days;
+        }
+
+        // "cumartesi" → cumartesi tarifesi, "pazar" → pazar, "iş günü" / "hafta içi" → hafta içi
+        private static ServiceDay Tarife(string word) => word switch
+        {
+            "cumartesi" => ServiceDay.Saturday,
+            "pazar" => ServiceDay.Sunday,
+            _ => ServiceDay.Weekday
+        };
 
         // Metninde hiç tarih olmayan geçici değişiklik mi ("... nedeniyle hatlarımızda geçici değişiklik yapılmıştır")?
         // Öyleyse yayın günü başlamıştır ve İETT bittiğini duyurana kadar sürer. Metninde tarih olan duyuru

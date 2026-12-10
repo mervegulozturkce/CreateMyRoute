@@ -1,7 +1,7 @@
 // ============================================================
 // FerryTimetableService.cs — Şehir Hatları'nın resmî vapur tarifesi (sehirhatlari.istanbul → Seferler → İç Hatlar)
 // İçindekiler:
-//   - FerryDay, FerrySegment, FerryLine, FerryTimetable: hatlar, iskele arası süreler, hattın çalıştığı günler
+//   - FerrySegment, FerryLine, FerryTimetable: hatlar, iskele arası süreler, hattın çalıştığı günler (ServiceDay)
 //   - LoadAsync: hat sayfaları günde bir indirilir (saniyede bir sayfa), diskte saklanır; indirilemezse diskteki son tarife
 //   - ParsePage: bir hat sayfasındaki tablolardan iskele arası süreler ve günler
 //   - Pier, Days, Time: iskele adı, gün başlığı ve saat okuma
@@ -12,32 +12,25 @@
 // Parantezli saatler ("(08:15)") sırasız ve tutarsız (önceki iskeleden erken): kullanılmaz.
 // İki iskeleli hatlarda tablo sadece iki ucun kalkış saatlerini veriyor, yolculuk süresi yazmıyor: bu hatlardan süre çıkmaz.
 // Gece seferleri ("CUMA'YI CUMARTESİ'YE BAĞLAYAN GECELER") alınmaz: sadece iki gecenin birkaç saati çalışıyor.
-// Resmî tatil takvimi yok: "Pazar ve resmî tatil" tabloları sadece pazar günü sayılır.
+// "Pazar ve resmî tatil" tabloları pazar günü sayılır; resmî tatilde hangi günün tarifesinin geçerli olduğuna
+// ServiceCalendar.Ferry karar verir (tam gün resmî tatil = pazar).
 using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
 
 namespace CreateMyRoute.Services
 {
-    public enum FerryDay { Weekday, Saturday, Sunday }
-
     // Trips: sürenin hesaplandığı sefer sayısı
     public record FerrySegment(string From, string To, int Seconds, int Trips);
 
-    public record FerryLine(string Name, IReadOnlySet<FerryDay> Days, List<FerrySegment> Segments);
+    public record FerryLine(string Name, IReadOnlySet<ServiceDay> Days, List<FerrySegment> Segments);
 
     public record FerryTimetable(List<FerryLine> Lines, DateTime DownloadedAt)
     {
-        public static FerryDay DayOf(DateTime date) => date.DayOfWeek switch
-        {
-            DayOfWeek.Saturday => FerryDay.Saturday,
-            DayOfWeek.Sunday => FerryDay.Sunday,
-            _ => FerryDay.Weekday
-        };
-
-        // Tarifeye göre o gün hiç seferi olmayan hatlar (rotalarda kullanılmaz)
-        public List<string> NotRunningOn(DateTime date) =>
-            Lines.Where(l => !l.Days.Contains(DayOf(date))).Select(l => l.Name).ToList();
+        // Tarifeye göre o tarife gününde hiç seferi olmayan hatlar (rotalarda kullanılmaz).
+        // Gün ServiceCalendar.Ferry'den gelir: resmî tatil pazar sayılır.
+        public List<string> NotRunningOn(ServiceDay day) =>
+            Lines.Where(l => !l.Days.Contains(day)).Select(l => l.Name).ToList();
     }
 
     public class FerryTimetableService(IHttpClientFactory httpClientFactory, IWebHostEnvironment env, ILogger<FerryTimetableService> logger)
@@ -121,7 +114,7 @@ namespace CreateMyRoute.Services
             name = Regex.Replace(name, @"\s*-\s*", "-");
 
             var samples = new Dictionary<(string From, string To), List<int>>();
-            var days = new HashSet<FerryDay>();
+            var days = new HashSet<ServiceDay>();
             bool unknownDays = false, anyTable = false;
             foreach (Match table in Table.Matches(html))
             {
@@ -159,7 +152,7 @@ namespace CreateMyRoute.Services
             if (!anyTable)
                 return null;
             if (unknownDays && days.Count == 0)
-                days.UnionWith(Enum.GetValues<FerryDay>());
+                days.UnionWith(Enum.GetValues<ServiceDay>());
 
             var segments = samples.Select(kv => new FerrySegment(kv.Key.From, kv.Key.To, Median(kv.Value) * 60, kv.Value.Count))
                 .OrderBy(s => s.From, StringComparer.Ordinal).ThenBy(s => s.To, StringComparer.Ordinal).ToList();
@@ -168,23 +161,23 @@ namespace CreateMyRoute.Services
 
         // Tablo başlığındaki günler. Dipnotlar ("* Pazar günleri yapılmaz") tek tek seferler içindir, ilk yıldızdan öncesine bakılır.
         // Gece seferi → boş küme; okunamazsa null
-        internal static HashSet<FerryDay>? Days(string header)
+        internal static HashSet<ServiceDay>? Days(string header)
         {
             string h = header.Split('*')[0].ToUpper(Tr);
             if (h.Contains("GECE"))
-                return new HashSet<FerryDay>();
+                return new HashSet<ServiceDay>();
             if (h.StartsWith("HER"))
-                return new HashSet<FerryDay>(Enum.GetValues<FerryDay>());
-            var days = new HashSet<FerryDay>();
+                return new HashSet<ServiceDay>(Enum.GetValues<ServiceDay>());
+            var days = new HashSet<ServiceDay>();
             bool weekday = h.Contains("HAFTA İÇİ") || h.Contains("HAFTAİÇİ");
             if (weekday)
-                days.Add(FerryDay.Weekday);
+                days.Add(ServiceDay.Weekday);
             if (h.Contains("YAPILMAZ"))
                 return days.Count > 0 ? days : null;   // "Sadece Hafta İçi (Cumartesi, Pazar ve Resmi Tatil günleri yapılmaz)"
             if (h.Contains("CUMARTESİ"))
-                days.Add(FerryDay.Saturday);
+                days.Add(ServiceDay.Saturday);
             if (h.Contains("PAZAR") || h.Contains("TATİL"))
-                days.Add(FerryDay.Sunday);
+                days.Add(ServiceDay.Sunday);
             return days.Count > 0 ? days : null;
         }
 
