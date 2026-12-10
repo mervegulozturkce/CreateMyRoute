@@ -25,11 +25,14 @@ namespace CreateMyRoute.Services
         // Seçilen kategorilerden, güzergâha en az sapma ekleyen yerler (kategori başına en fazla perCategory tane).
         // Sapma = (başlangıç → yer) + (yer → varış) − (başlangıç → varış)
         // İki Dijkstra (başlangıçtan ve varıştan bütün duraklara) yeter: O(E log E) + yerleri sıralamak O(n log n)
-        public Dictionary<string, List<PlaceCandidate>> FindCandidates(string from, string to, IEnumerable<string> categories, int perCategory = 5, Graph? network = null)
+        // departures / startClock: durakta bekleme (RoutePlanner.Plan ile aynı). Varıştan geriye arama da yola çıkış
+        // saatiyle yapılır (yaklaşık: öneri sıralaması için)
+        public Dictionary<string, List<PlaceCandidate>> FindCandidates(string from, string to, IEnumerable<string> categories, int perCategory = 5,
+                                                                       Graph? network = null, IDepartures? departures = null, int startClock = 0)
         {
             var g = network ?? graph;
-            var fromTimes = Dijkstra.AllTimesFrom(g, from);
-            var toTimes = Dijkstra.AllTimesFrom(g, to);   // graf iki yönlü: varıştan yere = yerden varışa
+            var fromTimes = Dijkstra.AllTimesFrom(g, from, departures: departures, startClock: startClock);
+            var toTimes = Dijkstra.AllTimesFrom(g, to, departures: departures, startClock: startClock);   // graf iki yönlü: varıştan yere = yerden varışa
             int direct = fromTimes.GetValueOrDefault(to);
 
             var result = new Dictionary<string, List<PlaceCandidate>>();
@@ -57,7 +60,10 @@ namespace CreateMyRoute.Services
         }
 
         // Seçilen yerlere en kısa toplam yolu verecek sırayla uğrayan gezi
-        public TourResult? PlanTour(string from, string to, List<Place> selected, Graph? network = null)
+        // Sıra seçimi için süre tablosu yola çıkış saatindeki beklemelerle hesaplanır (yaklaşık); seçilen sıradaki
+        // her parçanın rotası ise o parçaya başlanan saatle (önceki parçalar + gezi süreleri) kurulur.
+        public TourResult? PlanTour(string from, string to, List<Place> selected, Graph? network = null,
+                                    IDepartures? departures = null, int startClock = 0)
         {
             var g = network ?? graph;
             if (selected.Count == 0 || selected.Count > MaxPlaces)
@@ -73,7 +79,7 @@ namespace CreateMyRoute.Services
             var times = new int[n, n];
             for (int i = 0; i < n; i++)
             {
-                var fromHere = Dijkstra.AllTimesFrom(g, points[i]);
+                var fromHere = Dijkstra.AllTimesFrom(g, points[i], departures: departures, startClock: startClock);
                 for (int j = 0; j < n; j++)
                 {
                     if (!fromHere.TryGetValue(points[j], out int t))
@@ -87,18 +93,26 @@ namespace CreateMyRoute.Services
             // Sıraya göre parça parça gerçek rotaları kur
             var tour = new TourResult();
             string current = from;
+            int clock = startClock;
             foreach (int index in order)
             {
                 var place = selected[index - 1];
-                tour.Legs.Add(new TourLeg(RouteBetween(g, current, place.Stop), place));
+                var route = RouteBetween(g, current, place.Stop, departures, clock);
+                tour.Legs.Add(new TourLeg(route, place));
+                clock += route.EstimatedSeconds + place.VisitMinutes * 60;
                 current = place.Stop;
             }
-            tour.Legs.Add(new TourLeg(RouteBetween(g, current, to), null));
+            tour.Legs.Add(new TourLeg(RouteBetween(g, current, to, departures, clock), null));
             return tour;
         }
 
         // Aynı duraktaki iki yer arasında (örn. Ayasofya → Sultanahmet Camii) ulaşım gerekmez: boş rota
-        private static RouteResult RouteBetween(Graph g, string a, string b) =>
-            Dijkstra.FindFastest(g, a, b) ?? new RouteResult();
+        private static RouteResult RouteBetween(Graph g, string a, string b, IDepartures? departures, int clock)
+        {
+            var route = Dijkstra.FindFastest(g, a, b, departures: departures, startClock: clock) ?? new RouteResult();
+            if (departures != null)
+                route.Schedule(departures, clock);
+            return route;
+        }
     }
 }

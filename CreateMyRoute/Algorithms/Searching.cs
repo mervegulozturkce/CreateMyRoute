@@ -1,10 +1,11 @@
 // ============================================================
-// Searching.cs — arama algoritması
+// Searching.cs — arama algoritmaları
 // İçindekiler:
 //   - BinarySearch: sıralı listede ikili arama, O(log n) (StopIndex.Resolve kullanır)
+//   - LowerBound: verilen değerden küçük olmayan ilk eleman, O(log n) (Timetable.Next: durağa gelen ilk araç)
 // ============================================================
 //binary search (ikili arama) algoritmasının bulunduğu dosya. Searching.cs
-//Tek bir metodu var: BinarySearch.Sıralı bir listede aradığın şeyin yerini buluyor.
+//BinarySearch sıralı bir listede aradığın şeyin yerini buluyor; LowerBound aranan yoksa ondan sonraki ilkini.
 namespace CreateMyRoute.Algorithms
 {
     public static class Searching
@@ -31,6 +32,27 @@ namespace CreateMyRoute.Algorithms
             }
 
             return -1;
+        }
+
+        // Alt sınır: sıralı listede key'den küçük olmayan ilk elemanın yeri (hepsi küçükse sorted.Count).
+        // "Durağa 14:07'de vardım, gelen ilk araç?" sorusu: 14:07'de araç olmayabilir, ondan sonraki ilki istenir.
+        // BinarySearch ile aynı yarıya bölme; eşit bulunca durmaz, solda daha erken eşit var mı diye bakmaya devam eder.
+        // Zaman: O(log n), bellek: O(1)
+        public static int LowerBound(List<int> sorted, int key)
+        {
+            int low = 0;
+            int high = sorted.Count;   // cevap [low, high] aralığında
+
+            while (low < high)
+            {
+                int mid = low + (high - low) / 2;
+                if (sorted[mid] < key)
+                    low = mid + 1;    // mid ve solu key'den küçük: cevap sağda
+                else
+                    high = mid;       // mid aday, solunda daha erken aday olabilir
+            }
+
+            return low;
         }
     }
 }

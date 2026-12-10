@@ -10,6 +10,8 @@
 // Veri seti: data.ibb.gov.tr → "İETT GTFS Verisi". Dosya adresleri her seferinde veri setinin kaydından (CKAN API) okunur.
 // Sefer saatlerinde sadece ilk ve son durağın saati var; ara durakların saati yok. Bu yüzden iki durak arası süre
 // = hattın resmî ortalama sefer süresi ÷ durak arası sayısı (kullanıcının kararı: gerçek veri yoksa hat ortalaması).
+// Durakta bekleme için her seferin ara duraktan geçiş saati = kalkış + o seferin kendi süresi ÷ durak arası sayısı × sıra
+// (GtfsTrip.PassAt).
 // Verideki bozukluklar:
 //   - Koordinatlar Excel'de bozulmuş: "410.191.700.005.564" → 41,0191700005564 (noktalar silinip 2 haneden sonra virgül)
 //   - routes.csv'de Türkçe harfler iki kez kodlanmış: "KADIKÃ–Y" → "KADIKÖY"
@@ -18,6 +20,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using CreateMyRoute.DataStructures;
 
 namespace CreateMyRoute.Services
 {
@@ -26,12 +29,23 @@ namespace CreateMyRoute.Services
 
     // Bir hattın bir yönü / çeşidi (GTFS'te route). TripSeconds: seferlerin ilk–son durak süresinin ortalaması.
     // Days: seferi olan tarife günleri (calendar.csv); null ise bilinmiyor, her gün çalışıyor sayılır
+    // Schedule: hattın seferleri (her seferin ilk duraktan kalkışı, kendi süresi, günleri); yoksa bekleme hesaplanmaz
     public record GtfsRoute(string Id, string Line, string Vehicle, List<string> StopIds, double TripSeconds, int Trips,
-                            IReadOnlySet<ServiceDay>? Days = null)
+                            IReadOnlySet<ServiceDay>? Days = null, List<GtfsTrip>? Schedule = null)
     {
         public double SegmentSeconds => TripSeconds / (StopIds.Count - 1);
 
         public bool RunsOn(ServiceDay day) => Days == null || Days.Contains(day);
+    }
+
+    // Bir sefer: ilk duraktan kalkış (gece yarısından saniye, gece yarısını geçen seferde 86400'den büyük olabilir),
+    // ilk–son durak süresi, tarife günleri (null: bilinmiyor, her gün)
+    public record GtfsTrip(int Start, int Seconds, IReadOnlySet<ServiceDay>? Days)
+    {
+        // Seferin k. duraktan (0'dan) geçiş saati. Resmî veride ara durakların saati yok: seferin kendi süresi
+        // durak arası sayısına eşit bölünür (kullanıcının kararı, Aralık 2026). Sabah seferi kısa, akşamki uzun sürüyorsa
+        // ara duraklara da öyle yansır.
+        public int PassAt(int k, int stopCount) => Start + (int)Math.Round((double)Seconds * k / (stopCount - 1));
     }
 
     // ValidUntil: tarifenin geçerlilik bitişi (calendar.csv end_date); bu tarihten sonra gün bilgisi eskimiş olur
@@ -60,6 +74,9 @@ namespace CreateMyRoute.Services
         // Grafa uygulanan otobüs / metrobüs bağlantılarından, tarife gününe göre o gün seferi olmayanlar (Program.cs atar)
         public IReadOnlyDictionary<ServiceDay, HashSet<(string Line, string From, string To)>> NotRunning { get; set; } =
             new Dictionary<ServiceDay, HashSet<(string Line, string From, string To)>>();
+
+        // Tarife günü → otobüs / metrobüs bağlantılarından geçiş saatleri (durakta bekleme için; Program.cs atar)
+        public IReadOnlyDictionary<ServiceDay, Timetable> Departures { get; set; } = new Dictionary<ServiceDay, Timetable>();
 
         // İETT tarifesinin geçerlilik bitişi (calendar.csv)
         public DateTime? ValidUntil { get; set; }
@@ -161,7 +178,9 @@ namespace CreateMyRoute.Services
                 HashSet<ServiceDay>? days = null;
                 if (serviceDays != null && group.All(t => serviceDays.ContainsKey(tripService[t.Key])))
                     days = group.SelectMany(t => serviceDays[tripService[t.Key]]).ToHashSet();
-                routes.Add(new GtfsRoute(group.Key, line, VehicleOf(line), sequence, group.Average(t => t.Value.Seconds), group.Count(), days));
+                var schedule = group.Select(t => new GtfsTrip(t.Value.Start, t.Value.Seconds,
+                    serviceDays != null && serviceDays.TryGetValue(tripService[t.Key], out var d) ? d : null)).ToList();
+                routes.Add(new GtfsRoute(group.Key, line, VehicleOf(line), sequence, group.Average(t => t.Value.Seconds), group.Count(), days, schedule));
             }
             return new GtfsData(stops, routes, downloadedAt, validUntil);
         }
@@ -297,6 +316,7 @@ namespace CreateMyRoute.Services
 
             public string RouteId { get; } = routeId;
             public int Seconds => _first != null && _last != null ? _last.Value - _first.Value : 0;
+            public int Start => _first ?? 0;   // ilk duraktan kalkış
 
             public void Add(int seq, int? arrival, int? departure)
             {

@@ -65,6 +65,7 @@ builder.Services.AddSingleton(sp =>
     var timetable = ferryTimetable.LoadAsync().GetAwaiter().GetResult();
     var ferry = timetable == null ? FerryUpdate.None : FerryNetworkBuilder.Apply(graph, timetable, pierPoints, rail.Locations);
     ferryTimetable.Unverified = ferry.Kept.ToHashSet();
+    ferryTimetable.Departures = ferry.Departures;
     if (ferry.Lines == 0)
         log.LogWarning("Şehir Hatları tarifesi okunamadı; elle yazılmış vapur hatları kullanılıyor");
     else
@@ -107,12 +108,16 @@ builder.Services.AddSingleton(sp =>
             gtfs!.DownloadedAt, bus.Lines, bus.Stops, bus.AverageSegmentSeconds);
         log.LogInformation("Tarife gününe göre seferi olmayan otobüs bağlantıları: hafta içi {Weekday}, cumartesi {Saturday}, pazar {Sunday}",
             bus.NotRunning[ServiceDay.Weekday].Count / 2, bus.NotRunning[ServiceDay.Saturday].Count / 2, bus.NotRunning[ServiceDay.Sunday].Count / 2);
+        log.LogInformation("Durakta bekleme için sefer geçiş saatleri: otobüs hafta içi {Weekday}, cumartesi {Saturday}, pazar {Sunday}; vapur hafta içi {FerryWeekday}",
+            bus.Departures[ServiceDay.Weekday].Count, bus.Departures[ServiceDay.Saturday].Count, bus.Departures[ServiceDay.Sunday].Count,
+            ferry.Departures.GetValueOrDefault(ServiceDay.Weekday)?.Count ?? 0);
         if (gtfs.ValidUntil < DateTime.Today)
             log.LogWarning("İETT tarifesinin geçerliliği {Date:dd.MM.yyyy} tarihinde bitmiş; İETT yenisini yayımlayana kadar hatların günleri eski tarifeden",
                 gtfs.ValidUntil);
     }
     var iettGtfs = sp.GetRequiredService<IettGtfsService>();
     iettGtfs.NotRunning = bus.NotRunning;
+    iettGtfs.Departures = bus.Departures;
     iettGtfs.ValidUntil = gtfs?.ValidUntil;
 
     // Eski veriden kalıp bağlantısı kalmayan duraklar silinir (aramada çıkmasın); gezi yeri / semt kaydı

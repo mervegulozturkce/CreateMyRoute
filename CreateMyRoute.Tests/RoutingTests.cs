@@ -92,11 +92,11 @@ namespace CreateMyRoute.Tests
         {
             var g = TestData.TransferGraph();
 
-            var fast = Dijkstra.FindFastest(g, "S", "T")!;                            // 2 dk + 5 ceza = 7 < 8
-            var fewTransfers = Dijkstra.FindFastest(g, "S", "T", transferPenaltyMin: 60)!;
+            var fast = Dijkstra.FindFastest(g, "S", "T")!;                            // 2 dk < 8 (aktarmaya süre eklenmez)
+            var fewTransfers = Dijkstra.FindFastest(g, "S", "T", transferPenaltyMin: 60)!;   // 2 + 60 ceza > 8
 
             Assert.Equal(1, fast.TransferCount);
-            Assert.Equal(7, fast.EstimatedMinutes);
+            Assert.Equal(2, fast.EstimatedMinutes);   // ceza sadece seçim için, süreye eklenmez
             Assert.Equal(0, fewTransfers.TransferCount);
         }
 

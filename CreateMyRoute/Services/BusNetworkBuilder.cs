@@ -2,7 +2,8 @@
 // BusNetworkBuilder.cs — İETT'nin otobüs ve metrobüs hatlarını (GTFS) grafa uygular
 // İçindekiler:
 //   - BusUpdate: eklenen hat / durak sayısı, otobüs ortalaması, bağlantısı kalmayan eski duraklar, durak konumları,
-//     tarife gününe göre çalışmayan bağlantılar
+//     tarife gününe göre çalışmayan bağlantılar, bağlantılardan geçiş saatleri (durakta bekleme)
+//   - AddPasses: seferlerin bir bağlantıya giriş saatleri (GtfsTrip.PassAt)
 //   - Apply: eski (elle yazılmış) otobüs / metrobüs hatları silinir, İETT'ninkiler eklenir
 //   - Places: aynı adlı duraklar birbirine yakınsa tek durak (yolun iki yakası, aynı meydan)
 //   - StopNames: graftaki durak adları (istasyonla birleşme, aynı adlı uzak duraklara durak kodu)
@@ -19,11 +20,13 @@ namespace CreateMyRoute.Services
     // AverageSegmentSeconds: bütün otobüs hatlarının durak arası ortalaması (bilgi için, log'a yazılır).
     // Locations: graftaki otobüs duraklarının konumu (raylı istasyonla birleşenler hariç: onların konumu istasyonunki).
     // NotRunning: tarife günü → o gün hiçbir seferi geçmeyen bağlantılar (hat, durak, durak; iki yön de)
+    // Departures: tarife günü → bağlantılardan geçiş saatleri (durakta bekleme için; GtfsTrip.PassAt)
     public record BusUpdate(int Lines, int Stops, double AverageSegmentSeconds, List<string> Orphans,
                             Dictionary<string, StationPoint> Locations,
-                            Dictionary<ServiceDay, HashSet<(string Line, string From, string To)>> NotRunning)
+                            Dictionary<ServiceDay, HashSet<(string Line, string From, string To)>> NotRunning,
+                            Dictionary<ServiceDay, Timetable> Departures)
     {
-        public static readonly BusUpdate None = new(0, 0, 0, new(), new(), new());
+        public static readonly BusUpdate None = new(0, 0, 0, new(), new(), new(), new());
     }
 
     public static class BusNetworkBuilder
@@ -47,10 +50,13 @@ namespace CreateMyRoute.Services
             // Bağlantının tarife günleri: onu kullanan bütün hat çeşitlerinin (gidiş, dönüş, kısa sefer) günleri birleşir.
             // null: günü bilinmeyen bir çeşit de geçiyor, her gün çalışıyor sayılır.
             var linkDays = new Dictionary<(string, string, string), HashSet<ServiceDay>?>();
+            var departures = Enum.GetValues<ServiceDay>().ToDictionary(day => day, _ => new Timetable());
             int lines = 0;
             foreach (var route in data.Routes.OrderByDescending(r => r.Trips))
             {
-                var stops = route.StopIds.Where(names.ContainsKey).Select(id => names[id]).ToList();
+                // Graftaki durak adı ve İETT dizisindeki sırası (geçiş saati sıradan hesaplanır)
+                var at = route.StopIds.Select((id, k) => (Id: id, K: k)).Where(s => names.ContainsKey(s.Id)).ToList();
+                var stops = at.Select(s => names[s.Id]).ToList();
                 bool any = false;
                 double pending = 0;   // aynı durağa düşen ardışık duraklarda süre bir sonrakine eklenir
                 for (int i = 0; i + 1 < stops.Count; i++)
@@ -59,6 +65,7 @@ namespace CreateMyRoute.Services
                     if (stops[i] == stops[i + 1])
                         continue;
                     AddDays(linkDays, (route.Line, stops[i], stops[i + 1]), route.Days);
+                    AddPasses(departures, route, stops[i], stops[i + 1], at[i].K);
                     if (added.Add((stops[i], stops[i + 1], route.Line)) && added.Add((stops[i + 1], stops[i], route.Line)))
                     {
                         foreach (var stop in new[] { stops[i], stops[i + 1] })
@@ -89,7 +96,18 @@ namespace CreateMyRoute.Services
                 .Where(l => l.Value != null && !l.Value.Contains(day))
                 .SelectMany(l => new[] { l.Key, (l.Key.Item1, l.Key.Item3, l.Key.Item2) })
                 .ToHashSet());
-            return new BusUpdate(lines, names.Values.Distinct().Count(), average, orphans, busLocations, notRunning);
+            return new BusUpdate(lines, names.Values.Distinct().Count(), average, orphans, busLocations, notRunning, departures);
+        }
+
+        // Hattın bütün seferlerinin bu bağlantıya (k. duraktan) giriş saatleri, seferin tarife günlerinin tablolarına
+        private static void AddPasses(Dictionary<ServiceDay, Timetable> departures, GtfsRoute route, string from, string to, int k)
+        {
+            foreach (var trip in route.Schedule ?? Enumerable.Empty<GtfsTrip>())
+            {
+                int pass = trip.PassAt(k, route.StopIds.Count);
+                foreach (var day in (IEnumerable<ServiceDay>?)trip.Days ?? departures.Keys)
+                    departures[day].Add(route.Line, from, to, pass);
+            }
         }
 
         // Aynı adlı duraklardan birbirine yakın olanlar bir yer (zincirleme: A–B yakın, B–C yakın → A, B, C bir yer).

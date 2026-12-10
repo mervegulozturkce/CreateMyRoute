@@ -34,11 +34,50 @@
     }
 
     // Bir rotanın hat hat güzergâhı
+    // Gece yarısından saniye → "14:07" (gece yarısını geçen sefer: 25:10 → 01:10)
+    string Clock(int seconds) => TimeSpan.FromSeconds(seconds % DepartureBoard.Day).ToString(@"hh\:mm");
+
     void RouteLegs(RouteResult route)
     {
+        var legs = route.GetLegs();
         <ol class="list-unstyled mb-0">
-            @foreach (var leg in route.GetLegs())
+            @for (int li = 0; li < legs.Count; li++)
             {
+                var leg = legs[li];
+                // Aktarma: araçtan inip (arada yürüyerek) başka araca binmek. Yürüme + bekleme birlikte gösterilir.
+                var walk = li > 0 && legs[li - 1].Vehicle == WalkingNetworkBuilder.Vehicle ? legs[li - 1] : null;
+                bool transfer = li > 0 && leg.Boarding != null && legs.Take(li).Any(l => l.Vehicle != WalkingNetworkBuilder.Vehicle);
+                if (leg.Boarding is Boarding boarding)
+                {
+                    <li class="d-flex gap-2 mb-2 small">
+                        <span class="badge text-bg-light align-self-start" style="min-width: 5.5rem;">⏳ Bekleme</span>
+                        <span class="text-muted">
+                            @if (boarding.Kind == BoardingKind.Timed)
+                            {
+                                <span>@leg.From durağında @Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme · gelen ilk @(leg.Line == leg.Vehicle ? leg.Vehicle : leg.Line): saat @Clock(boarding.At)</span>
+                                @if (transfer)
+                                {
+                                    int walkMin = walk?.Minutes ?? 0;
+                                    <br />
+                                    <strong>Aktarma: @Duration.Format(walkMin) yürüme + @Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme = @Duration.Format(walkMin + Connection.Minutes(boarding.WaitSec))</strong>
+                                }
+                                <br />
+                                @(leg.Vehicle == FerryNetworkBuilder.Vehicle
+                                    ? "ⓘ Şehir Hatları tarifesindeki iskeleden kalkış saati"
+                                    : "ⓘ İETT sefer saatinden hesaplandı: ilk duraktan kalkış + o seferin kendi süresi durak sayısına eşit bölünerek (resmî veride ara durak saati yok)")
+                            }
+                            else
+                            {
+                                <span>@leg.From durağında bekleme bilinmiyor: bu hattın sefer saatleri yayımlanmıyor, süreye eklenmedi</span>
+                                @if (transfer && walk != null)
+                                {
+                                    <br />
+                                    <strong>Aktarma: @Duration.Format(walk.Minutes) yürüme + bekleme (bilinmiyor)</strong>
+                                }
+                            }
+                        </span>
+                    </li>
+                }
                 <li class="d-flex gap-2 mb-2">
                     <span class="badge text-bg-primary align-self-start" style="min-width: 5.5rem;">
                         @(leg.Line == "" || leg.Line == leg.Vehicle ? leg.Vehicle : $"{leg.Vehicle} {leg.Line}")
@@ -267,7 +306,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                                        checked="@Model.Places.Contains(c.Place.Name)" />
                                 <label class="form-check-label" for="@id">
                                     @c.Place.Name
-                                    <span class="text-muted small">(@c.Place.Stop · +@Duration.Format(c.DetourMinutes) yol · ~@Duration.Format(c.Place.VisitMinutes) gezi)</span>
+                                    <span class="text-muted small">(@c.Place.Stop · +@Duration.Format(c.DetourMinutes) yol · ~@Duration.Format(c.Place.VisitMinutes) gezi, tahmini)</span>
                                 </label>
                             </div>
                         }
@@ -296,7 +335,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
         <div class="card-header d-flex flex-wrap justify-content-between gap-2">
             <strong>Gezi rotan</strong>
             <span class="text-muted">
-                ~@Duration.Format(tour.TravelMinutes) yol + ~@Duration.Format(tour.VisitMinutes) gezi =
+                ~@Duration.Format(tour.TravelMinutes) yol + ~@Duration.Format(tour.VisitMinutes) gezi (tahmini) =
                 <strong>~@Duration.Format(tour.TotalMinutes)</strong>
             </span>
         </div>
@@ -320,7 +359,8 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                     <div class="mb-2">
                         <span class="badge text-bg-success">Gez</span>
                         <strong>@leg.Visit.Name</strong>
-                        <span class="text-muted small">(@leg.Visit.Category · @leg.Visit.Stop durağı · ~@Duration.Format(leg.Visit.VisitMinutes))</span>
+                        <span class="text-muted small">(@leg.Visit.Category · @leg.Visit.Stop durağı · ~@Duration.Format(leg.Visit.VisitMinutes) gezi)</span>
+                        <br /><span class="text-muted small">ⓘ Gezi süresi tahmini: resmî bir kaynak yok, elle yazılmış</span>
                     </div>
                 }
                 else
@@ -348,6 +388,10 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
             <div>
                 <strong>@(i + 1). @route.Label</strong>
                 <span class="text-muted ms-2">~@Duration.Format(route.EstimatedMinutes)</span>
+                @if (route.WaitSeconds > 0)
+                {
+                    <span class="text-muted small">(@Duration.Format(route.WaitMinutes) durakta bekleme dahil)</span>
+                }
             </div>
             <form method="post" asp-page-handler="Save" asp-route-index="@i">
                 @{ HiddenQuery(); }
@@ -370,5 +414,8 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
 }
 
 <p class="text-muted small">
-    Süreler yaklaşıktır; her aktarma için @RouteResult.TransferMinutes dk yürüme ve bekleme eklenmiştir.
+    Süreler yaklaşıktır. Durakta bekleme, yola çıkış saati @Model.DepartAt.ToString("HH:mm") alınarak durağa gelen ilk araca göre:
+    otobüs ve metrobüste İETT sefer saatleri (ara durağa geliş, seferin kendi süresi durak sayısına eşit bölünerek hesaplanır),
+    vapurda Şehir Hatları tarifesi. Metro, Marmaray, tramvay, minibüs gibi sefer saati yayımlanmayan hatlarda bekleme bilinmiyor, süreye eklenmedi.
+    Aktarmadaki yürüme süresi OpenRouteService'ten (gerçek yaya yolu).
 </p>

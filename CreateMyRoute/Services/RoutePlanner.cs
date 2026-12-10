@@ -3,6 +3,7 @@
 // İçindekiler:
 //   - Plan: farklı stratejilerle (Dijkstra, BFS, sadece raylı, yürümesiz, vapurlu) aday rotalar, her ölçütte en iyisi (MergeSort)
 //   - AddAlternatives: ceza yöntemiyle farklı hatlardan giden alternatif rotalar
+//   - Timed: rotanın durakta beklemelerini yola çıkış saatine göre hesaplar
 //   - LinesOf: rotanın bindiği hatlar
 // ============================================================
 //RoutePlanner, kullanıcıya birkaç farklı rota seçeneği hazırlayan sınıf.
@@ -24,7 +25,9 @@ namespace CreateMyRoute.Services
         private const int PenaltyFactor = 2;
 
         // network: kapanışlar uygulanmış graf (null = asıl graf)
-        public List<RouteResult> Plan(string from, string to, RouteCriterion criterion, Graph? network = null)
+        // departures: durakta bekleme için sefer saatleri (null = bekleme yok); startClock: yola çıkış saati (gece yarısından saniye)
+        public List<RouteResult> Plan(string from, string to, RouteCriterion criterion, Graph? network = null,
+                                      IDepartures? departures = null, int startClock = 0)
         {
             var g = network ?? graph;
             var candidates = new List<RouteResult>();
@@ -38,26 +41,27 @@ namespace CreateMyRoute.Services
                     candidates.Add(route);   // aynı rotayı başka bir strateji bulduysa tekrar ekleme
             }
 
+            RouteResult? Fastest(int penalty = 0, Func<Connection, bool>? allow = null, Func<Connection, int>? cost = null) =>
+                Dijkstra.FindFastest(g, from, to, penalty, allow, cost, departures, startClock);
+
             // Farklı stratejilerle aday rotalar. Birbirinden bağımsızlar (graf sadece okunur): aynı anda çalışırlar,
             // sonuçlar yine bu sırayla eklenir (aynı rotayı iki strateji bulursa öndeki kalır)
             var strategies = new Func<RouteResult?>[]
             {
-                () => Dijkstra.FindFastest(g, from, to),                                  // en hızlı
-                () => Dijkstra.FindFastest(g, from, to, transferPenaltyMin: 20),          // az aktarmalı
-                () => Dijkstra.FindFastest(g, from, to, transferPenaltyMin: 60),          // en az aktarmalı
-                () => Bfs.FindFewestStops(g, from, to),                                   // en az duraklı
-                () => Bfs.FindFewestTransfers(g, from, to),                               // en az aktarmalı (BFS)
-                () => Dijkstra.FindFastest(g, from, to,
-                    allow: c => RouteResult.IsRail(c.Vehicle) || c.Vehicle == "Yürüme"),  // sadece raylı sistem
-                () => Dijkstra.FindFastest(g, from, to,
-                    allow: c => c.Vehicle != "Yürüme"),                                    // yürümesiz
-                () => Dijkstra.FindFastest(g, from, to,
-                    cost: c => c.Vehicle == "Vapur" ? c.DurationSec / 4 : c.DurationSec),  // vapuru cazip göster
+                () => Fastest(),                                                                     // en hızlı
+                () => Fastest(penalty: 20),                                                          // az aktarmalı
+                () => Fastest(penalty: 60),                                                          // en az aktarmalı
+                () => Bfs.FindFewestStops(g, from, to),                                              // en az duraklı
+                () => Bfs.FindFewestTransfers(g, from, to),                                          // en az aktarmalı (BFS)
+                () => Fastest(allow: c => RouteResult.IsRail(c.Vehicle) || c.Vehicle == "Yürüme"),  // sadece raylı sistem
+                () => Fastest(allow: c => c.Vehicle != "Yürüme"),                                    // yürümesiz
+                () => Fastest(cost: c => c.Vehicle == "Vapur" ? c.DurationSec / 4 : c.DurationSec),  // vapuru cazip göster
             };
             var found = new RouteResult?[strategies.Length];
             Parallel.For(0, strategies.Length, i => found[i] = strategies[i]());
             foreach (var route in found)
-                Add(route);
+                if (Timed(route, departures, startClock))
+                    Add(route);
 
             if (candidates.Count == 0)
                 return candidates;
@@ -95,7 +99,7 @@ namespace CreateMyRoute.Services
             foreach (var route in result)
                 route.Label = string.Join(" · ", labelsOf[route]);
 
-            AddAlternatives(g, from, to, result, limit);
+            AddAlternatives(g, from, to, result, limit, departures, startClock);
             return result;
         }
 
@@ -103,7 +107,8 @@ namespace CreateMyRoute.Services
         // Dijkstra başka hatlardan giden bir rota bulursa alternatif olarak eklenir; bulduğu rotanın
         // hatları da cezalandırılır, bir sonraki deneme yine farklı bir yol arar.
         // Hat kapatılmıyor, sadece pahalılaşıyor: başka yol yoksa (ör. Adalar'a sadece vapur) yine kullanılabilir.
-        private static void AddAlternatives(Graph g, string from, string to, List<RouteResult> shown, int limit)
+        private static void AddAlternatives(Graph g, string from, string to, List<RouteResult> shown, int limit,
+                                            IDepartures? departures, int startClock)
         {
             var penalized = new HashSet<string>();
             var lineSets = shown.Select(LinesOf).ToList();
@@ -114,8 +119,9 @@ namespace CreateMyRoute.Services
             for (int i = 0; i < MaxAlternativeTries && found < MaxAlternatives; i++)
             {
                 var route = Dijkstra.FindFastest(g, from, to,
-                    cost: c => penalized.Contains(c.Line) ? c.DurationSec * PenaltyFactor : c.DurationSec);
-                if (route == null)
+                    cost: c => penalized.Contains(c.Line) ? c.DurationSec * PenaltyFactor : c.DurationSec,
+                    departures: departures, startClock: startClock);
+                if (route == null || !Timed(route, departures, startClock))
                     break;
 
                 var lines = LinesOf(route);
@@ -133,6 +139,11 @@ namespace CreateMyRoute.Services
                 lineSets.Add(lines);
             }
         }
+
+        // Rotanın beklemeleri gerçek saatle (tercih cezası / cost'suz) hesaplanır. O saatte seferi kalmayan hatla giden
+        // rota (BFS bekleme bilmez) false: gösterilmez
+        private static bool Timed(RouteResult? route, IDepartures? departures, int startClock) =>
+            route == null || departures == null || route.Schedule(departures, startClock);
 
         // Rotanın bindiği hatlar (yürüme hariç); iki rota aynı hatlardan geçiyorsa farklı sayılmaz
         private static HashSet<string> LinesOf(RouteResult route) =>

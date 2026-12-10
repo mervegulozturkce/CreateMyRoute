@@ -1,14 +1,15 @@
 // ============================================================
 // FerryTimetableService.cs — Şehir Hatları'nın resmî vapur tarifesi (sehirhatlari.istanbul → Seferler → İç Hatlar)
 // İçindekiler:
-//   - FerrySegment, FerryLine, FerryTimetable: hatlar, iskele arası süreler, hattın çalıştığı günler (ServiceDay)
+//   - FerrySegment, FerryDeparture, FerryLine, FerryTimetable: hatlar, iskele arası süreler, iskeleden kalkış saatleri,
+//     hattın çalıştığı günler (ServiceDay)
 //   - LoadAsync: hat sayfaları günde bir indirilir (saniyede bir sayfa), diskte saklanır; indirilemezse diskteki son tarife
 //   - ParsePage: bir hat sayfasındaki tablolardan iskele arası süreler ve günler
 //   - Pier, Days, Time: iskele adı, gün başlığı ve saat okuma
 // ============================================================
 // Her hat sayfasında yön ve gün başına bir tablo var: sütunlar iskeleler, satırlar seferler (iskeleden kalkış saati,
 // son sütunda varış). İki iskele arası süre = aynı seferde iki iskelenin saat farkı (ara iskeledeki bekleme dahil);
-// hattın bütün seferlerinin ortancası alınır. "-" o iskeleye uğranmadığını gösterir: atlanan iskele doğrudan sefer olur.
+// hattın bütün seferlerinin ortancası alınır. Kalkış saatleri olduğu gibi saklanır (durakta bekleme: gelen ilk vapur). "-" o iskeleye uğranmadığını gösterir: atlanan iskele doğrudan sefer olur.
 // Parantezli saatler ("(08:15)") sırasız ve tutarsız (önceki iskeleden erken): kullanılmaz.
 // İki iskeleli hatlarda tablo sadece iki ucun kalkış saatlerini veriyor, yolculuk süresi yazmıyor: bu hatlardan süre çıkmaz.
 // Gece seferleri ("CUMA'YI CUMARTESİ'YE BAĞLAYAN GECELER") alınmaz: sadece iki gecenin birkaç saati çalışıyor.
@@ -17,13 +18,19 @@
 using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
+using CreateMyRoute.DataStructures;
 
 namespace CreateMyRoute.Services
 {
     // Trips: sürenin hesaplandığı sefer sayısı
     public record FerrySegment(string From, string To, int Seconds, int Trips);
 
-    public record FerryLine(string Name, IReadOnlySet<ServiceDay> Days, List<FerrySegment> Segments);
+    // Bir seferin bir iskeleden sonraki iskeleye kalkışı. Seconds: tablonun gününün gece yarısından saniye
+    // (gece yarısını geçen sefer 86400'den büyük). Days: tablonun günleri
+    public record FerryDeparture(string From, string To, IReadOnlySet<ServiceDay> Days, int Seconds);
+
+    public record FerryLine(string Name, IReadOnlySet<ServiceDay> Days, List<FerrySegment> Segments,
+                            List<FerryDeparture>? Departures = null);
 
     public record FerryTimetable(List<FerryLine> Lines, DateTime DownloadedAt)
     {
@@ -74,6 +81,9 @@ namespace CreateMyRoute.Services
         // Tarifede süresi olmadığı için eski (elle yazılmış) süresiyle bırakılan hatlar: ekranda "doğrulanmadı" notu
         public IReadOnlySet<string> Unverified { get; set; } = new HashSet<string>();
 
+        // Tarife günü → graftaki iskelelerden kalkış saatleri (durakta bekleme için; Program.cs atar)
+        public IReadOnlyDictionary<ServiceDay, Timetable> Departures { get; set; } = new Dictionary<ServiceDay, Timetable>();
+
         public async Task<FerryTimetable?> LoadAsync()
         {
             var files = Directory.Exists(CacheFolder) ? Directory.GetFiles(CacheFolder, "*.html") : Array.Empty<string>();
@@ -114,6 +124,7 @@ namespace CreateMyRoute.Services
             name = Regex.Replace(name, @"\s*-\s*", "-");
 
             var samples = new Dictionary<(string From, string To), List<int>>();
+            var departures = new List<(string From, string To, HashSet<ServiceDay>? Days, int Seconds)>();
             var days = new HashSet<ServiceDay>();
             bool unknownDays = false, anyTable = false;
             foreach (Match table in Table.Matches(html))
@@ -132,20 +143,33 @@ namespace CreateMyRoute.Services
                 var piers = rows.FirstOrDefault(r => r.Class.Contains("table-head-text")).Cells?.Select(Pier).ToList();
                 if (piers == null || piers.Count < 2)
                     continue;   // iki iskeleli hat: sadece kalkış saatleri, süre yok
+                int lastStart = 0;   // önceki seferin ilk kalkışı (dakika): gece yarısından sonraki seferler tablonun sonunda
                 foreach (var (_, cells) in rows.Where(r => r.Cells.Count == piers.Count))
                 {
                     var stops = cells.Select((c, i) => (Pier: piers[i], Time: Time(c))).Where(x => x.Time != null).ToList();
+                    if (stops.Count == 0)
+                        continue;
+                    // Seferin saatleri, gece yarısını geçince 24 saat eklenerek (23:50 → 00:10 = 1450 dk)
+                    int day = (int)stops[0].Time!.Value.TotalMinutes < 4 * 60 && lastStart >= 20 * 60 ? 24 * 60 : 0;
+                    var clock = new List<int>();
+                    foreach (var s in stops)
+                    {
+                        int m = (int)s.Time!.Value.TotalMinutes + day;
+                        if (clock.Count > 0 && m < clock[^1])
+                            m += 24 * 60;
+                        clock.Add(m);
+                    }
+                    lastStart = clock[0];
                     for (int i = 0; i + 1 < stops.Count; i++)
                     {
                         var (a, b) = (stops[i], stops[i + 1]);
-                        int minutes = (int)(b.Time!.Value - a.Time!.Value).TotalMinutes;
-                        if (minutes < 0)
-                            minutes += 24 * 60;   // gece yarısını geçen sefer
+                        int minutes = clock[i + 1] - clock[i];
                         if (a.Pier == b.Pier || minutes < 1 || minutes > 180)
                             continue;   // ring hattının başı / sonu ya da tablodaki yazım hatası
                         if (!samples.TryGetValue((a.Pier, b.Pier), out var list))
                             samples[(a.Pier, b.Pier)] = list = new List<int>();
                         list.Add(minutes);
+                        departures.Add((a.Pier, b.Pier, tableDays, clock[i] * 60));
                     }
                 }
             }
@@ -156,7 +180,9 @@ namespace CreateMyRoute.Services
 
             var segments = samples.Select(kv => new FerrySegment(kv.Key.From, kv.Key.To, Median(kv.Value) * 60, kv.Value.Count))
                 .OrderBy(s => s.From, StringComparer.Ordinal).ThenBy(s => s.To, StringComparer.Ordinal).ToList();
-            return new FerryLine(name, days, segments);
+            // Gün başlığı okunamayan tablonun kalkışları hattın günlerini alır
+            var timed = departures.Select(d => new FerryDeparture(d.From, d.To, d.Days ?? days, d.Seconds)).ToList();
+            return new FerryLine(name, days, segments, timed);
         }
 
         // Tablo başlığındaki günler. Dipnotlar ("* Pazar günleri yapılmaz") tek tek seferler içindir, ilk yıldızdan öncesine bakılır.

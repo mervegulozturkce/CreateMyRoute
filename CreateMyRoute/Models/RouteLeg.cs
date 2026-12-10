@@ -16,5 +16,8 @@ namespace CreateMyRoute.Models
         public int StopCount { get; set; }
         public int Seconds { get; set; }
         public int Minutes => Connection.Minutes(Seconds);
+
+        // Bu parçanın aracına binerken durakta bekleme (yürüme parçasında ve beklemesi hesaplanmamış rotada null)
+        public Boarding? Boarding { get; set; }
     }
 }

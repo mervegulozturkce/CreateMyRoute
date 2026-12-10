@@ -33,7 +33,8 @@
 - **Canlı yoğunluk puanı:** İBB'nin 5 dakikada bir güncellenen trafik indeksi gösterilir (🟢 akıcı, 🟡 normal, 🟠 yoğun, 🔴 çok yoğun) ve karayolu sürelerine yansıtılır (ayrıntı: *Süreler nereden geliyor?*).
 - **Yazarken öneri:** "ka" yazınca Kadıköy, Kabataş, Karaköy... önerilir.
 - **Esnek arama:** Durak, gezi yeri ("Ayasofya") ya da semt adı ("Talatpaşa") yazılabilir; büyük/küçük harf ve Türkçe karakter farkı önemsizdir. Listede olmayan yer için yapay zekâ en yakın durağı önerir.
-- **Gezi planı:** Güzergâha yakın müze, park vb. önerilir; seçilen yerlere en kısa sırayla uğranır.
+- **Durakta bekleme:** Araca her binişte (yola çıkarken, aktarmada, yürüdükten sonra) durağa varış saatinden sonra o durağa gelen ilk aracın saatine kadar beklenir; yola çıkış saati arama anıdır. Aktarmada ekranda "X dk yürüme + Y dk bekleme = Z dk aktarma" yazar. Dijkstra en hızlı rotayı bu beklemelerle seçer; o saatten sonra seferi kalmayan hat kullanılmaz (ayrıntı: *Süreler nereden geliyor?*).
+- **Gezi planı:** Güzergâha yakın müze, park vb. önerilir; seçilen yerlere en kısa sırayla uğranır. Yerlerdeki gezi süreleri resmî bir kaynaktan değil, elle yazılmış (`yerler.csv`, `ZiyaretDk`); ekranda "tahmini" notuyla gösterilir.
 - **Geri al / yinele:** Aramalar arasında tarayıcıdaki geri-ileri gibi gezinme.
 - **Favoriler:** Rotalar JSON dosyasına kaydedilir.
 
@@ -48,7 +49,15 @@
 | Vapur | Şehir Hatları'nın resmî sefer tarifesi: her iskele arası, o hattın seferlerindeki saat farklarının ortancası (iskelede bekleme dahil). Bugün tarifeye göre çalışmayan hat (ör. sadece hafta sonu olan) rotalarda kullanılmaz. Tarifede süresi yayımlanmayan hatlar (Kartal–Adalar) eski elle yazılmış süreyle kalır; ekranda "doğrulanmadı" notu var | Etkilenmez |
 | Yürüme | OpenRouteService yaya süresi (OpenStreetMap yolları), en fazla 10 dk | Etkilenmez |
 
-Duraklardaki bekleme süresi bilinmiyor (sefer sıklığı verisi tüm hatlar için yok); bunun yerine her aktarmaya 5 dk yürüme ve bekleme eklenir.
+**Durakta bekleme** = durağa gelen ilk aracın saati − durağa varış saati (`Timetable`, `DepartureBoard`):
+
+| Ulaşım | Aracın durağa geliş saati |
+|---|---|
+| Otobüs, metrobüs | İETT GTFS sefer saatleri. Resmî veride her seferin yalnızca ilk duraktan kalkışı ve son durağa varışı var, ara durakların saati yok. Ara durağa geliş = kalkış + o seferin kendi süresi ÷ durak arası sayısı × durak sırası (sabah 40 dk süren seferle akşam 80 dk süren sefer ara duraklara farklı saatlerde gelir). Formülle hesaplandığı ekranda yazılı |
+| Vapur | Şehir Hatları tarifesinde her iskeleden kalkış saati (doğrudan resmî) |
+| Metro, Marmaray, tramvay, füniküler, teleferik, minibüs, dolmuş | Sefer saatleri yayımlanmıyor: bekleme bilinmiyor, süreye eklenmez, ekranda "bekleme bilinmiyor" yazar |
+
+Gece yarısını geçen seferler için dünün tarifesine de bakılır (dünün 24:20'si bugünün 00:20'si). Aktarmadaki yürüme süresi zaten ayrı bir adım (OpenRouteService). Eskiden her aktarmaya eklenen sabit 5 dk kaldırıldı; "az aktarmalı" rotaları bulmak için kullanılan 20 / 60 dk'lık aktarma cezaları yalnızca seçim içindir, ekrandaki süreye eklenmez.
 
 Tarife günlerinde bilinen sınırlar:
 - İETT duyurusundaki hatlara özel istisnalar ("144H ... iş günü tarifesiyle çalışacaktır") okunmaz; bütün hatlar duyurudaki tarifeyle sayılır.
@@ -62,14 +71,14 @@ Vapur tarifesinde bilinen sınırlar: gece seferleri (tarifedeki "GECELER" tablo
 | Klasör | İçerik |
 |---|---|
 | `DataStructures/` | Kendi yazdığımız veri yapıları: `Graph`, `MyStack`, `MyQueue`, `MinHeap`, `Trie` |
-| `Algorithms/` | `Bfs`, `Dijkstra`, `PathBuilder`, `Sorting` (merge sort, quick sort), `Searching` (binary search), `BestOrder` |
+| `Algorithms/` | `Bfs`, `Dijkstra`, `PathBuilder`, `Sorting` (merge sort, quick sort), `Searching` (binary search, lower bound), `BestOrder` |
 | `Services/` | Rota ve gezi planlama, arama geçmişi, yapay zekâ; resmî veriyi okuyanlar (`IettGtfsService`, `MetroLinesService`, `RailStationsService`, `MinibusService`, `PierService`, `FerryTimetableService`, `HolidayService`, `OrsMatrixService`); bu veriyi grafa uygulayanlar (`RailNetworkBuilder`, `BusNetworkBuilder`, `MinibusNetworkBuilder`, `FerryNetworkBuilder`, `WalkingNetworkBuilder`, `StatedTripTimes`); canlı durum (`MetroStatusService`, `FerryStatusService`, `IettStatusService`, `TrafficService`) |
 | `Models/` | `Connection`, `RouteResult`, `RouteLeg`, `RouteQuery`, `Place`... |
 | `Pages/` | `Index` (arama formu), `Result` (rota kartları) |
 | `Data/` | Başlangıç grafı (`duraklar.csv`, `baglantilar.csv`; açılışta resmî verilerle güncellenir), `yerler.csv`, `semtler.csv` |
 | `App_Data/` | İndirilen veriler ve OpenRouteService önbelleği (git'e gönderilmez) |
 | `tools/CreateMyRoute.DataGen/` | Başlangıç CSV'lerini üreten program |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 217 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 227 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -103,13 +112,14 @@ Yürüme ve minibüs / dolmuş süreleri: © openrouteservice.org by HeiGIT, har
 | Graf | `DataStructures/Graph.cs` | Duraklar düğüm, hatlar kenar (komşuluk listesi) |
 | Trie | `DataStructures/Trie.cs` | Yazarken durak önerisi |
 | BFS | `Algorithms/Bfs.cs` | En az duraklı rota (BFS), en az aktarmalı rota (0-1 BFS) |
-| Dijkstra | `Algorithms/Dijkstra.cs` | En hızlı rota (aktarma cezalı), alternatif rotalar, gezi süreleri |
+| Dijkstra | `Algorithms/Dijkstra.cs` | En hızlı rota (durakta bekleme dahil, az aktarmalı için aktarma cezalı), alternatif rotalar, gezi süreleri |
 | Çok kriterli rota | `Services/RoutePlanner.cs` | Farklı stratejilerin adayları 7 ölçüte göre sıralanır |
 | Kapalı yollar (dinamik kenar kaldırma) | `DataStructures/Graph.cs` (`RemoveLine`, `CloseStop`, `RemoveLineSegment`, `CloseLineAt`) | Metro İstanbul, Şehir Hatları ve İETT verisiyle |
 | Canlı yoğunluk puanı | `Services/TrafficService.cs`, `Graph.WithTraffic` | İBB trafik indeksi |
 | Merge sort | `Algorithms/Sorting.cs` | Rotaları ölçüte göre sıralamak (kararlı olduğu için) |
 | Quick sort | `Algorithms/Sorting.cs` | Durak adlarını alfabetik sıralamak |
-| Binary search | `Algorithms/Searching.cs` | Yazılan adı gerçek durak adına çevirmek (`StopIndex`) |
+| Binary search | `Algorithms/Searching.cs` | Yazılan adı gerçek durak adına çevirmek (`StopIndex`); `LowerBound` ile durağa gelen ilk aracı bulmak (`Timetable`) |
+| Sefer saatleri tablosu | `DataStructures/Timetable.cs`, `Services/DepartureBoard.cs` | (hat, durak, sonraki durak) → sıralı geçiş saatleri; durakta bekleme |
 | Stack | `DataStructures/MyStack.cs` | Rotayı sondan başa toplayıp düzeltmek (`PathBuilder`), geri al / yinele (`SearchHistory`) |
 | Queue | `DataStructures/MyQueue.cs` | BFS ve 0-1 BFS (iki kuyruk: bu tur / sonraki tur) |
 | Öncelik kuyruğu | `DataStructures/MinHeap.cs` | Dijkstra |
@@ -190,6 +200,9 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 | Merge sort | `Sorting.MergeSort` | O(n log n), kararlı | O(n) |
 | Quick sort | `Sorting.QuickSort` | Ortalama O(n log n), en kötü O(n²) | O(log n) |
 | Binary search | `Searching.BinarySearch` | O(log n) | O(1) |
+| Durağa gelen ilk araç | `Searching.LowerBound`, `Timetable.Next`, `DepartureBoard.Board` | O(log s), s = o bağlantıdan geçen sefer sayısı | O(1) |
+| Geçiş saatlerini kurma | `BusNetworkBuilder.AddPasses` | O(sefer × durak); ilk aramada bir kez sıralama O(n log n) | O(sefer × durak) (hafta içi ~2,3 milyon geçiş) |
+| Rotanın beklemeleri | `RouteResult.Schedule` | O(p log s) | O(p) |
 | Gezi sırası (dal ve sınır) | `BestOrder.Find` | En kötü O(k! · k), k ≤ 5 | O(k) |
 | Rota seçenekleri | `RoutePlanner.Plan` | 6 Dijkstra + 2 BFS (paralel) + en fazla 4 Dijkstra (alternatif) → O(T log T) | O(T) |
 | Gezi yeri önerisi | `TourPlanner.FindCandidates` | 2 × `AllTimesFrom` + sıralama → O(T log T) | O(T) |
@@ -200,7 +213,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 | CSV yükleme | `CsvLoader.LoadGraph` | O(V + E) | O(V + E) |
 | Canlı veri okuma | `MetroStatusService`, `FerryStatusService`, `IettStatusService`, `TrafficService` | O(cevap boyutu); önbellekteyken O(1) | O(cevap boyutu) |
 
-**Dijkstra'da budama:** Bir durağa daha önce yürümeden varılmışsa, oraya ondan aktarma cezası (5 dk) kadar ya da daha geç varan durumlar sıraya alınmaz: o durumdan gidilebilecek her yere, erken varan durumdan da en fazla bir aktarmayla aynı sürede gidilir. Sonuç değişmez (1200 rastgele yolculukta budamalı ve budamasız sonuçlar aynı çıktı), ama gerçek grafta aramalar, stratejilerin paralel çalıştırılmasıyla birlikte 3-5 kat hızlandı (Beylikdüzü → Pendik 11,2 sn → 2,2 sn). En kötü durum karmaşıklığı aynı kalır.
+**Dijkstra'da budama:** Bir durağa araçla daha önce varılmışsa, oraya daha geç varan durumdan yürüme bağlantısı açılmaz (hattı farklıysa ileride en fazla bir aktarma cezası kadar fark eder): erken varan yolcu aynı yürüyüşü daha erken yapar. Sonuç değişmez. Durakta bekleme eklenmeden önceki budama daha güçlüydü: her aktarmaya sabit 5 dk eklendiği için bir durağa geç varan durumun tamamı atlanabiliyordu. Beklemeyle bu artık doğru değil: geç varıp aynı otobüste oturmaya devam eden yolcu beklemediği için, erken varıp o otobüsü durakta bekleyenden önde olabilir. Bu yüzden aramalar 2-4 kat yavaşladı (Aralık 2026, aynı makinede: Taksim → Bakırköy 0,7 sn → 2,9 sn, Kadıköy → Mecidiyeköy 2,0 sn → 2,5 sn). Aşağıdaki ölçüm tabloları bekleme eklenmeden önce alındı.
 
 ## İteratif mi, rekürsif mi?
 
@@ -220,7 +233,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **217 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **227 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests
@@ -241,6 +254,7 @@ dotnet test CreateMyRoute.Tests
 | `MinibusTests.cs` | İBB GeoJSON'undan hat ve durak; güzergâh üstündeki durakların sırası; ORS süresi olmayan parçanın eklenmemesi; minibüse trafiksiz süre katsayısı, otobüse tarife katsayısı |
 | `PierTests.cs` | İBB GeoJSON'undan iskele noktaları (işletme adının atılması, Şehir Hatları iskelesinin seçilmesi, arabalı vapur iskelelerinin alınmaması, "Eyüp" → "Eyüpsultan"), graftaki iskelelerle eşleşme |
 | `ServiceDayTests.cs` | Diyanet tablosundan resmî tatiller (yarım gün arefe, 1,5 günlük Cumhuriyet Bayramı); gerçek İETT bayram duyurularından tarih → tarife (bayram dışındaki günler dahil, gün adı tutmayan satır alınmaz, Ocak günü sonraki yıl); duyuru yoksa haftanın günü; vapurda tatil = pazar; İETT calendar dosyasından hattın günleri; o gün seferi olmayan bağlantıların grafdan çıkarılması |
+| `WaitingTests.cs` | `LowerBound`; sonraki sefer, yön ayrımı (karşı yöne giden araç sayılmaz); ara durağa geliş seferin kendi süresiyle (sabah / akşam farklı); bilinmeyen hat, seferi kalmamış hat, gece yarısını geçen sefer (dünün tarifesi); beklemenin Dijkstra'nın seçimini değiştirmesi; aktarmada yürüdükten sonra gelen ilk otobüs, aynı hatta devam edenin beklememesi; İETT seferlerinden ve vapur tarifesinden (gece yarısını geçen satır dahil) geçiş saatleri |
 | `FerryTimetableTests.cs` | Şehir Hatları tarife sayfasından iskele arası süre (ortanca, uğranmayan iskele, parantezli saat, gece seferleri alınmaz); tablo başlığından günler; bugün çalışmayan hatlar; vapur bağlantılarının grafa uygulanması (tarifede olmayan hattın kalması, istasyondan uzak iskelenin ayrı durak olması, eski hatların silinmesi) |
 | `WalkingTests.cs` | Yakın durak çiftlerinin bulunması (ızgara hücre sınırında da); OpenRouteService sorgularının 3500 sınırına bölünmesi; eskimiş sürelerin en eskiden başlayarak yenilenmesi; 10 dk'yı aşan yürümenin eklenmemesi; art arda iki yürümenin olmaması, yürü-bin-yürü'nün olması |
 

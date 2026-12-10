@@ -4,7 +4,7 @@
 //   - OnGetAsync: rotaları, gezi yeri önerilerini ve gezi rotasını hesaplar
 //   - OnPostUndo / OnPostRedo: arama geçmişinde geri al / yinele
 //   - OnPostSaveAsync: rotayı favorilere ekler
-//   - LoadStatusAsync: Metro İstanbul, Şehir Hatları, İETT ve İBB trafik verisini alır
+//   - LoadStatusAsync: Metro İstanbul, Şehir Hatları, İETT ve İBB trafik verisini alır; durakta bekleme için sefer saatleri
 //   - Network: bugünün tarifesi, kapanışlar ve trafik uygulanmış graf
 //   - LoadHistory / SaveHistory: arama geçmişini oturumda saklar
 // ============================================================
@@ -82,10 +82,18 @@ namespace CreateMyRoute.Pages
         public ServiceDayInfo BusDay { get; private set; } = new(ServiceCalendar.Normal(DateTime.Today));
         public ServiceDayInfo FerryDay { get; private set; } = new(ServiceCalendar.Normal(DateTime.Today));
 
+        // Yola çıkış saati: arama anı. Durakta bekleme bu saatten itibaren hesaplanır (gelen ilk araç)
+        public DateTime DepartAt { get; private set; } = DateTime.Now;
+
         // Şehir Hatları tarifesine göre bugün hiç seferi olmayan vapur hatları: rotalarda kullanılmaz
         public List<string> FerryNotToday => ferryTimetable.Current?.NotRunningOn(FerryDay.Day) ?? new List<string>();
 
         public bool HasClosures => Metro.HasClosures || Ferry.ClosedLines.Count > 0 || Iett.HasClosures;
+
+        // Otobüs ve vapur sefer saatleri (bugünün ve gece yarısını geçen seferler için dünün tarifesi)
+        private DepartureBoard _departures = DepartureBoard.Empty;
+
+        private int StartClock => DepartureBoard.ClockOf(DepartAt);
 
         public async Task<IActionResult> OnGetAsync()
         {
@@ -121,16 +129,16 @@ namespace CreateMyRoute.Pages
             CanRedo = history.CanRedo;
 
             if (Categories.Count > 0)
-                Candidates = tourPlanner.FindCandidates(From, To, Categories, network: network);
+                Candidates = tourPlanner.FindCandidates(From, To, Categories, network: network, departures: _departures, startClock: StartClock);
 
             if (selected.Count > 0)
             {
-                Tour = tourPlanner.PlanTour(From, To, selected, network);
+                Tour = tourPlanner.PlanTour(From, To, selected, network, _departures, StartClock);
                 if (Tour == null)
                     TourError = "Seçilen yerlerle bir gezi rotası oluşturulamadı.";
             }
 
-            Routes = planner.Plan(From, To, Criterion, network);
+            Routes = planner.Plan(From, To, Criterion, network, _departures, StartClock);
             if (Routes.Count == 0)
                 Error = HasClosures
                     ? "Kapalı yollar yüzünden bu iki durak arasında rota bulunamadı."
@@ -146,7 +154,7 @@ namespace CreateMyRoute.Pages
         public async Task<IActionResult> OnPostSaveAsync(int index)
         {
             await LoadStatusAsync();   // kart sırası sayfadakiyle aynı olsun: aynı kapanışlarla hesapla
-            var routes = planner.Plan(From, To, Criterion, Network());
+            var routes = planner.Plan(From, To, Criterion, Network(), _departures, StartClock);
             if (index >= 0 && index < routes.Count)
             {
                 favorites.Add(SavedRoute.From(new RouteQuery(From, To, Criterion), routes[index]));
@@ -176,8 +184,19 @@ namespace CreateMyRoute.Pages
             Ferry = await ferry;
             Iett = await iett;
             Traffic = await traffic;
-            BusDay = ServiceCalendar.Bus(DateTime.Today, Iett.AnnouncedDays);
-            FerryDay = ServiceCalendar.Ferry(DateTime.Today, await holidays);
+            var holidayList = await holidays;
+            DepartAt = DateTime.Now;
+            var today = DepartAt.Date;
+            var yesterday = today.AddDays(-1);
+            BusDay = ServiceCalendar.Bus(today, Iett.AnnouncedDays);
+            FerryDay = ServiceCalendar.Ferry(today, holidayList);
+            _departures = new DepartureBoard(
+                today: new[] { iettGtfs.Departures.GetValueOrDefault(BusDay.Day), ferryTimetable.Departures.GetValueOrDefault(FerryDay.Day) },
+                yesterday: new[]
+                {
+                    iettGtfs.Departures.GetValueOrDefault(ServiceCalendar.Bus(yesterday, Iett.AnnouncedDays).Day),
+                    ferryTimetable.Departures.GetValueOrDefault(ServiceCalendar.Ferry(yesterday, holidayList).Day)
+                });
         }
 
         // Bu aramanın grafı: bugünün tarifesinde seferi olmayan otobüs bağlantıları çıkarılmış, bildirilen kapanışlar

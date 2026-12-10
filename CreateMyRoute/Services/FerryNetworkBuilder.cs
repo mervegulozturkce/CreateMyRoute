@@ -2,7 +2,8 @@
 // FerryNetworkBuilder.cs — Şehir Hatları'nın resmî tarifesindeki vapur hatlarını grafa uygular
 // İçindekiler:
 //   - FerryUpdate: eklenen hat ve bağlantı sayısı, eski süresiyle bırakılan hatlar, yeni iskeleler, adı ayrılan iskeleler
-//   - Apply: eski (elle yazılmış) vapur bağlantıları silinir, tarifedeki iskele arası süreler eklenir
+//   - Apply: eski (elle yazılmış) vapur bağlantıları silinir, tarifedeki iskele arası süreler eklenir;
+//     iskeleden kalkış saatleri tarife gününe göre tabloya (durakta bekleme)
 //   - PierNames: tarifedeki iskele adının graftaki adı
 // ============================================================
 // Kullanıcının kararları (Aralık 2026):
@@ -17,9 +18,11 @@ using CreateMyRoute.Models;
 
 namespace CreateMyRoute.Services
 {
-    public record FerryUpdate(int Lines, int Links, List<string> Kept, List<string> NewPiers, List<string> Renamed)
+    // Departures: tarife günü → iskeleden kalkış saatleri (durakta bekleme için)
+    public record FerryUpdate(int Lines, int Links, List<string> Kept, List<string> NewPiers, List<string> Renamed,
+                              Dictionary<ServiceDay, Timetable> Departures)
     {
-        public static readonly FerryUpdate None = new(0, 0, new(), new(), new());
+        public static readonly FerryUpdate None = new(0, 0, new(), new(), new(), new());
     }
 
     public static class FerryNetworkBuilder
@@ -71,8 +74,16 @@ namespace CreateMyRoute.Services
                     links++;
                 }
 
+            // Kalkış saatleri: graftaki iskele adlarıyla, tablonun günlerine
+            var departures = Enum.GetValues<ServiceDay>().ToDictionary(day => day, _ => new Timetable());
+            foreach (var line in lines)
+                foreach (var d in line.Departures ?? new List<FerryDeparture>())
+                    if (names.TryGetValue(d.From, out var from) && names.TryGetValue(d.To, out var to))
+                        foreach (var day in d.Days)
+                            departures[day].Add(line.Name, from, to, d.Seconds);
+
             var added = graph.Stops.Where(s => !before.Contains(s)).Order().ToList();
-            return new FerryUpdate(lines.Count, links, kept, added, renamed);
+            return new FerryUpdate(lines.Count, links, kept, added, renamed, departures);
         }
 
         // Tarifedeki iskele adı → graftaki ad. Önce graftaki iskele (vapur bağlantısı olan durak), sonra aynı adlı durak;
