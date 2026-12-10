@@ -1,7 +1,8 @@
 ﻿// ============================================================
 // Dijkstra.cs — en kısa süreli rota (MinHeap kullanır)
 // İçindekiler:
-//   - FindFastest: iki durak arası en hızlı rota; durakta bekleme (sefer saatleri), aktarma cezası, allow, cost ayarlanabilir
+//   - FindFastest: iki durak arası en hızlı rota; durakta bekleme (sefer saatleri), aktarma cezası, allow, cost ayarlanabilir;
+//     estimate verilirse A* (hedefe kalan sürenin alt sınırıyla hedef yönüne öncelik)
 //   - AllTimesFrom: bir duraktan bütün duraklara en kısa süre (gezi planı için)
 //   - Search: ikisinin ortak arama döngüsü
 //   - Arrive: bir bağlantıdan geçince varış süresi (binişte bekleme + ceza + yol)
@@ -33,6 +34,10 @@ namespace CreateMyRoute.Algorithms
         // "az aktarmalı" rotaları bulmak için (RoutePlanner).
         // allow: hangi bağlantılar kullanılabilir (null = hepsi), örn. "sadece raylı sistem"
         // cost:  bir bağlantının algoritmaya göre maliyeti, saniye (null = süresi), örn. vapuru cazip göstermek için
+        // estimate: verilirse A*. Sıra "şimdiye kadarki süre + hedefe kalan sürenin alt sınırı" ile belirlenir: hedef
+        //   yönündeki durumlar önce açılır. Alt sınır gerçek kalan süreden büyük olmadığı sürece sonuç Dijkstra'nınkiyle
+        //   aynı süreli (LowerBound). Konumu bilinmeyen durakta tahmin 0 olduğundan tahmin her bağlantıda tutarlı olmayabilir:
+        //   bir duruma daha kısa yol bulunursa durum yeniden açılır (Dijkstra'da bu hiç olmaz).
         public static RouteResult? FindFastest(
             Graph graph,
             string from,
@@ -41,14 +46,15 @@ namespace CreateMyRoute.Algorithms
             Func<Connection, bool>? allow = null,
             Func<Connection, int>? cost = null,
             IDepartures? departures = null,
-            int startClock = 0)
+            int startClock = 0,
+            LowerBound? estimate = null)
         {
             if (!graph.HasStop(from) || !graph.HasStop(to))
                 return null;
             if (from == to)
                 return new RouteResult();
 
-            var search = new Search(graph, transferPenaltyMin * 60, allow, cost, departures, startClock);
+            var search = new Search(graph, transferPenaltyMin * 60, allow, cost, departures, startClock, estimate?.To(to));
             var endKey = search.Run(from, to);
             return endKey == null ? null : PathBuilder.Build(search.CameBy, search.StartKey, endKey.Value);
         }
@@ -64,7 +70,7 @@ namespace CreateMyRoute.Algorithms
             if (!graph.HasStop(from))
                 return new Dictionary<string, int>();
 
-            var search = new Search(graph, transferPenaltyMin * 60, null, null, departures, startClock);
+            var search = new Search(graph, transferPenaltyMin * 60, null, null, departures, startClock, null);
             search.Run(from, null);
             return search.FirstTime.ToDictionary(r => r.Key, r => Connection.Minutes(r.Value));
         }
@@ -72,40 +78,48 @@ namespace CreateMyRoute.Algorithms
         private static SearchState Key(string stop, string line, bool walked) => new(stop, line, walked);
 
         // Bir aramanın durumu. FindFastest ve AllTimesFrom aynı döngüyü kullanır.
+        // remaining: hedefe kalan sürenin alt sınırı (A*); null = Dijkstra
         private sealed class Search(Graph graph, int penalty, Func<Connection, bool>? allow, Func<Connection, int>? cost,
-                                    IDepartures? departures, int startClock)
+                                    IDepartures? departures, int startClock, Func<string, int>? remaining)
         {
             public SearchState StartKey { get; private set; }
 
             // Hangi duruma hangi bağlantıyla gelindi (rotayı geri kurmak için)
             public Dictionary<SearchState, (Connection Conn, SearchState PrevKey)> CameBy { get; } = new();
 
-            // Durak → o durağa ilk kesinleşen süre (hangi hatla gelinirse gelinsin; o durağın en kısası)
+            // Durak → o durağa en kısa süre (hangi hatla gelinirse gelinsin; AllTimesFrom)
             public Dictionary<string, int> FirstTime { get; } = new();
+
+            // Açılan durum sayısı (ölçüm için: A*'ın Dijkstra'dan kaç durum az açtığı)
+            public int Expanded { get; private set; }
 
             // to == null: bütün grafı gez. Varışa ulaşan durumu döner (yoksa null)
             public SearchState? Run(string from, string? to)
             {
                 StartKey = Key(from, "", false);   // başlangıçta henüz hiçbir hatta değiliz
                 var bestTime = new Dictionary<SearchState, int> { [StartKey] = 0 };   // şimdiye kadar bulunan en kısa süre
-                var done = new HashSet<SearchState>();                                  // süresi kesinleşen durumlar
-                var heap = new MinHeap<(string Stop, string Line, bool Walked)>();
-                heap.Push((from, "", false), 0);
+                var expandedAt = new Dictionary<SearchState, int>();                    // durum hangi süreyle açıldı
+                // Öncelik: Dijkstra'da süre, A*'da süre + kalan tahmini. Süre (Time) ayrıca taşınır.
+                var heap = new MinHeap<(string Stop, string Line, bool Walked, int Time)>();
+                heap.Push((from, "", false, 0), remaining?.Invoke(from) ?? 0);
                 // Durak → araçla (yürümeden) en erken varan durum: budama için
                 var firstRide = new Dictionary<string, (int Time, string Line, SearchState Key)>();
 
                 while (!heap.IsEmpty)
                 {
-                    var ((stop, line, walked), time) = heap.Pop();   // henüz kesinleşmemiş en yakın durum
+                    var ((stop, line, walked, time), _) = heap.Pop();   // henüz açılmamış en öncelikli durum
                     var key = Key(stop, line, walked);
-                    if (!done.Add(key))
-                        continue;   // aynı durumun daha eski (daha uzun) kaydı, atla
+                    if (time > bestTime[key] || expandedAt.TryGetValue(key, out int at) && at <= time)
+                        continue;   // aynı durumun daha uzun kaydı ya da bu süreyle zaten açıldı, atla
+                    expandedAt[key] = time;
+                    Expanded++;
 
-                    FirstTime.TryAdd(stop, time);
+                    if (!FirstTime.TryGetValue(stop, out int known) || time < known)
+                        FirstTime[stop] = time;
                     if (!walked)
                         firstRide.TryAdd(stop, (time, line, key));
                     if (stop == to)
-                        return key;   // varışa ilk ulaşan durum en kısa olandır
+                        return key;   // varışa ilk ulaşan durum en kısa olandır (A*'da da: tahmin kalan süreyi aşmaz)
 
                     bool hasFirst = firstRide.TryGetValue(stop, out var first) && first.Key != key;
                     foreach (var c in graph.GetNeighbors(stop))
@@ -135,7 +149,7 @@ namespace CreateMyRoute.Algorithms
                         {
                             bestTime[nextKey] = newTime;   // daha kısa bir yol bulundu
                             CameBy[nextKey] = (c, key);
-                            heap.Push((c.To, nextLine, isWalk), newTime);
+                            heap.Push((c.To, nextLine, isWalk, newTime), newTime + (remaining?.Invoke(c.To) ?? 0));
                         }
                     }
                 }
@@ -144,22 +158,30 @@ namespace CreateMyRoute.Algorithms
 
             // Bağlantının sonuna varış süresi; o saatten sonra seferi yoksa null.
             // Araca biniş: ilk araç, yürüdükten sonraki araç ya da başka hattın aracı (aynı hatta devam eden araçta kalır).
+            // Sefer saatleri biliniyorsa süre binilen seferin kendi süresi (sabah / akşam farklı), yoksa ortalama süre.
             private int? Arrive(Connection c, string line, bool walked, int time)
             {
                 int t = time;
+                int ride = 0;
                 if (c.Line != "")
                 {
-                    if (RouteResult.Boards(c, line, walked) && departures != null)
+                    if (RouteResult.Boards(c, line, walked))
                     {
-                        var boarding = departures.Board(c, startClock + time);
-                        if (boarding.Kind == BoardingKind.NoService)
-                            return null;
-                        t += boarding.WaitSec;
+                        if (departures != null)
+                        {
+                            var boarding = departures.Board(c, startClock + time);
+                            if (boarding.Kind == BoardingKind.NoService)
+                                return null;
+                            t += boarding.WaitSec;
+                            ride = boarding.RideSec;
+                        }
                     }
+                    else if (departures != null)
+                        ride = departures.Ride(c, startClock + time);   // aynı araçta devam
                     if (line != "" && c.Line != line)
                         t += penalty;   // aktarma (tercih cezası)
                 }
-                return t + (cost?.Invoke(c) ?? c.DurationSec);
+                return t + (cost?.Invoke(c) ?? c.SecondsFor(ride));
             }
         }
     }

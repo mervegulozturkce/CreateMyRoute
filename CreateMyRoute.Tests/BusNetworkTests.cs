@@ -106,6 +106,41 @@ namespace CreateMyRoute.Tests
         }
 
         [Fact]
+        public void Places_DoesNotChainAlongRoad()
+        {
+            // Yol boyunca 300 m arayla üç "Minibüs Durağı": A–B, B–C yakın ama A–C 600 m → tek durak olmaz
+            var stops = new[]
+            {
+                new GtfsStop("a", "1", "Minibüs Durağı", 41.0, 29.0),
+                new GtfsStop("b", "2", "Minibüs Durağı", 41.0027, 29.0),
+                new GtfsStop("c", "3", "Minibüs Durağı", 41.0054, 29.0)
+            };
+
+            var places = BusNetworkBuilder.Places(stops);
+
+            Assert.Equal(2, places.Count);
+            Assert.All(places, p => Assert.True(p.Count == 1 || p.Select(s => s.Id).SequenceEqual(new[] { "a", "b" })));
+        }
+
+        [Fact]
+        public void Places_KeepsStopsOfTheSameTripApart()
+        {
+            // Aynı caddede arka arkaya iki "Turgut Özal Bulvarı" (120 m) ve karşı yöndeki eşi (yolun öbür yakası, 15 m)
+            var first = new GtfsStop("a", "1", "Turgut Özal Bulvarı", 41.0720, 28.2565);
+            var next = new GtfsStop("b", "2", "Turgut Özal Bulvarı", 41.0718, 28.2579);
+            var opposite = new GtfsStop("c", "3", "Turgut Özal Bulvarı", 41.0719, 28.25652);
+            // Ring hat: first → next → ... → opposite (karşı yaka aynı seferde ama art arda değil)
+            var other = new GtfsStop("x", "9", "Başka Durak", 41.08, 28.27);
+            var trips = new List<IReadOnlyList<GtfsStop>> { new[] { first, next, other, opposite } };
+
+            var places = BusNetworkBuilder.Places(new[] { first, next, opposite }, trips);
+
+            Assert.Equal(2, places.Count);
+            Assert.Contains(places, p => p.Select(s => s.Id).Order().SequenceEqual(new[] { "a", "c" }));   // yolun iki yakası
+            Assert.Contains(places, p => p.Count == 1 && p[0].Id == "b");                                           // sonraki durak ayrı
+        }
+
+        [Fact]
         public void StopNames_JoinsNearStationAndSeparatesSameNameElsewhere()
         {
             var g = new Graph();
@@ -149,7 +184,7 @@ namespace CreateMyRoute.Tests
                 },
                 new List<GtfsRoute>
                 {
-                    new("r1", "11ÇB", "Otobüs", new() { "1", "2", "3" }, 240, 10),   // 2 ara, 120 sn
+                    new("r1", "11ÇB", "Otobüs", new() { "1", "2", "3" }, 240, 10),   // 787 m + 557 m: 141 + 99 sn
                     new("r2", "34", "Metrobüs", new() { "1", "2" }, 60, 5)
                 },
                 DateTime.Now);
@@ -158,8 +193,8 @@ namespace CreateMyRoute.Tests
 
             Assert.DoesNotContain(g.GetNeighbors("Kadıköy"), c => c.Line == "4");
             Assert.Contains("Eski Durak", update.Orphans);
-            Assert.Contains(g.GetNeighbors("Kadıköy"), c => c.Line == "11ÇB" && c.To == "Altıyol" && c.DurationSec == 120);
-            Assert.Contains(g.GetNeighbors("Altıyol"), c => c.Line == "11ÇB" && c.To == "Moda");
+            Assert.Contains(g.GetNeighbors("Kadıköy"), c => c.Line == "11ÇB" && c.To == "Altıyol" && c.DurationSec == 141);
+            Assert.Contains(g.GetNeighbors("Altıyol"), c => c.Line == "11ÇB" && c.To == "Moda" && c.DurationSec == 99);   // süre mesafeyle orantılı
             Assert.Contains(g.GetNeighbors("Kadıköy"), c => c.Vehicle == "Metrobüs");
             Assert.Equal(120, update.AverageSegmentSeconds);   // sadece otobüs: 240 sn / 2 ara
             Assert.Equal(900, g.GetNeighbors("Kadıköy").Single(c => c.Vehicle == "Dolmuş").DurationSec);   // otobüs dışı araca dokunulmaz

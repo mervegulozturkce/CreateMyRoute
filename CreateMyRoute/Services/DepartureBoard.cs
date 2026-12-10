@@ -2,7 +2,10 @@
 // DepartureBoard.cs — bir aramada "durağa gelen ilk araç" sorusunu cevaplar (IDepartures)
 // İçindekiler:
 //   - DepartureBoard: bugünün tarifeleri (otobüs, vapur) + dünün tarifeleri (gece yarısını geçen seferler)
-//   - Board: bağlantıya verilen saatte binince bekleme
+//   - Board: bağlantıya verilen saatte binince bekleme ve binilen seferin bağlantıdaki süresi
+//   - Ride: aynı araçta kalınca seferin bağlantıdaki süresi; MinRide: bağlantının en kısa sefer süresi (A*)
+//   - UnknownWaitMinutes: sefer saati bilinmeyen binişe eklenen tahmini bekleme
+//   - NightFrom / NightUntil / IsNight: dolmuş ve minibüse binilmeyen gece saatleri (23:00–06:00)
 //   - ClockOf: bir anın gece yarısından itibaren saniyesi
 // ============================================================
 // Saatler bugünün gece yarısından itibaren saniye. Dünün tablosunda gece yarısını geçen sefer 86400'den büyük
@@ -20,14 +23,23 @@ namespace CreateMyRoute.Services
     {
         public const int Day = 24 * 3600;
 
+        // Kullanıcının kararı (Aralık 2026): sefer saati / sıklığı yayımlanmayan hatlarda (dolmuş, minibüs, M11, F4)
+        // her binişe 10 dk tahmini bekleme eklenir (resmî değil; ekranda "tahmini" yazar). Eskiden 0 sayılıyordu: süre
+        // iyimser çıkıyor, arama bu araçları "beklemesiz" sanıp gereksiz aktarma öneriyordu.
+        public const int UnknownWaitMinutes = 10;
+
+        // Kullanıcının kararı (Aralık 2026): dolmuş / minibüsün çalışma saati yayımlanmıyor; 23:00–06:00 arası bu
+        // araçlara binilmez (Google Haritalar gece D31'i ancak 05:41'de öneriyordu). Binmiş olan araçta devam edebilir.
+        public const int NightFrom = 23 * 3600, NightUntil = 6 * 3600;
         public static readonly DepartureBoard Empty = new();
 
         private readonly List<(Timetable Table, int Offset)> _tables = new();
 
         // Bağlantı → saat listeleri (tablo kaydırmasıyla); boş dizi: saati bilinmiyor.
         // RoutePlanner stratejileri aynı anda çalışır: eşzamanlı sözlük
-        private readonly ConcurrentDictionary<Connection, (List<int> Times, int Offset)[]> _known =
+        private readonly ConcurrentDictionary<Connection, (List<int> Times, List<int>? Rides, int Offset)[]> _known =
             new(ReferenceEqualityComparer.Instance);
+        private readonly ConcurrentDictionary<Connection, int> _minRide = new(ReferenceEqualityComparer.Instance);
 
         // Sefer saati olmayan, yalnızca bekleme aralığı bilinen hatlar (hat → en az / en çok dakika)
         private readonly IReadOnlyDictionary<string, (int Min, int Max)> _ranges;
@@ -48,28 +60,63 @@ namespace CreateMyRoute.Services
 
         public Boarding Board(Connection c, int clock)
         {
+            if (MinibusNetworkBuilder.Vehicles.Contains(c.Vehicle) && IsNight(clock))
+                return Boarding.NoService;
             var lists = _known.GetOrAdd(c, Lookup);
             if (lists.Length == 0)
                 return _ranges.TryGetValue(c.Line, out var r)
                     ? new Boarding(BoardingKind.Range, (r.Min + r.Max) * 30, 0, r.Min * 60, r.Max * 60)
-                    : Boarding.Unknown;
+                    : new Boarding(BoardingKind.Unknown, UnknownWaitMinutes * 60);
 
             int? best = null;
-            foreach (var (times, offset) in lists)
+            int ride = 0;
+            foreach (var (times, rides, offset) in lists)
             {
                 int i = Searching.LowerBound(times, clock + offset);
                 if (i < times.Count && (best == null || times[i] - offset < best))
+                {
                     best = times[i] - offset;
+                    ride = rides?[i] ?? 0;
+                }
             }
-            return best is int next ? new Boarding(BoardingKind.Timed, next - clock, next) : Boarding.NoService;
+            return best is int next ? new Boarding(BoardingKind.Timed, next - clock, next, RideSec: ride) : Boarding.NoService;
         }
+
+        public int Ride(Connection c, int clock)
+        {
+            int? best = null;
+            int ride = 0;
+            foreach (var (times, rides, offset) in _known.GetOrAdd(c, Lookup))
+            {
+                if (rides == null)
+                    continue;
+                int i = Searching.LowerBound(times, clock + offset + 1) - 1;   // clock'ta ya da önce giren son sefer
+                if (i >= 0 && (best == null || times[i] - offset > best))
+                {
+                    best = times[i] - offset;
+                    ride = rides[i];
+                }
+            }
+            return ride;
+        }
+
+        public int MinRide(Connection c) =>
+            _minRide.GetOrAdd(c, k => _known.GetOrAdd(k, Lookup)
+                .SelectMany(l => l.Rides ?? new List<int>()).Where(r => r > 0).DefaultIfEmpty(0).Min());
 
         public static int ClockOf(DateTime time) => (int)time.TimeOfDay.TotalSeconds;
 
-        private (List<int> Times, int Offset)[] Lookup(Connection c) =>
-            _tables.Select(t => (Times: t.Table.Times(c.Line, c.From, c.To), t.Offset))
+        // Saat (gece yarısından saniye, 24 saati geçebilir) 23:00–06:00 arasında mı
+        public static bool IsNight(int clock)
+        {
+            int c = ((clock % Day) + Day) % Day;
+            return c >= NightFrom || c < NightUntil;
+        }
+
+        private (List<int> Times, List<int>? Rides, int Offset)[] Lookup(Connection c) =>
+            _tables.Select(t => (Times: t.Table.Times(c.Line, c.From, c.To), Rides: t.Table.Rides(c.Line, c.From, c.To), t.Offset))
                    .Where(t => t.Times != null)
-                   .Select(t => (t.Times!, t.Offset))
+                   .Select(t => (t.Times!, t.Rides, t.Offset))
                    .ToArray();
     }
 }

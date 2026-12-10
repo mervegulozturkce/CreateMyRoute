@@ -14,7 +14,8 @@ using CreateMyRoute.Models;
 namespace CreateMyRoute.Services
 {
     // Removed: eski (elle yazılmış) yürüme bağlantılarından yerine ORS'den bağlantı gelmeyenler
-    public record WalkUpdate(int Links, int Asked, List<string> Removed)
+    // Implausible: ORS süresi gerçekçi olmadığı için eklenmeyenler (OrsTime.IsImplausible)
+    public record WalkUpdate(int Links, int Asked, List<string> Removed, int Implausible = 0)
     {
         public static readonly WalkUpdate None = new(0, 0, new());
     }
@@ -26,9 +27,14 @@ namespace CreateMyRoute.Services
         // Kullanıcının kararı: en fazla 10 dakikalık yürüyüş aktarma sayılır
         public const int MaxWalkSeconds = 10 * 60;
 
-        // Bu kadar kuş uçuşu uzaktaki çift sorulmaz: 10 dk'da yürünebilecek yol (~830 m, ORS'nin 5 km/sa hızıyla)
-        // kuş uçuşundan kısa olamaz; durağın yola oturtulmasındaki kaymaya pay bırakıldı
-        public const double CandidateMeters = 1000;
+        // Kullanıcının kararı (Aralık 2026): yürüme hızı her yerde 4 km/sa, bundan hızlı yürüme yok. ORS'un yaya profili
+        // 5 km/sa ile hesaplıyor; süre ORS'un yol mesafesinden bu hızla yeniden hesaplanır (mesafe yoksa süre 5/4 ile çarpılır).
+        public const double WalkKmh = 4;
+        private const double OrsWalkKmh = 5;
+
+        // Bu kadar kuş uçuşu uzaktaki çift sorulmaz: 10 dk'da yürünebilecek yol (~670 m, 4 km/sa ile)
+        // kuş uçuşundan kısa olamaz; durağın yola oturtulmasındaki kaymaya pay bırakıldı (5 km/sa'te 1000 m idi)
+        public const double CandidateMeters = 800;
 
         // Konumu bilinen her durak çifti (iki yön), kuş uçuşu CandidateMeters'tan yakınsa. Izgarayla: O(n · komşu)
         public static List<(StationPoint From, StationPoint To)> Candidates(IReadOnlyDictionary<string, StationPoint> locations)
@@ -58,22 +64,31 @@ namespace CreateMyRoute.Services
             graph.RemoveVehicle(Vehicle);
 
             var added = new HashSet<(string, string)>();
+            int implausible = 0;
             foreach (var ((from, to), walk) in walks)
             {
-                if (walk.Seconds is not double sec || sec > MaxWalkSeconds || !graph.HasStop(from.Name) || !graph.HasStop(to.Name))
+                if (walk.Seconds is not double ors || !graph.HasStop(from.Name) || !graph.HasStop(to.Name))
                     continue;
+                double sec = walk.Meters is double meters ? meters / (WalkKmh / 3.6) : ors * OrsWalkKmh / WalkKmh;
+                if (sec > MaxWalkSeconds)
+                    continue;
+                if (walk.IsImplausible(from, to))
+                {
+                    implausible++;
+                    continue;
+                }
                 if (!added.Add((from.Name, to.Name)))
                     continue;
                 graph.AddDirected(new Connection
                 {
                     From = from.Name, To = to.Name, Vehicle = Vehicle, Line = "",
-                    DurationSec = Math.Max(1, (int)Math.Round(sec))
+                    DurationSec = Math.Max(1, (int)Math.Ceiling(sec))   // yukarı: 4 km/sa aşılmasın
                 });
             }
 
             var removed = old.Where(o => string.CompareOrdinal(o.From, o.To) < 0 && !added.Contains(o) && !added.Contains((o.To, o.From)))
                 .Select(o => $"{o.From} – {o.To}").ToList();
-            return new WalkUpdate(added.Count, walks.Count, removed);
+            return new WalkUpdate(added.Count, walks.Count, removed, implausible);
         }
     }
 }

@@ -1,7 +1,9 @@
 // ============================================================
 // Connection.cs — iki durak arasındaki tek bağlantı (grafın kenarı)
 // İçindekiler:
-//   - From, To, Vehicle (araç türü), Line (hat), DurationSec (süre, saniye)
+//   - From, To, Vehicle (araç türü), Line (hat), DurationSec (süre, saniye), Estimated (süre tahmini mi)
+//   - TrafficFactor: anlık trafik katsayısı (Graph.WithTraffic); seferin kendi süresine de uygulanır
+//   - SecondsFor: binilen seferin süresinden bu bağlantının süresi
 //   - Seconds / Minutes: dakika ↔ saniye çevirme
 // ============================================================
 //iki durak arasındaki tek bir bağlantı.
@@ -18,6 +20,15 @@ namespace CreateMyRoute.Models
         // Süre saniye olarak tutulur: istasyon arası 2,36 dk gibi kesirli süreler dakikaya yuvarlanınca
         // hat boyunca hata birikir (M4: 22 × 2 dk = 44 dk, resmî süre 52 dk). Ekranda dakika gösterilir.
         public int DurationSec { get; set; }
+        // Süre kaynaktan değil, ortalama hızdan hesaplandı (SpeedLimits); ekranda "tahmini" yazılır
+        public bool Estimated { get; set; }
+        // DurationSec'e uygulanmış anlık trafik katsayısı (1: trafik yok / bilinmiyor)
+        public double TrafficFactor { get; set; } = 1;
+
+        // Seferin bu bağlantıdaki tarife süresi biliniyorsa (ride > 0) onun trafikle çarpımı, yoksa ortalama süre.
+        // Süresi konumla tutmadığı için tahminle verilmiş bağlantıda (Estimated) seferin süresi kullanılmaz.
+        public int SecondsFor(int ride) =>
+            ride > 0 && !Estimated ? Math.Max(1, (int)Math.Round(ride * TrafficFactor)) : DurationSec;
 
         public static int Seconds(double minutes) => (int)Math.Round(minutes * 60);
 

@@ -6,7 +6,7 @@
 //   - Apply: aynı adlı uzak istasyonlar ayrılır (Çarşı), yakınlar birleşir (İkitelli Sanayi),
 //     Marmaray'daki durak adını korur (Kartal), süreler saniye olarak resmî ortalama
 //   - Locate / OldNames: kısaltmalı ad ("Sanayi Mah."), eski ada bire bir eşleşme (Alibeyköy)
-//   - StatedTripTimes: Marmaray'ın açıklanmış süresi durak aralarına eşit bölünür
+//   - StatedTripTimes: Marmaray'ın açıklanmış süresi durak aralarına mesafeyle orantılı (konum yoksa eşit) bölünür
 // Konumlar İBB "Raylı Sistem İstasyon Noktaları Verisi"nden (Kasım 2026) alınmıştır.
 // ============================================================
 using CreateMyRoute.DataStructures;
@@ -212,7 +212,29 @@ namespace CreateMyRoute.Tests
             StatedTripTimes.Apply(g);
 
             Assert.Equal(42, g.CountLineLinks("Marmaray"));
-            Assert.All(g.Stops.SelectMany(g.GetNeighbors), c => Assert.Equal(154, c.DurationSec));
+            Assert.All(g.Stops.SelectMany(g.GetNeighbors), c => Assert.Equal(154, c.DurationSec));   // konum yok: eşit
+        }
+
+        [Fact]
+        public void StatedTripTimes_SplitMarmarayTimeByDistance()
+        {
+            // A–B 1 birim, B–C 3 birim uzak: 108 dk → 27 ve 81 dk (iki yönde de)
+            var g = new Graph();
+            foreach (var s in new[] { "A", "B", "C" })
+                g.AddStop(s);
+            foreach (var (from, to) in new[] { ("A", "B"), ("B", "C") })   // graf ters yönü kendisi ekler
+                g.AddConnection(new Connection { From = from, To = to, Vehicle = "Marmaray", Line = "Marmaray", DurationSec = 180 });
+            var at = new Dictionary<string, StationPoint>
+            {
+                ["A"] = new("A", "Marmaray", 41.0, 29.0),
+                ["B"] = new("B", "Marmaray", 41.01, 29.0),
+                ["C"] = new("C", "Marmaray", 41.04, 29.0)
+            };
+
+            StatedTripTimes.Apply(g, at);
+
+            Assert.All(g.GetNeighbors("A").Concat(g.GetNeighbors("C")), c => Assert.Equal(c.From == "A" || c.To == "A" ? 27 * 60 : 81 * 60, c.DurationSec));
+            Assert.Equal(new[] { 27 * 60, 81 * 60 }, g.GetNeighbors("B").Select(c => c.DurationSec).Order());
         }
 
         [Fact]

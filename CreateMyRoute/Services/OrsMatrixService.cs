@@ -18,7 +18,23 @@ using System.Text.Json;
 namespace CreateMyRoute.Services
 {
     // Seconds = null: ORS bu iki nokta arasında yaya yolu bulamadı (bağlantı eklenmez)
-    public record OrsTime(double? Seconds, double? Meters, DateTime AskedAt);
+    public record OrsTime(double? Seconds, double? Meters, DateTime AskedAt)
+    {
+        // ORS noktaları yola oturturken birbirinden uzak iki durağı aynı noktaya koyabiliyor: süre 1–2 sn çıkıyor
+        // (25 m yürümeye 1 sn, 400 m minibüse 1 sn). Kullanıcının kararı (Aralık 2026): bu sonuçlar kullanılmaz.
+        // Aynı yerdeki duraklar (10 m'den yakın) için 1–2 sn gerçektir, onlar kullanılır.
+        // Aynı sebeple ORS'un yol mesafesi kuş uçuşu mesafeden kısa çıkabiliyor; yol kuş uçuşundan kısa olamaz, bu sonuç da
+        // kullanılmaz (10 m pay: noktanın yola oturtulması; yürümede 327 bin sonucun 74'ü, araçta 13 binin 2'si).
+        public const double ImplausibleSeconds = 2;
+        public const double SamePlaceMeters = 10;
+
+        public bool IsImplausible(StationPoint from, StationPoint to)
+        {
+            double straight = from.MetersTo(to);
+            return (Seconds is double s && s <= ImplausibleSeconds && straight > SamePlaceMeters)
+                   || (Meters is double path && path + SamePlaceMeters < straight);
+        }
+    }
 
     public class OrsMatrixService(IHttpClientFactory httpClientFactory, IConfiguration configuration, IWebHostEnvironment env,
                                   ILogger<OrsMatrixService> logger)

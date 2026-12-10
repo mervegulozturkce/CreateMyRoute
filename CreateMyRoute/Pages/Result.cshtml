@@ -70,7 +70,7 @@
                                 {
                                     @(leg.Vehicle == FerryNetworkBuilder.Vehicle
                                         ? "ⓘ Şehir Hatları tarifesindeki iskeleden kalkış saati"
-                                        : "ⓘ İETT sefer saatinden hesaplandı: ilk duraktan kalkış + o seferin kendi süresi durak sayısına eşit bölünerek (resmî veride ara durak saati yok)")
+                                        : "ⓘ İETT sefer saatinden hesaplandı: ilk duraktan kalkış + o seferin kendi süresi duraklar arasına mesafeyle orantılı bölünerek (resmî veride ara durak saati yok); yolculuk süresi de binilen seferin tarifedeki süresi")
                                 }
                             }
                             else if (boarding.Kind == BoardingKind.Range && StatedTripTimes.Waits.TryGetValue(leg.Line, out var range))
@@ -86,11 +86,11 @@
                             }
                             else
                             {
-                                <span>@leg.From durağında bekleme bilinmiyor: bu hattın sefer saatleri yayımlanmıyor, süreye eklenmedi</span>
+                                <span>@leg.From durağında ~@Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme (tahmini): bu hattın sefer saatleri ve sıklığı yayımlanmıyor, sabit tahmin eklendi</span>
                                 @if (transfer && walk != null)
                                 {
                                     <br />
-                                    <strong>Aktarma: @Duration.Format(walk.Minutes) yürüme + bekleme (bilinmiyor)</strong>
+                                    <strong>Aktarma: @Duration.Format(walk.Minutes) yürüme + ~@Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme (tahmini) = ~@Duration.Format(walk.Minutes + Connection.Minutes(boarding.WaitSec))</strong>
                                 }
                             }
                         </span>
@@ -107,7 +107,14 @@
                         {
                             <br />
                             <span class="text-muted small" title="@stated.Source">
-                                ⓘ Süre canlı değil: bakanlığın açıkladığı sürelerden (@stated.Summary), duraklara eşit bölündü
+                                ⓘ Süre canlı değil: bakanlığın açıkladığı sürelerden (@stated.Summary), duraklara mesafeyle orantılı bölündü
+                            </span>
+                        }
+                        @if (leg.Estimated)
+                        {
+                            <br />
+                            <span class="text-muted small">
+                                ⓘ Tahmini süre: kaynaktaki süre @SpeedLimits.Limits[leg.Vehicle] km/sa'ten hızlıydı; en az bir durak arası @(SpeedLimits.Capped.Contains(leg.Vehicle) ? $"{SpeedLimits.Limits[leg.Vehicle]} km/sa ile" : $"{leg.Vehicle} ortalama hızıyla") hesaplandı
                             </span>
                         }
                         else if (MinibusNetworkBuilder.Vehicles.Contains(leg.Vehicle))
@@ -129,7 +136,7 @@
                         else if (leg.Vehicle == WalkingNetworkBuilder.Vehicle)
                         {
                             <br />
-                            <span class="text-muted small">ⓘ Yaya yolu süresi: OpenRouteService (OpenStreetMap)</span>
+                            <span class="text-muted small">ⓘ Yaya yolu: OpenRouteService (OpenStreetMap) yol mesafesi, @WalkingNetworkBuilder.WalkKmh km/sa yürüme hızıyla</span>
                         }
                     </span>
                 </li>
@@ -157,6 +164,14 @@
 @if (Model.Message != null)
 {
     <div class="alert alert-success py-2">@Model.Message</div>
+}
+
+@if (Model.At != null)
+{
+    <div class="alert alert-light border py-2 small">
+        🕒 Yola çıkış: @Model.DepartAt.ToString("dd.MM.yyyy HH:mm") (seçilen saat). Bu saatin trafiği bilinmediği için anlık trafik uygulanmadı:
+        otobüste tarifedeki sefer süresi, minibüs ve dolmuşta trafiksiz yol süresi kullanıldı.
+    </div>
 }
 
 @if (Model.Traffic.Index != null)
@@ -433,8 +448,8 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
 
 <p class="text-muted small">
     Süreler yaklaşıktır. Durakta bekleme, yola çıkış saati @Model.DepartAt.ToString("HH:mm") alınarak durağa gelen ilk araca göre:
-    otobüs ve metrobüste İETT sefer saatleri (ara durağa geliş, seferin kendi süresi durak sayısına eşit bölünerek hesaplanır),
+    otobüs ve metrobüste İETT sefer saatleri (ara durağa geliş, seferin kendi süresi duraklar arasına mesafeyle orantılı bölünerek hesaplanır; yolculuk süresi de binilen seferin kendi süresi),
     vapurda Şehir Hatları tarifesi; metro, tramvay, füniküler ve teleferikte Metro İstanbul'un yazdığı işletme saatleri ve sefer sıklığı
-    (trenler açılıştan itibaren bu aralıkla kalkıyor sayılır). Marmaray'da bekleme 8–15 dk (resmî değil, haberlerden; süreye ortası eklenir). M11, minibüs gibi sefer saati ya da sıklığı bulunamayan hatlarda bekleme bilinmiyor, süreye eklenmedi.
+    (trenler açılıştan itibaren bu aralıkla kalkıyor sayılır). Marmaray'da bekleme 8–15 dk (resmî değil, haberlerden; süreye ortası eklenir). M11, F4, minibüs ve dolmuş gibi sefer saati ya da sıklığı bulunamayan hatlarda her binişe @DepartureBoard.UnknownWaitMinutes dk tahmini bekleme eklenir (resmî değil); minibüs ve dolmuşun çalışma saatleri de yayımlanmadığı için 23:00–06:00 arası bunlara binen rota önerilmez (biniş 23:00'ten önceyse yolculuk sürer).
     Aktarmadaki yürüme süresi OpenRouteService'ten (gerçek yaya yolu).
 </p>

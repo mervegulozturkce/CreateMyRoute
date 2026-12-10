@@ -4,13 +4,13 @@
 //   - StatedTripTime: hat, ekranda gösterilecek özet, kaynak
 //   - All, Find: kullanılan süreler (Marmaray, M11); sonuç sayfasındaki not için
 //   - Waits: sefer saati okunamayan hatlarda bekleme aralığı (Marmaray 8–15 dk)
-//   - Apply: Marmaray süresini hattın durak aralarına eşit böler
+//   - Apply: Marmaray süresini hattın durak aralarına mesafeyle orantılı böler (konum yoksa eşit)
 //   - M11: İBB istasyonları + bakanlığın bölüm süreleriyle M11 hattı
 // ============================================================
 // Marmaray ve M11'in sefer saatleri TCDD Taşımacılık'ın sisteminde, ama o sistem giriş istiyor; canlı okunamıyor.
 // Bu yüzden Ulaştırma Bakanlığı'nın açıkladığı süreler kullanılır (kullanıcının kararı, Aralık 2026: "bakanlık verisi
 // ne diyorsa o doğrudur"). Canlı değildir; ekranda bu belirtilir. Kural: durak durak süre yoksa açıklanan bölüm süresi
-// bölümdeki durak aralarına eşit bölünür.
+// bölümdeki durak aralarına İBB konumlarından kuş uçuşu mesafeyle orantılı bölünür (DistanceShare; konum yoksa eşit).
 using CreateMyRoute.DataStructures;
 using CreateMyRoute.Models;
 
@@ -29,7 +29,7 @@ namespace CreateMyRoute.Services
                 "Halkalı–Göktürk 43, Halkalı–Kağıthane 54, Halkalı–Gayrettepe 57 dakika")
         };
 
-        // Marmaray: 108 dk, hattın bütün durak aralarına eşit (43 istasyon, 42 ara: 2 dk 34 sn)
+        // Marmaray: 108 dk, hattın durak aralarına mesafeyle orantılı (konum yoksa eşit: 43 istasyon, 42 ara, 2 dk 34 sn)
         private const double MarmarayMinutes = 108;
 
         // M11 istasyonları sırasıyla (İBB "Raylı Sistem İstasyon Noktaları" adlarıyla; sıra İBB hat çizgisinden doğrulandı)
@@ -62,11 +62,22 @@ namespace CreateMyRoute.Services
 
         public static StatedTripTime? Find(string line) => All.FirstOrDefault(t => t.Line == line);
 
-        public static void Apply(Graph graph)
+        // locations: durakların konumları (RailUpdate.Locations); bir durağın konumu yoksa süre eşit bölünür
+        public static void Apply(Graph graph, IReadOnlyDictionary<string, StationPoint>? locations = null)
         {
-            int segments = graph.CountLineLinks("Marmaray");
-            if (segments > 0)
-                graph.SetLineDuration("Marmaray", Connection.Seconds(MarmarayMinutes / segments));
+            // Her durak arası bir kez (iki yönden biri)
+            var links = graph.Stops.SelectMany(graph.GetNeighbors)
+                .Where(c => c.Line == "Marmaray" && string.CompareOrdinal(c.From, c.To) < 0)
+                .DistinctBy(c => (c.From, c.To)).ToList();
+            if (links.Count == 0)
+                return;
+            var meters = links.Select(c => locations != null && locations.TryGetValue(c.From, out var a) && locations.TryGetValue(c.To, out var b)
+                ? a.MetersTo(b) : (double?)null).ToList();
+            var shares = DistanceShare.Shares(meters);
+            var seconds = links.Select((c, i) => (Pair: (c.From, c.To), Seconds: Connection.Seconds(MarmarayMinutes * shares[i])))
+                .ToDictionary(x => x.Pair, x => x.Seconds);
+            foreach (var c in graph.Stops.SelectMany(graph.GetNeighbors).Where(c => c.Line == "Marmaray"))
+                c.DurationSec = seconds.TryGetValue((c.From, c.To), out int s) ? s : seconds[(c.To, c.From)];
         }
 
         // M11 hattı; İBB'deki M11 istasyonları listemizle aynı değilse (yeni istasyon açılmış olabilir) null
@@ -76,12 +87,16 @@ namespace CreateMyRoute.Services
             if (!official.SetEquals(M11Stations))
                 return null;
 
+            // Bölüm süresi bölümdeki istasyon aralarına mesafeyle orantılı
+            var at = points.Where(p => p.Line == "M11").GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First());
             var segments = new List<double>();
             int from = 0;
             foreach (var (to, minutes) in M11Sections)
             {
                 int end = Array.IndexOf(M11Stations, to);
-                segments.AddRange(Enumerable.Repeat(minutes / (end - from), end - from));
+                var meters = Enumerable.Range(from, end - from)
+                    .Select(i => (double?)at[M11Stations[i]].MetersTo(at[M11Stations[i + 1]])).ToList();
+                segments.AddRange(DistanceShare.Shares(meters).Select(share => minutes * share));
                 from = end;
             }
 

@@ -4,7 +4,8 @@
 //   - Candidates: kuş uçuşu yakın çiftler iki yönde, uzaklar ve aynı durak sorulmaz
 //   - Batches: her sorgu ORS'nin 3500 süre sınırında, her çift bir sorguda
 //   - ToAsk: önbellekte olmayanların hepsi, eskimişlerden en eskiler (yenileme günlere yayılır), tazeler sorulmaz
-//   - Apply: eski yürüme silinir, 10 dk'yı geçmeyen ORS süreleri tek yönlü eklenir
+//   - Apply: eski yürüme silinir, ORS yol mesafesi 4 km/sa ile süre, 10 dk'yı geçmeyenler tek yönlü eklenir
+//   - OrsTime.IsImplausible: ≤ 2 sn ya da kuş uçuşundan kısa yol (yanlış yere oturtulmuş nokta) kullanılmaz
 //   - Graph.AddDirected / RemoveVehicle: bağlantı sayacı
 //   - Arama: art arda iki yürüme yok (iki kısa yürüyüş 10 dk sınırını aşmasın), yürü-bin-yürü olur
 // ============================================================
@@ -21,6 +22,20 @@ namespace CreateMyRoute.Tests
         private static readonly StationPoint Sirkeci = new("Sirkeci", "", 41.0153, 28.9770);
         private static readonly StationPoint Eminonu = new("Eminönü", "", 41.0171, 28.9744);
         private static readonly StationPoint Kadikoy = new("Kadıköy", "", 40.9905, 29.0237);
+
+        [Fact]
+        public void OrsTime_ImplausibleResults()
+        {
+            var a = new StationPoint("A", "", 41.0, 29.0);
+            var b = new StationPoint("B", "", 41.0009, 29.0);   // 100 m kuzeyde
+            var same = new StationPoint("A'", "", 41.00005, 29.0);   // 5,6 m
+
+            Assert.False(new OrsTime(90, 120, DateTime.Now).IsImplausible(a, b));   // 120 m yol: olağan
+            Assert.True(new OrsTime(2, 3, DateTime.Now).IsImplausible(a, b));       // 100 m'ye 2 sn
+            Assert.True(new OrsTime(40, 60, DateTime.Now).IsImplausible(a, b));     // yol (60 m) kuş uçuşundan (100 m) kısa
+            Assert.False(new OrsTime(95, 92, DateTime.Now).IsImplausible(a, b));    // 10 m pay içinde
+            Assert.False(new OrsTime(1, 1, DateTime.Now).IsImplausible(a, same));   // aynı yer
+        }
 
         [Fact]
         public void Candidates_NearPairsBothWays_FarPairsSkipped()
@@ -112,8 +127,9 @@ namespace CreateMyRoute.Tests
 
             var update = WalkingNetworkBuilder.Apply(g, walks);
 
-            Assert.Equal(250, g.GetNeighbors("Sirkeci").Single(c => c.Vehicle == "Yürüme").DurationSec);
-            Assert.Equal(262, g.GetNeighbors("Eminönü").Single(c => c.Vehicle == "Yürüme").DurationSec);
+            // Süre ORS'un yol mesafesinden 4 km/sa ile: 330 m → 297 sn, 345 m → 310,5 → 311 sn (yukarı)
+            Assert.Equal(297, g.GetNeighbors("Sirkeci").Single(c => c.Vehicle == "Yürüme").DurationSec);
+            Assert.Equal(311, g.GetNeighbors("Eminönü").Single(c => c.Vehicle == "Yürüme").DurationSec);
             Assert.Empty(g.GetNeighbors("Kadıköy"));
             Assert.Equal(2, update.Links);
             Assert.Equal(new[] { "Haydarpaşa – Kadıköy" }, update.Removed);

@@ -50,6 +50,11 @@ namespace CreateMyRoute.Pages
         [BindProperty(SupportsGet = true)]
         public List<string> Places { get; set; } = new();
 
+        // İsteğe bağlı yola çıkış saati (adreste ?At=2026-12-14T10:00); yoksa şimdi. Seçilen saatin trafiği bilinmediği
+        // için o durumda anlık trafik uygulanmaz.
+        [BindProperty(SupportsGet = true)]
+        public DateTime? At { get; set; }
+
         [TempData]
         public string? Message { get; set; }
 
@@ -97,7 +102,7 @@ namespace CreateMyRoute.Pages
         // Otobüs, vapur ve raylı sefer saatleri (bugünün ve gece yarısını geçen seferler için dünün tarifesi)
         private DepartureBoard _departures = DepartureBoard.Empty;
 
-        private int StartClock => DepartureBoard.ClockOf(DepartAt);
+        public int StartClock => DepartureBoard.ClockOf(DepartAt);
 
         public async Task<IActionResult> OnGetAsync()
         {
@@ -187,9 +192,9 @@ namespace CreateMyRoute.Pages
             Metro = await metro;
             Ferry = await ferry;
             Iett = await iett;
-            Traffic = await traffic;
+            Traffic = At == null ? await traffic : TrafficStatus.Unknown;
             var holidayList = await holidays;
-            DepartAt = DateTime.Now;
+            DepartAt = At ?? DateTime.Now;
             var today = DepartAt.Date;
             var yesterday = today.AddDays(-1);
             BusDay = ServiceCalendar.Bus(today, Iett.AnnouncedDays);

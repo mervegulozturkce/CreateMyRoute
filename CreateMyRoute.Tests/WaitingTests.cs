@@ -4,9 +4,11 @@
 //   - Searching.LowerBound: aranandan küçük olmayan ilk eleman
 //   - Timetable.Next: sonraki sefer, yön ayrımı, saati olmayan bağlantıda durağın saatleri
 //   - GtfsTrip.PassAt: ara durağa geliş seferin kendi süresiyle (sabah / akşam farklı)
+//   - DistanceShare: sefer süresinin duraklar arasına mesafeyle orantılı payı, konum yoksa eşit
 //   - DepartureBoard: bilinmeyen hat, gece yarısını geçen sefer (dünün tablosu), seferi kalmayan hat
 //   - Dijkstra: bekleme seçimi değiştirir, aynı hatta devam eden beklemez, aktarmada bekler, seferi kalmayan hat kullanılmaz
-//   - RouteResult.Schedule: binişler ve parçalardaki bekleme
+//   - RouteResult.Schedule: binişler ve parçalardaki bekleme; bilinmeyen beklemeye 10 dk tahmin
+//   - Ride: binilen seferin kendi süresi (sabah / akşam farklı), aynı araçta devam, trafik katsayısı
 //   - BusNetworkBuilder / FerryTimetableService: geçiş saatleri tabloya
 // ============================================================
 using CreateMyRoute.Algorithms;
@@ -52,14 +54,24 @@ namespace CreateMyRoute.Tests
         [Fact]
         public void PassAt_UsesEachTripsOwnDuration()
         {
-            // 5 duraklı hat: sabah seferi 40 dk, akşam seferi 80 dk sürüyor
+            // Sabah seferi 40 dk, akşam seferi 80 dk sürüyor; ara durak yolun yarısında
             var morning = new GtfsTrip(At(7, 0), 40 * 60, null);
             var evening = new GtfsTrip(At(18, 0), 80 * 60, null);
 
-            Assert.Equal(At(7, 20), morning.PassAt(2, 5));    // 2. durak: 40 dk'nın yarısı
-            Assert.Equal(At(18, 40), evening.PassAt(2, 5));   // 80 dk'nın yarısı
-            Assert.Equal(At(7, 0), morning.PassAt(0, 5));
-            Assert.Equal(At(7, 40), morning.PassAt(4, 5));
+            Assert.Equal(At(7, 20), morning.PassAt(0.5));    // 40 dk'nın yarısı
+            Assert.Equal(At(18, 40), evening.PassAt(0.5));   // 80 dk'nın yarısı
+            Assert.Equal(At(7, 0), morning.PassAt(0));
+            Assert.Equal(At(7, 40), morning.PassAt(1));
+        }
+
+        [Fact]
+        public void DistanceShare_ProportionalOrEqual()
+        {
+            Assert.Equal(new[] { 0.1, 0.9 }, DistanceShare.Shares(new double?[] { 2000, 18000 }));   // 2 km ve 20 km'lik ekspres
+            Assert.Equal(new[] { 0.0, 0.1, 1.0 }, DistanceShare.Cumulative(new double?[] { 2000, 18000 }));
+            Assert.Equal(new[] { 0.5, 0.5 }, DistanceShare.Shares(new double?[] { 2000, null }));     // konum yok: eşit
+            Assert.Equal(new[] { 0.5, 0.5 }, DistanceShare.Shares(new double?[] { 0, 0 }));          // hepsi aynı yerde: eşit
+            Assert.Empty(DistanceShare.Shares(new double?[0]));
         }
 
         [Fact]
@@ -88,6 +100,22 @@ namespace CreateMyRoute.Tests
             Assert.Equal(690, b.WaitSec);   // 8 ile 15 dk'nın ortası: 11,5 dk
             Assert.Equal((8 * 60, 15 * 60), (b.MinSec, b.MaxSec));
             Assert.Equal(BoardingKind.Unknown, board.Board(new Connection { From = "A", To = "B", Line = "M11" }, At(9, 0)).Kind);
+        }
+
+        [Fact]
+        public void DepartureBoard_NoMinibusOrDolmusBoardingAtNight()
+        {
+            var board = new DepartureBoard();
+            var dolmus = new Connection { From = "A", To = "B", Line = "D31", Vehicle = "Dolmuş" };
+            var minibus = new Connection { From = "A", To = "B", Line = "M1", Vehicle = "Minibüs" };
+            var bus = new Connection { From = "A", To = "B", Line = "N1", Vehicle = "Otobüs" };
+
+            Assert.Equal(BoardingKind.Unknown, board.Board(dolmus, At(22, 59)).Kind);
+            Assert.Equal(BoardingKind.NoService, board.Board(dolmus, At(23, 0)).Kind);
+            Assert.Equal(BoardingKind.NoService, board.Board(minibus, At(3, 0)).Kind);
+            Assert.Equal(BoardingKind.NoService, board.Board(minibus, DepartureBoard.Day + At(1, 0)).Kind);   // ertesi gece
+            Assert.Equal(BoardingKind.Unknown, board.Board(minibus, At(6, 0)).Kind);
+            Assert.Equal(BoardingKind.Unknown, board.Board(bus, At(3, 0)).Kind);   // kural yalnız dolmuş / minibüs
         }
 
         [Fact]
@@ -166,18 +194,55 @@ namespace CreateMyRoute.Tests
             var route = Dijkstra.FindFastest(g, "S", "U", departures: board, startClock: At(8, 0))!;
             Assert.True(route.Schedule(board, At(8, 0)));
 
-            // 08:00 metro (bekleme bilinmiyor) → 08:06 X → yürü → 08:09 Y → 08:15 otobüs (6 dk bekleme) → 08:25 U
+            // 08:00 metro (saati bilinmiyor: 10 dk tahmini bekleme) → 08:10 biniş → 08:16 X → yürü → 08:19 Y →
+            // 08:30 otobüs (11 dk bekleme; 08:15'i kaçırdı) → 08:35 T → aynı otobüs → 08:40 U
             Assert.Equal(new[] { 0, 2 }, route.Boardings.Keys.Order());
             Assert.Equal(BoardingKind.Unknown, route.Boardings[0].Kind);
-            Assert.Equal(6 * 60, route.Boardings[2].WaitSec);
+            Assert.Equal(DepartureBoard.UnknownWaitMinutes * 60, route.Boardings[0].WaitSec);
+            Assert.Equal(11 * 60, route.Boardings[2].WaitSec);
             Assert.Equal(1, route.UnknownWaits);
-            Assert.Equal(25, route.EstimatedMinutes);
+            Assert.Equal(40, route.EstimatedMinutes);
 
             var legs = route.GetLegs();
             Assert.Equal(new[] { "M", "", "K" }, legs.Select(l => l.Line));
             Assert.Null(legs[1].Boarding);
-            Assert.Equal(At(8, 15), legs[2].Boarding!.Value.At);
+            Assert.Equal(At(8, 30), legs[2].Boarding!.Value.At);
             Assert.Equal(2, legs[2].StopCount);
+            Assert.Equal(16 * 60, legs[1].StartSec);   // yürüme 08:16'da başlar (gece uyarısı bu saate bakar)
+        }
+
+        [Fact]
+        public void Ride_UsesTheBoardedTripsOwnDuration()
+        {
+            // A → B → C, hat K. 08:00 seferi hızlı (A–B 3 dk, B–C 4 dk), 08:20 seferi yavaş (A–B 6 dk, B–C 8 dk).
+            // Ortalama süre (DurationSec) 5 dk; bindiğin seferin kendi süresi kullanılır.
+            var g = new Graph();
+            foreach (var s in new[] { "A", "B", "C" })
+                g.AddStop(s);
+            TestData.Add(g, "A", "B", "Otobüs", "K", 5);
+            TestData.Add(g, "B", "C", "Otobüs", "K", 5);
+            var t = new Timetable();
+            t.Add("K", "A", "B", At(8, 0), 3 * 60);
+            t.Add("K", "B", "C", At(8, 3), 4 * 60);
+            t.Add("K", "A", "B", At(8, 20), 6 * 60);
+            t.Add("K", "B", "C", At(8, 26), 8 * 60);
+            var board = new DepartureBoard(new[] { t });
+
+            var morning = Dijkstra.FindFastest(g, "A", "C", departures: board, startClock: At(7, 58))!;
+            Assert.True(morning.Schedule(board, At(7, 58)));
+            Assert.Equal(2 + 3 + 4, morning.EstimatedMinutes);   // 2 dk bekle, 3 + 4 dk yol
+
+            var later = Dijkstra.FindFastest(g, "A", "C", departures: board, startClock: At(8, 10))!;
+            Assert.True(later.Schedule(board, At(8, 10)));
+            Assert.Equal(10 + 6 + 8, later.EstimatedMinutes);    // 10 dk bekle, 6 + 8 dk yol
+            Assert.Equal(14 * 60, later.TotalSeconds);
+            Assert.Equal(14 * 60, later.GetLegs().Single().Seconds);
+
+            // Trafik katsayısı seferin süresine de uygulanır (1,5 kat)
+            var busy = g.WithTraffic(1.5);
+            var slow = Dijkstra.FindFastest(busy, "A", "C", departures: board, startClock: At(7, 58))!;
+            Assert.True(slow.Schedule(board, At(7, 58)));
+            Assert.Equal(2 + 4.5 + 6, slow.EstimatedSeconds / 60.0, 1);
         }
 
         [Fact]
@@ -195,8 +260,9 @@ namespace CreateMyRoute.Tests
                 {
                     new("r1", "11ÇB", "Otobüs", new() { "1", "2", "3" }, 900, 2, null, new()
                     {
-                        new GtfsTrip(At(7, 0), 600, new HashSet<ServiceDay> { ServiceDay.Weekday }),    // 10 dk: Altıyol 07:05
-                        new GtfsTrip(At(18, 0), 1200, new HashSet<ServiceDay> { ServiceDay.Weekday })   // 20 dk: Altıyol 18:10
+                        // Kadıköy–Altıyol 787 m, Altıyol–Moda 557 m: Altıyol yolun %58,6'sında
+                        new GtfsTrip(At(7, 0), 600, new HashSet<ServiceDay> { ServiceDay.Weekday }),    // 10 dk: Altıyol 07:05:51
+                        new GtfsTrip(At(18, 0), 1200, new HashSet<ServiceDay> { ServiceDay.Weekday })   // 20 dk: Altıyol 18:11:43
                     })
                 },
                 DateTime.Now);
@@ -204,8 +270,8 @@ namespace CreateMyRoute.Tests
             var update = BusNetworkBuilder.Apply(g, data, new Dictionary<string, StationPoint>());
             var weekday = update.Departures[ServiceDay.Weekday];
 
-            Assert.Equal(At(7, 5), weekday.Next("11ÇB", "Altıyol", "Moda", At(6, 0)));
-            Assert.Equal(At(18, 10), weekday.Next("11ÇB", "Altıyol", "Moda", At(7, 6)));
+            Assert.Equal(At(7, 5) + 51, weekday.Next("11ÇB", "Altıyol", "Moda", At(6, 0)));
+            Assert.Equal(At(18, 11) + 43, weekday.Next("11ÇB", "Altıyol", "Moda", At(7, 6)));
             Assert.Equal(At(7, 0), weekday.Next("11ÇB", "Kadıköy", "Altıyol", At(6, 0)));
             Assert.False(update.Departures[ServiceDay.Sunday].HasLine("11ÇB"));
         }

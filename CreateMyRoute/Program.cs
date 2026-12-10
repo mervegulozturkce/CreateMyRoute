@@ -13,6 +13,7 @@
 
 
 //kodu çalıştırınca çalışan ilk sayfa
+using CreateMyRoute.Algorithms;
 using CreateMyRoute.DataStructures;
 using CreateMyRoute.Services;
 
@@ -44,7 +45,7 @@ builder.Services.AddSingleton(sp =>
         sp.GetRequiredService<ILoggerFactory>().CreateLogger("Graf")
             .LogWarning("İBB'deki M11 istasyonları listemizle tutmuyor (yeni istasyon açılmış olabilir); M11 CSV'den");
     var rail = RailNetworkBuilder.Apply(graph, railLines, points.Result);
-    StatedTripTimes.Apply(graph);   // Marmaray: bakanlığın açıkladığı 108 dk, durak aralarına eşit (canlı kaynağı yok)
+    StatedTripTimes.Apply(graph, rail.Locations);   // Marmaray: bakanlığın açıkladığı 108 dk, durak aralarına mesafeyle orantılı (canlı kaynağı yok)
 
     var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Graf");
     if (rail.Lines.Count == 0)
@@ -149,8 +150,8 @@ builder.Services.AddSingleton(sp =>
     var driveTimes = ors.GetAsync(OrsMatrixService.Driving, minibusPlan.Segments.Select(s => (s.From, s.To)).Distinct().ToList())
         .GetAwaiter().GetResult();
     var minibus = MinibusNetworkBuilder.Apply(graph, minibusPlan, driveTimes);
-    log.LogInformation("Minibüs / dolmuş: {Lines} hat, {Links} durak arası bağlantı (İBB güzergâhı, ORS araç süresi); süresi alınamayan {Missing} parça",
-        minibus.Lines, minibus.Links, minibus.Missing);
+    log.LogInformation("Minibüs / dolmuş: {Lines} hat, {Links} durak arası bağlantı (İBB güzergâhı, ORS araç süresi); süresi alınamayan {Missing} parça; ORS süresi gerçekçi olmadığı için (≤ 2 sn) eklenmeyen {Implausible} parça",
+        minibus.Lines, minibus.Links, minibus.Missing, minibus.Implausible);
     if (minibusPlan.Empty.Count > 0)
         log.LogInformation("Güzergâhında durak bulunamayan minibüs / dolmuş hatları: {Lines}", string.Join(", ", minibusPlan.Empty));
     foreach (var (name, at) in minibusPlan.Locations)
@@ -162,8 +163,8 @@ builder.Services.AddSingleton(sp =>
     var candidates = WalkingNetworkBuilder.Candidates(stopLocations);
     var walkTimes = ors.GetAsync(OrsMatrixService.Walking, candidates).GetAwaiter().GetResult();
     var walk = WalkingNetworkBuilder.Apply(graph, walkTimes);
-    log.LogInformation("Yürüme bağlantıları: {Links} (en fazla {Max} dk; {Known}/{Candidates} durak çiftinin süresi biliniyor)",
-        walk.Links, WalkingNetworkBuilder.MaxWalkSeconds / 60, walkTimes.Count, candidates.Count);
+    log.LogInformation("Yürüme bağlantıları: {Links} (en fazla {Max} dk; {Known}/{Candidates} durak çiftinin süresi biliniyor; ORS süresi gerçekçi olmadığı için (≤ 2 sn) eklenmeyen {Implausible})",
+        walk.Links, WalkingNetworkBuilder.MaxWalkSeconds / 60, walkTimes.Count, candidates.Count, walk.Implausible);
     if (walk.Removed.Count > 0)
         log.LogInformation("Elle yazılmış yürüme bağlantılarından yerine ORS süresi gelmeyenler (konum yok ya da 10 dk'dan uzun): {Links}",
             string.Join(", ", walk.Removed));
@@ -178,10 +179,22 @@ builder.Services.AddSingleton(sp =>
     if (broken.Count > 0)
         log.LogWarning("Gezi yeri / semt kayıtlarının durağı grafta bağlantısız: {Stops}", string.Join(", ", broken));
 
+    // Durak konumları (A* tahmini): son grafta kalan duraklar
+    var locations = known.Where(kv => graph.HasStop(kv.Key)).ToDictionary(kv => kv.Key, kv => (kv.Value.Lat, kv.Value.Lon));
+    // Sınırdan hızlı görünen bağlantılara süre (kullanıcının kararı): minibüs / dolmuş 15, yürüme 4 km/sa'i aşamaz;
+    // otobüs / metrobüs 100 km/sa'i aşarsa o aracın ortalamasıyla (SpeedLimits)
+    foreach (var fix in SpeedLimits.Apply(graph, locations))
+        log.LogInformation("{Vehicle}: {Fixed} bağlantı {Max} km/sa'ten hızlıydı; süresi {Average:0.0} km/sa ile verildi, ekranda tahmini",
+            fix.Vehicle, fix.Fixed, fix.LimitKmh, fix.AverageKmh);
+    sp.GetRequiredService<StopLocations>().All = locations;
+    var bound = LowerBound.Build(graph, locations);
+    log.LogInformation("A*: {Located}/{Stops} durağın konumu biliniyor; en yüksek hız {Speed:0} km/sa ({Line} {From} → {To})",
+        locations.Count, graph.Stops.Count(), bound.MaxMetersPerSecond * 3.6, bound.Fastest?.Line, bound.Fastest?.From, bound.Fastest?.To);
+
     // Benchmark ölçümleri gerçek grafta yapılsın diye son graf diske yazılır (App_Data git'e gitmez)
     try
     {
-        CsvLoader.SaveSnapshot(graph, Path.Combine(env.ContentRootPath, "App_Data", "graf"));
+        CsvLoader.SaveSnapshot(graph, Path.Combine(env.ContentRootPath, "App_Data", "graf"), locations);
     }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
     {
@@ -268,6 +281,7 @@ builder.Services.AddSingleton(sp =>
 
 // Durak adlarının sıralı listesi (quick sort + binary search) ve rota planlayıcı
 builder.Services.AddSingleton<StopIndex>();
+builder.Services.AddSingleton<StopLocations>();
 builder.Services.AddSingleton<RoutePlanner>();
 
 // Favori rotalar Data/favoriler.json dosyasında saklanır

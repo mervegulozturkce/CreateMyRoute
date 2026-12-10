@@ -5,6 +5,7 @@
 //   - OnRoute: güzergâh çizgisinin üstündeki duraklar sırayla, uzaktakiler alınmaz
 //   - Plan / Apply: ardışık duraklar iki yönde, eski minibüs silinir, ORS süresi olmayan parça eklenmez
 //   - Trafik: minibüse trafiksiz süre katsayısı, otobüse tarife katsayısı
+//   - SpeedLimits: minibüs / dolmuş / otobüs en fazla 15, yürüme 4 km/sa; metrobüs 100'ü aşarsa ortalama hız; rotada tahmini
 // ============================================================
 using CreateMyRoute.DataStructures;
 using CreateMyRoute.Models;
@@ -79,7 +80,7 @@ namespace CreateMyRoute.Tests
             Assert.Equal(6, plan.Segments.Count);   // A37: Batı–Orta, Orta–Doğu; D34: Rıhtım–Bostancı (iki yön)
 
             var times = plan.Segments.Where(s => !(s.FromName == "Orta" && s.ToName == "Doğu"))   // bu parçanın süresi yok
-                .ToDictionary(s => (s.From, s.To), s => new OrsTime(100, 700, DateTime.Now));
+                .ToDictionary(s => (s.From, s.To), s => new OrsTime(100, s.From.MetersTo(s.To) * 1.3, DateTime.Now));   // yol kuş uçuşundan biraz uzun
             var update = MinibusNetworkBuilder.Apply(g, plan, times);
 
             Assert.Empty(g.GetNeighbors("Eski A"));
@@ -88,6 +89,60 @@ namespace CreateMyRoute.Tests
             Assert.DoesNotContain(g.GetNeighbors("Orta"), c => c.To == "Doğu");
             Assert.Contains(g.GetNeighbors("Rıhtım Cad."), c => c.To == "Bağdat Cad. Bostancı" && c.Vehicle == "Dolmuş");
             Assert.Equal((2, 5, 1), (update.Lines, update.Links, update.Missing));
+        }
+
+        [Fact]
+        public void SpeedLimits_TooFastLinksGetLimitOrAverageSpeed()
+        {
+            // Her ara 1 km. Minibüs A–B 6 dk (10 km/sa, dokunulmaz), B–C 2 sn → 15 km/sa ile 240 sn.
+            // Metrobüs C–D 2 dk (30 km/sa), D–E 2 sn → metrobüs ortalaması (30 km/sa) ile 120 sn. Vapura dokunulmaz.
+            var g = new Graph();
+            foreach (var s in new[] { "A", "B", "C", "D", "E", "F" })
+                g.AddStop(s);
+            g.AddConnection(new Connection { From = "A", To = "B", Vehicle = "Minibüs", Line = "M1", DurationSec = 360 });
+            g.AddConnection(new Connection { From = "B", To = "C", Vehicle = "Minibüs", Line = "M1", DurationSec = 2 });
+            g.AddConnection(new Connection { From = "C", To = "D", Vehicle = "Metrobüs", Line = "34", DurationSec = 120 });
+            g.AddConnection(new Connection { From = "D", To = "E", Vehicle = "Metrobüs", Line = "34", DurationSec = 2 });
+            g.AddConnection(new Connection { From = "E", To = "F", Vehicle = "Vapur", Line = "V", DurationSec = 2 });
+            double step = 1000 / 111_195.0;   // 1 km enlem
+            var at = new[] { "A", "B", "C", "D", "E", "F" }.Select((s, i) => (s, i))
+                .ToDictionary(x => x.s, x => (41 + x.i * step, 29.0));
+
+            var fixes = SpeedLimits.Apply(g, at).ToDictionary(f => f.Vehicle);
+
+            Assert.Equal(2, fixes.Count);
+            Assert.Equal(2, fixes["Minibüs"].Fixed);                    // iki yön
+            Assert.Equal(15, fixes["Minibüs"].AverageKmh, 6);           // sınır hızı
+            Assert.Equal(30, fixes["Metrobüs"].AverageKmh, 0);
+            var bc = g.GetNeighbors("B").Single(c => c.To == "C");
+            Assert.InRange(bc.DurationSec, 240, 241);                   // 1 km, 15 km/sa
+            Assert.True(bc.Estimated);
+            Assert.InRange(g.GetNeighbors("D").Single(c => c.To == "E").DurationSec, 120, 121);
+            Assert.False(g.GetNeighbors("A").Single().Estimated);
+            Assert.Equal(2, g.GetNeighbors("E").Single(c => c.To == "F").DurationSec);
+
+            var route = new RouteResult { Steps = { g.GetNeighbors("A").Single(), bc } };
+            Assert.True(route.GetLegs().Single().Estimated);
+        }
+
+        [Fact]
+        public void SpeedLimits_WalkingNeverFasterThanFourKmh()
+        {
+            // 100 m: biri 2 dk (3 km/sa, dokunulmaz), öbürü 10 sn (36 km/sa) → 4 km/sa ile 90 sn
+            var g = new Graph();
+            foreach (var s in new[] { "A", "B", "C" })
+                g.AddStop(s);
+            g.AddDirected(new Connection { From = "A", To = "B", Vehicle = WalkingNetworkBuilder.Vehicle, DurationSec = 120 });
+            g.AddDirected(new Connection { From = "B", To = "C", Vehicle = WalkingNetworkBuilder.Vehicle, DurationSec = 10 });
+            double step = 100 / 111_195.0;
+            var at = new Dictionary<string, (double Lat, double Lon)> { ["A"] = (41, 29), ["B"] = (41 + step, 29), ["C"] = (41 + 2 * step, 29) };
+
+            var fix = Assert.Single(SpeedLimits.Apply(g, at));
+
+            Assert.Equal(4, fix.AverageKmh, 6);
+            Assert.Equal(120, g.GetNeighbors("A").Single().DurationSec);
+            Assert.Equal(90, g.GetNeighbors("B").Single().DurationSec);
+            Assert.True(g.GetNeighbors("B").Single().Estimated);
         }
 
         [Fact]

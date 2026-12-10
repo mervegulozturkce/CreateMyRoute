@@ -43,7 +43,8 @@ namespace CreateMyRoute.DataStructures
                 To = c.From,
                 Vehicle = c.Vehicle,
                 Line = c.Line,
-                DurationSec = c.DurationSec
+                DurationSec = c.DurationSec,
+                Estimated = c.Estimated
             });
             ConnectionCount++;
         }
@@ -164,7 +165,9 @@ namespace CreateMyRoute.DataStructures
                         To = c.To,
                         Vehicle = c.Vehicle,
                         Line = c.Line,
-                        DurationSec = (int)Math.Round(c.DurationSec * f)
+                        DurationSec = (int)Math.Round(c.DurationSec * f),
+                        Estimated = c.Estimated,
+                        TrafficFactor = c.TrafficFactor * f
                     }
                     : c).ToList();
             copy.ConnectionCount = ConnectionCount;
@@ -275,7 +278,8 @@ namespace CreateMyRoute.DataStructures
                             To = ends[j].To,
                             Vehicle = ends[i].Vehicle,
                             Line = ends[i].Line,
-                            DurationSec = ends[i].DurationSec + ends[j].DurationSec
+                            DurationSec = ends[i].DurationSec + ends[j].DurationSec,
+                            Estimated = ends[i].Estimated || ends[j].Estimated
                         });
                     }
             }

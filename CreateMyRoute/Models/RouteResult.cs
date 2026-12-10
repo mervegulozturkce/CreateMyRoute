@@ -3,7 +3,8 @@
 // İçindekiler:
 //   - Steps: rotanın bağlantıları; süre, aktarma, durak, yürüme, vapur, raylı yüzde hesapları
 //   - IsRail / IsRoad: raylı sistem mi, trafiğe takılan araç mı
-//   - Schedule: her binişte durakta beklenen süre (sefer saatlerinden)
+//   - Schedule: her binişte durakta beklenen süre ve binilen seferin kendi süresi (sefer saatlerinden)
+//   - StepSeconds / StepStart: adımın süresi ve yola çıkıştan kaç saniye sonra başladığı
 //   - Boards: bir bağlantıda araca binilir mi
 //   - GetLegs: rotayı hat hat parçalara böler
 //   - Signature: aynı rotayı iki kez göstermemek için imza
@@ -23,13 +24,18 @@ namespace CreateMyRoute.Models
         // Adım sırası → o adımda araca binerken durakta bekleme (Schedule doldurur; boşsa bekleme hesaplanmamış)
         public Dictionary<int, Boarding> Boardings { get; } = new();
 
+        // Adım sırası → binilen seferin bu adımdaki süresi (Schedule doldurur; yoksa bağlantının ortalama süresi)
+        private readonly Dictionary<int, int> _seconds = new();
+        // Adımın yola çıkıştan kaç saniye sonra başladığı (bekleme sonrası; Schedule doldurur)
+        private readonly List<int> _starts = new();
+
         // Rotayı hangi strateji buldu ("En hızlı", "Sadece raylı sistem"...)
         public string Label { get; set; } = "";
 
         public int StopCount => Steps.Count;
 
         // Sadece araçta / yolda geçen süre
-        public int TotalSeconds => Steps.Sum(s => s.DurationSec);
+        public int TotalSeconds => Enumerable.Range(0, Steps.Count).Sum(StepSeconds);
         public int TotalMinutes => Connection.Minutes(TotalSeconds);
 
         // Duraklarda araç beklenen süre (sefer saati bilinen binişler)
@@ -69,7 +75,13 @@ namespace CreateMyRoute.Models
 
         // Yolun yüzde kaçı raylı sistemle (trafikten etkilenmeden) geçiyor
         public int RailPercent =>
-            TotalSeconds == 0 ? 0 : 100 * Steps.Where(s => IsRail(s.Vehicle)).Sum(s => s.DurationSec) / TotalSeconds;
+            TotalSeconds == 0 ? 0 : 100 * Enumerable.Range(0, Steps.Count).Where(i => IsRail(Steps[i].Vehicle)).Sum(StepSeconds) / TotalSeconds;
+
+        // Adımın süresi: Schedule binilen seferin süresini bulduysa o, yoksa bağlantının ortalama süresi
+        public int StepSeconds(int i) => _seconds.TryGetValue(i, out int s) ? s : Steps[i].DurationSec;
+
+        // Adımın yola çıkıştan kaç saniye sonra başladığı; Schedule çalışmadıysa null
+        public int? StepStart(int i) => i < _starts.Count ? _starts[i] : null;
 
         // Aynı rotayı iki strateji bulursa birini elemek için
         public string Signature => string.Join(";", Steps.Select(s => $"{s.From}>{s.To}>{s.Line}"));
@@ -91,6 +103,8 @@ namespace CreateMyRoute.Models
         public bool Schedule(IDepartures departures, int startClock)
         {
             Boardings.Clear();
+            _seconds.Clear();
+            _starts.Clear();
             int time = 0;
             string line = "";
             bool walked = false;
@@ -104,8 +118,13 @@ namespace CreateMyRoute.Models
                         return false;
                     Boardings[i] = boarding;
                     time += boarding.WaitSec;
+                    if (boarding.RideSec > 0)
+                        _seconds[i] = s.SecondsFor(boarding.RideSec);
                 }
-                time += s.DurationSec;
+                else if (s.Line != "" && departures.Ride(s, startClock + time) is int ride and > 0)
+                    _seconds[i] = s.SecondsFor(ride);   // aynı araçta devam: seferin süresi
+                _starts.Add(time);
+                time += StepSeconds(i);
                 walked = s.Line == "";
                 if (!walked)
                     line = s.Line;
@@ -125,7 +144,8 @@ namespace CreateMyRoute.Models
                 {
                     last.To = s.To;
                     last.StopCount++;
-                    last.Seconds += s.DurationSec;
+                    last.Seconds += StepSeconds(i);
+                    last.Estimated |= s.Estimated;
                 }
                 else
                 {
@@ -136,7 +156,9 @@ namespace CreateMyRoute.Models
                         From = s.From,
                         To = s.To,
                         StopCount = 1,
-                        Seconds = s.DurationSec,
+                        Seconds = StepSeconds(i),
+                        StartSec = StepStart(i),
+                        Estimated = s.Estimated,
                         Boarding = Boardings.TryGetValue(i, out var b) ? b : null
                     });
                 }

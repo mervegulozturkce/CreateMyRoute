@@ -4,7 +4,8 @@
 //   - BusUpdate: eklenen hat / durak sayısı, otobüs ortalaması, bağlantısı kalmayan eski duraklar, durak konumları,
 //     tarife gününe göre çalışmayan bağlantılar, bağlantılardan geçiş saatleri (durakta bekleme)
 //   - AddPasses: seferlerin bir bağlantıya giriş saatleri (GtfsTrip.PassAt)
-//   - Apply: eski (elle yazılmış) otobüs / metrobüs hatları silinir, İETT'ninkiler eklenir
+//   - Apply: eski (elle yazılmış) otobüs / metrobüs hatları silinir, İETT'ninkiler eklenir; sefer süresi
+//     duraklar arasına mesafeyle orantılı bölünür (DistanceShare, Gaps)
 //   - Places: aynı adlı duraklar birbirine yakınsa tek durak (yolun iki yakası, aynı meydan)
 //   - StopNames: graftaki durak adları (istasyonla birleşme, aynı adlı uzak duraklara durak kodu)
 // ============================================================
@@ -44,7 +45,8 @@ namespace CreateMyRoute.Services
                 graph.RemoveLine(line);
 
             var used = data.Routes.SelectMany(r => r.StopIds).Distinct().Where(data.Stops.ContainsKey).Select(id => data.Stops[id]).ToList();
-            var names = StopNames(Places(used), graph, locations);
+            var trips = data.Routes.Select(r => r.StopIds.Where(data.Stops.ContainsKey).Select(id => data.Stops[id]).ToList());
+            var names = StopNames(Places(used, trips), graph, locations);
 
             var added = new HashSet<(string, string, string)>();
             // Bağlantının tarife günleri: onu kullanan bütün hat çeşitlerinin (gidiş, dönüş, kısa sefer) günleri birleşir.
@@ -57,15 +59,17 @@ namespace CreateMyRoute.Services
                 // Graftaki durak adı ve İETT dizisindeki sırası (geçiş saati sıradan hesaplanır)
                 var at = route.StopIds.Select((id, k) => (Id: id, K: k)).Where(s => names.ContainsKey(s.Id)).ToList();
                 var stops = at.Select(s => names[s.Id]).ToList();
+                // Her İETT durağına kadarki pay: sefer süresi duraklar arasına mesafeyle orantılı (DistanceShare)
+                var share = DistanceShare.Cumulative(Gaps(route.StopIds, data.Stops));
                 bool any = false;
                 double pending = 0;   // aynı durağa düşen ardışık duraklarda süre bir sonrakine eklenir
                 for (int i = 0; i + 1 < stops.Count; i++)
                 {
-                    pending += route.SegmentSeconds;
+                    pending += route.TripSeconds * (share[at[i + 1].K] - share[at[i].K]);
                     if (stops[i] == stops[i + 1])
                         continue;
                     AddDays(linkDays, (route.Line, stops[i], stops[i + 1]), route.Days);
-                    AddPasses(departures, route, stops[i], stops[i + 1], at[i].K);
+                    AddPasses(departures, route, stops[i], stops[i + 1], share[at[i].K], share[at[i + 1].K]);
                     if (added.Add((stops[i], stops[i + 1], route.Line)) && added.Add((stops[i + 1], stops[i], route.Line)))
                     {
                         foreach (var stop in new[] { stops[i], stops[i + 1] })
@@ -99,43 +103,72 @@ namespace CreateMyRoute.Services
             return new BusUpdate(lines, names.Values.Distinct().Count(), average, orphans, busLocations, notRunning, departures);
         }
 
-        // Hattın bütün seferlerinin bu bağlantıya (k. duraktan) giriş saatleri, seferin tarife günlerinin tablolarına
-        private static void AddPasses(Dictionary<ServiceDay, Timetable> departures, GtfsRoute route, string from, string to, int k)
+        // Hattın bütün seferlerinin bu bağlantıya giriş saatleri ve bağlantıdaki süreleri (fromShare / toShare: iki durağa
+        // kadarki pay), seferin tarife günlerinin tablolarına. Süre seferin kendisinden: sabah ve akşam seferi farklı.
+        private static void AddPasses(Dictionary<ServiceDay, Timetable> departures, GtfsRoute route, string from, string to,
+                                      double fromShare, double toShare)
         {
             foreach (var trip in route.Schedule ?? Enumerable.Empty<GtfsTrip>())
             {
-                int pass = trip.PassAt(k, route.StopIds.Count);
+                int pass = trip.PassAt(fromShare);
+                int ride = trip.PassAt(toShare) - pass;
                 foreach (var day in (IEnumerable<ServiceDay>?)trip.Days ?? departures.Keys)
-                    departures[day].Add(route.Line, from, to, pass);
+                    departures[day].Add(route.Line, from, to, pass, ride);
             }
         }
 
-        // Aynı adlı duraklardan birbirine yakın olanlar bir yer (zincirleme: A–B yakın, B–C yakın → A, B, C bir yer).
-        // Konumu bozuk durak tek başına bir yer olur.
-        internal static List<List<GtfsStop>> Places(IEnumerable<GtfsStop> stops)
+        // Ardışık İETT durakları arası kuş uçuşu mesafe; durak ya da konumu yoksa null (DistanceShare eşit böler)
+        private static List<double?> Gaps(List<string> stopIds, Dictionary<string, GtfsStop> stops)
         {
+            var points = stopIds.Select(id => stops.GetValueOrDefault(id)).Select(s => s?.Lat != null ? s : null).ToList();
+            return points.Zip(points.Skip(1), (a, b) => a != null && b != null ? Meters(a, b) : (double?)null).ToList();
+        }
+
+        // Aynı adlı duraklardan birbirine yakın olanlar bir yer: durak bir yere ancak oradaki BÜTÜN duraklara
+        // SameStationMeters'tan yakınsa ve hiçbiriyle bir seferde art arda gelmiyorsa girer (birden çok yere girebiliyorsa en
+        // yakınına). Konumu bozuk durak tek başına bir yer olur.
+        // Neden (kullanıcının kararı, Aralık 2026): eskiden zincirleme birleşiyordu (A–B yakın, B–C yakın → A, B, C bir yer)
+        // ve aynı caddede arka arkaya duran aynı adlı duraklar (Silivri'de 13 "Turgut Özal Bulvarı", 100–200 m arayla;
+        // yol boyu "Minibüs Durağı"lar) tek durak oluyordu. Durağın konumu grubun ortası olduğu için süre (durağın kendi
+        // noktasından) ile konum tutmuyor, 241 m'ye 2 sn (434 km/sa) gibi hızlar çıkıyor, rota durağın içinde yüzlerce metre
+        // atlıyordu. Bir seferde art arda gelen iki durak ayrı yerdir (araç aralarında yol alıyor). Aynı seferde geçilen
+        // her çift ayrılmaz: ring hatlar yolun iki yakasından da geçiyor (İETT'de 2.784 aynı seferli çiftin 2.574'ü art arda
+        // değil, 1.654'ü 50 m'den yakın karşı yaka), onlar birleşmeye devam eder.
+        // trips: her seferin (hat yönünün) sıralı durakları
+        internal static List<List<GtfsStop>> Places(IEnumerable<GtfsStop> stops, IEnumerable<IReadOnlyList<GtfsStop>>? trips = null)
+        {
+            var apart = SameTripPairs(trips ?? Enumerable.Empty<IReadOnlyList<GtfsStop>>());
             var places = new List<List<GtfsStop>>();
             foreach (var sameName in stops.GroupBy(s => RailNetworkBuilder.Norm(s.Name)))
             {
                 var groups = new List<List<GtfsStop>>();
                 foreach (var stop in sameName.OrderBy(s => s.Code))
                 {
-                    var near = groups.Where(g => g.Any(o => Meters(o, stop) <= RailNetworkBuilder.SameStationMeters)).ToList();
-                    if (near.Count == 0)
+                    var near = groups.Where(g => g.All(o => Meters(o, stop) <= RailNetworkBuilder.SameStationMeters
+                                                            && !apart.Contains((o.Id, stop.Id))))
+                        .MinBy(g => g.Min(o => Meters(o, stop)));
+                    if (near == null)
                         groups.Add(new List<GtfsStop> { stop });
                     else
-                    {
-                        near[0].Add(stop);
-                        foreach (var other in near.Skip(1))   // iki grubu birleştiren durak
-                        {
-                            near[0].AddRange(other);
-                            groups.Remove(other);
-                        }
-                    }
+                        near.Add(stop);
                 }
                 places.AddRange(groups);
             }
             return places;
+        }
+
+        // Bir seferde art arda gelen aynı adlı durak çiftleri (iki sırayla da)
+        private static HashSet<(string, string)> SameTripPairs(IEnumerable<IReadOnlyList<GtfsStop>> trips)
+        {
+            var pairs = new HashSet<(string, string)>();
+            foreach (var trip in trips)
+                for (int i = 0; i + 1 < trip.Count; i++)
+                    if (trip[i].Id != trip[i + 1].Id && RailNetworkBuilder.Norm(trip[i].Name) == RailNetworkBuilder.Norm(trip[i + 1].Name))
+                    {
+                        pairs.Add((trip[i].Id, trip[i + 1].Id));
+                        pairs.Add((trip[i + 1].Id, trip[i].Id));
+                    }
+            return pairs;
         }
 
         // GTFS durak numarası → graftaki durak adı. Sırayla:

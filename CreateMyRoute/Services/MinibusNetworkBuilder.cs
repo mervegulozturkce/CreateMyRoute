@@ -24,7 +24,8 @@ namespace CreateMyRoute.Services
     }
 
     // Missing: ORS süresi olmadığı için eklenemeyen parçalar (kota bitti / anahtar yok / yol bulunamadı)
-    public record MinibusUpdate(int Lines, int Links, int Missing);
+    // Implausible: ORS süresi gerçekçi olmadığı için eklenmeyen parçalar (OrsTime.IsImplausible)
+    public record MinibusUpdate(int Lines, int Links, int Missing, int Implausible = 0);
 
     public static class MinibusNetworkBuilder
     {
@@ -54,7 +55,7 @@ namespace CreateMyRoute.Services
                 }
 
             var used = sequences.SelectMany(s => s.Stops).Distinct().ToList();
-            var names = BusNetworkBuilder.StopNames(BusNetworkBuilder.Places(used), graph, locations);
+            var names = BusNetworkBuilder.StopNames(BusNetworkBuilder.Places(used, sequences.Select(s => (IReadOnlyList<GtfsStop>)s.Stops)), graph, locations);
 
             var segments = new List<MinibusSegment>();
             var seen = new HashSet<(string, string, string)>();
@@ -83,13 +84,21 @@ namespace CreateMyRoute.Services
             foreach (var vehicle in Vehicles)
                 graph.RemoveVehicle(vehicle);
 
-            int links = 0, missing = 0;
+            int links = 0, missing = 0, implausible = 0;
             var lines = new HashSet<string>();
             foreach (var s in plan.Segments)
             {
                 if (!times.TryGetValue((s.From, s.To), out var time) || time.Seconds is not double sec)
                 {
                     missing++;
+                    continue;
+                }
+                // ORS ≤ 2 sn: ya yol eşleştirme hatası (OrsTime.IsImplausible) ya da İBB'de aynı yerde iki ayrı adla kayıtlı
+                // durak (B34 "Kulaksız" ↔ "Yeni Çeşme", 0,3 m). İkincisi de yolculuk değildir; graftaki aynı adlı duraklar
+                // birbirine uzak olabildiği için (420 m) 1 sn'lik sahte bağlantı olur. İkisi de eklenmez.
+                if (time.IsImplausible(s.From, s.To) || sec <= OrsTime.ImplausibleSeconds)
+                {
+                    implausible++;
                     continue;
                 }
                 graph.AddStop(s.FromName);
@@ -102,7 +111,7 @@ namespace CreateMyRoute.Services
                 links++;
                 lines.Add(s.Line);
             }
-            return new MinibusUpdate(lines.Count, links, missing);
+            return new MinibusUpdate(lines.Count, links, missing, implausible);
         }
 
         // Güzergâh çizgisinden OnRouteMeters'tan yakın duraklar ve çizgi boyunca konumları (metre). Izgarayla: O(çizgi · yakın durak)

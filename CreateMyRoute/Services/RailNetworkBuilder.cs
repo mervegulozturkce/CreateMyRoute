@@ -246,18 +246,23 @@ namespace CreateMyRoute.Services
                 .GroupBy(x => x.Line)
                 .ToDictionary(g => g.Key, g => g.Select(x => x.Stop).ToList());
 
-        // Değişmeyen raylı hatların (Marmaray, M11, F2...) duraklarının İBB konumları (aynı hatta aynı ad).
-        // Değişen hattaki aynı adlı istasyon bunlara uzaksa adı alamaz.
+        // Değişmeyen raylı hatların (Marmaray, M11, F2...) duraklarının İBB konumları (aynı hatta aynı ad; adımızdaki
+        // ayırt edici parantez yok sayılır: "Fatih (Gebze)" ↔ İBB "Fatih"). Değişen hattaki aynı adlı istasyon bunlara uzaksa adı alamaz.
         private static Dictionary<string, StationPoint> Anchors(Dictionary<string, List<string>> lineStops, HashSet<string> replaced,
                                                                 IReadOnlyList<StationPoint> points)
         {
             var anchors = new Dictionary<string, StationPoint>();
             foreach (var (line, stops) in lineStops.Where(l => !replaced.Contains(l.Key)))
                 foreach (var stop in stops)
-                    if (points.FirstOrDefault(p => p.Line == line && Norm(p.Name) == Norm(stop)) is StationPoint point)
+                    if ((points.FirstOrDefault(p => p.Line == line && Norm(p.Name) == Norm(stop))
+                         ?? points.FirstOrDefault(p => p.Line == line && Norm(p.Name) == Norm(WithoutParenthesis(stop)))) is StationPoint point)
                         anchors.TryAdd(stop, point);
             return anchors;
         }
+
+        // "Fatih (Gebze)" → "Fatih"
+        private static string WithoutParenthesis(string name) =>
+            System.Text.RegularExpressions.Regex.Replace(name, @"\s*\([^)]*\)\s*$", "");
 
         // Yakın ad: kısaltma / ek farkı ("Sanayi Mah." ↔ "Sanayi Mahallesi", "Kadıköy İDO" ↔ "İDO") ya da tek harf farkı
         internal static bool Related(string a, string b) =>

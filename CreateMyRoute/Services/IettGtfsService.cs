@@ -42,10 +42,10 @@ namespace CreateMyRoute.Services
     // ilk–son durak süresi, tarife günleri (null: bilinmiyor, her gün)
     public record GtfsTrip(int Start, int Seconds, IReadOnlySet<ServiceDay>? Days)
     {
-        // Seferin k. duraktan (0'dan) geçiş saati. Resmî veride ara durakların saati yok: seferin kendi süresi
-        // durak arası sayısına eşit bölünür (kullanıcının kararı, Aralık 2026). Sabah seferi kısa, akşamki uzun sürüyorsa
-        // ara duraklara da öyle yansır.
-        public int PassAt(int k, int stopCount) => Start + (int)Math.Round((double)Seconds * k / (stopCount - 1));
+        // Seferin bir ara duraktan geçiş saati. Resmî veride ara durakların saati yok: seferin kendi süresi duraklar
+        // arasına mesafeyle orantılı bölünür (kullanıcının kararı, Aralık 2026). fraction: o durağa kadarki pay
+        // (DistanceShare.Cumulative; ilk durak 0, son durak 1). Sabah seferi kısa, akşamki uzun sürüyorsa ara duraklara da yansır.
+        public int PassAt(double fraction) => Start + (int)Math.Round(Seconds * fraction);
     }
 
     // ValidUntil: tarifenin geçerlilik bitişi (calendar.csv end_date); bu tarihten sonra gün bilgisi eskimiş olur
