@@ -97,10 +97,16 @@ foreach (int n in sizes)
 Console.WriteLine();
 
 // ---------------- Gerçek veri
-string dataFolder = FindDataFolder();
-var graph = CsvLoader.LoadGraph(dataFolder);
+// Uygulamanın açılışta kurduğu son graf (İETT, İBB, ORS verisiyle; App_Data/graf). Yoksa önce uygulama bir kez çalıştırılmalı.
+string snapshot = FindSnapshotFolder();
+if (!File.Exists(Path.Combine(snapshot, "baglantilar.tsv")))
+{
+    Console.WriteLine($"Gerçek graf bulunamadı ({snapshot}): önce uygulamayı bir kez çalıştırıp bir arama yapın.");
+    return;
+}
+var graph = CsvLoader.LoadSnapshot(snapshot);
 var stops = graph.Stops.OrderBy(s => s, StringComparer.Ordinal).ToList();
-var trips = Enumerable.Range(0, 1000).Select(_ => (From: stops[random.Next(stops.Count)], To: stops[random.Next(stops.Count)])).ToArray();
+var trips = Enumerable.Range(0, 100).Select(_ => (From: stops[random.Next(stops.Count)], To: stops[random.Next(stops.Count)])).ToArray();
 
 var trie = new Trie();
 foreach (var s in stops)
@@ -113,7 +119,10 @@ double trieTotal = Measure(() =>
             trie.StartsWith(p, 8);
 });
 
-Console.WriteLine($"## Gerçek İstanbul grafı ({graph.StopCount} durak, {graph.ConnectionCount} bağlantı, rastgele yolculuk ortalaması)");
+// Dijkstra / 0-1 BFS durumları: (durak, gelinen hat, yürüyerek mi) — her bağlantının vardığı durum bir kez; geçiş = durumun durağından çıkan bağlantılar
+var states = graph.Stops.SelectMany(graph.GetNeighbors).Select(c => (c.To, c.Line, c.Line == "")).Distinct().ToList();
+long transitions = states.Sum(s => (long)graph.GetNeighbors(s.To).Count);
+Console.WriteLine($"## Gerçek İstanbul grafı ({graph.StopCount:N0} durak, {graph.ConnectionCount:N0} bağlantı; en fazla {states.Count:N0} durum, {transitions:N0} geçiş; rastgele yolculuk ortalaması)");
 Console.WriteLine();
 Console.WriteLine("| İşlem | Ortalama süre |");
 Console.WriteLine("|---|---|");
@@ -121,12 +130,12 @@ Row("Trie önek arama (`StartsWith`, 8 öneri)", trieTotal / (1000 * prefixes.Le
 Row("BFS en az durak (`FindFewestStops`)", Measure(() => { foreach (var t in trips) Bfs.FindFewestStops(graph, t.From, t.To); }) / trips.Length);
 Row("0-1 BFS en az aktarma (`FindFewestTransfers`)", Measure(() => { foreach (var t in trips) Bfs.FindFewestTransfers(graph, t.From, t.To); }) / trips.Length);
 Row("Dijkstra en hızlı (`FindFastest`)", Measure(() => { foreach (var t in trips) Dijkstra.FindFastest(graph, t.From, t.To); }) / trips.Length);
-Row("Dijkstra bütün duraklara (`AllTimesFrom`)", Measure(() => { foreach (var t in trips.Take(200)) Dijkstra.AllTimesFrom(graph, t.From); }) / 200);
+Row("Dijkstra bütün duraklara (`AllTimesFrom`)", Measure(() => { foreach (var t in trips.Take(20)) Dijkstra.AllTimesFrom(graph, t.From); }) / 20);
 var planner = new RoutePlanner(graph);
-Row("Bütün rota kartları (`RoutePlanner.Plan`, alternatifler dahil)", Measure(() => { foreach (var t in trips.Take(200)) planner.Plan(t.From, t.To, RouteCriterion.Fastest); }) / 200);
-Row("Graf kopyası (`Clone`)", Measure(() => { for (int i = 0; i < 200; i++) graph.Clone(); }) / 200);
-Row("Kapanış uygulama (`WithClosures`: M2 + 1 istasyon)", Measure(() => { for (int i = 0; i < 200; i++) graph.WithClosures(new[] { "M2" }, new[] { "Taksim" }); }) / 200);
-Row("Trafik uygulama (`WithTraffic`, ×1,4)", Measure(() => { for (int i = 0; i < 200; i++) graph.WithTraffic(1.4); }) / 200);
+Row("Bütün rota kartları (`RoutePlanner.Plan`, alternatifler dahil)", Measure(() => { foreach (var t in trips.Take(10)) planner.Plan(t.From, t.To, RouteCriterion.Fastest); }, repeat: 3) / 10);
+Row("Graf kopyası (`Clone`)", Measure(() => { for (int i = 0; i < 20; i++) graph.Clone(); }) / 20);
+Row("Kapanış uygulama (`WithClosures`: M2 + 1 istasyon)", Measure(() => { for (int i = 0; i < 20; i++) graph.WithClosures(new[] { "M2" }, new[] { "Taksim" }); }) / 20);
+Row("Trafik uygulama (`WithTraffic`, ×1,4)", Measure(() => { for (int i = 0; i < 20; i++) graph.WithTraffic(1.4); }) / 20);
 Console.WriteLine();
 
 // ---------------- Dijkstra büyüme: yapay graflar
@@ -208,10 +217,10 @@ static Graph Grid(int side, Random random)
     return g;
 }
 
-static string FindDataFolder()
+static string FindSnapshotFolder()
 {
     var dir = new DirectoryInfo(AppContext.BaseDirectory);
     while (dir != null && !File.Exists(Path.Combine(dir.FullName, "CreateMyRoute.slnx")))
         dir = dir.Parent;
-    return Path.Combine(dir?.FullName ?? throw new DirectoryNotFoundException("CreateMyRoute.slnx bulunamadı"), "CreateMyRoute", "Data");
+    return Path.Combine(dir?.FullName ?? throw new DirectoryNotFoundException("CreateMyRoute.slnx bulunamadı"), "CreateMyRoute", "App_Data", "graf");
 }

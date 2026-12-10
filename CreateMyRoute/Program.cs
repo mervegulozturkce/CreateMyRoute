@@ -131,6 +131,16 @@ builder.Services.AddSingleton(sp =>
     var broken = referenced.Where(stop => graph.GetNeighbors(stop).Count == 0).Order().ToList();
     if (broken.Count > 0)
         log.LogWarning("Gezi yeri / semt kayıtlarının durağı grafta bağlantısız: {Stops}", string.Join(", ", broken));
+
+    // Benchmark ölçümleri gerçek grafta yapılsın diye son graf diske yazılır (App_Data git'e gitmez)
+    try
+    {
+        CsvLoader.SaveSnapshot(graph, Path.Combine(env.ContentRootPath, "App_Data", "graf"));
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        log.LogWarning("Grafın kopyası diske yazılamadı: {Reason}", e.Message);
+    }
     return graph;
 });
 
