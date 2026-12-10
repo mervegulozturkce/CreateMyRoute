@@ -5,6 +5,8 @@
 //   - Board: bağlantıya verilen saatte binince bekleme ve binilen seferin bağlantıdaki süresi
 //   - Ride: aynı araçta kalınca seferin bağlantıdaki süresi; MinRide: bağlantının en kısa sefer süresi (A*)
 //   - UnknownWaitMinutes: sefer saati bilinmeyen binişe eklenen tahmini bekleme
+//   - windows: saati olmayan hatta (Marmaray) bağlantıya binilebilen saat aralığı; ilk trenden önce ona kadar beklenir,
+//     son trenden sonra binilmez
 //   - NightFrom / NightUntil / IsNight: dolmuş ve minibüse binilmeyen gece saatleri (23:00–06:00)
 //   - ClockOf: bir anın gece yarısından itibaren saniyesi
 // ============================================================
@@ -44,12 +46,18 @@ namespace CreateMyRoute.Services
         // Sefer saati olmayan, yalnızca bekleme aralığı bilinen hatlar (hat → en az / en çok dakika)
         private readonly IReadOnlyDictionary<string, (int Min, int Max)> _ranges;
 
+        // Bağlantıya (From, To) binilebilen saat aralığı (gece yarısından saniye; Last gece yarısını geçebilir)
+        private readonly IReadOnlyDictionary<(string From, string To), (int First, int Last)> _windows;
+
         // today: bugünün tarife gününün tabloları; yesterday: dünün tarife gününün tabloları;
         // ranges: saati olmayan hatlarda bekleme aralığı (dakika; ortası beklenir)
+        // windows: saati olmayan hatta bağlantıya binilebilen saat aralığı (StatedTripTimes.ServiceWindows)
         public DepartureBoard(IEnumerable<Timetable?>? today = null, IEnumerable<Timetable?>? yesterday = null,
-                              IReadOnlyDictionary<string, (int Min, int Max)>? ranges = null)
+                              IReadOnlyDictionary<string, (int Min, int Max)>? ranges = null,
+                              IReadOnlyDictionary<(string From, string To), (int First, int Last)>? windows = null)
         {
             _ranges = ranges ?? new Dictionary<string, (int, int)>();
+            _windows = windows ?? new Dictionary<(string, string), (int, int)>();
             foreach (var t in today ?? Enumerable.Empty<Timetable?>())
                 if (t != null)
                     _tables.Add((t, 0));
@@ -64,9 +72,21 @@ namespace CreateMyRoute.Services
                 return Boarding.NoService;
             var lists = _known.GetOrAdd(c, Lookup);
             if (lists.Length == 0)
-                return _ranges.TryGetValue(c.Line, out var r)
-                    ? new Boarding(BoardingKind.Range, (r.Min + r.Max) * 30, 0, r.Min * 60, r.Max * 60)
-                    : new Boarding(BoardingKind.Unknown, UnknownWaitMinutes * 60);
+            {
+                if (!_ranges.TryGetValue(c.Line, out var r))
+                    return new Boarding(BoardingKind.Unknown, UnknownWaitMinutes * 60);
+                if (_windows.TryGetValue((c.From, c.To), out var w))
+                {
+                    int day = clock - ((clock % Day) + Day) % Day;   // clock'un günü (24 saati geçmişse ertesi gün)
+                    int now = clock - day;
+                    bool running = (now >= w.First && now <= w.Last) || now + Day <= w.Last;
+                    if (!running && now < w.First)
+                        return new Boarding(BoardingKind.Range, w.First - now, day + w.First, w.First - now, w.First - now);   // ilk tren
+                    if (!running)
+                        return Boarding.NoService;   // son tren geçti
+                }
+                return new Boarding(BoardingKind.Range, (r.Min + r.Max) * 30, 0, r.Min * 60, r.Max * 60);
+            }
 
             int? best = null;
             int ride = 0;

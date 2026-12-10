@@ -118,6 +118,44 @@ namespace CreateMyRoute.Tests
             Assert.Equal(BoardingKind.Unknown, board.Board(bus, At(3, 0)).Kind);   // kural yalnız dolmuş / minibüs
         }
 
+        // Halkalı ─20 dk─ X ─40 dk─ Gebze. Halkalı'dan 05:58–23:28, Gebze'den 06:05–23:20 kalkış.
+        [Fact]
+        public void Marmaray_BoardingOnlyBetweenFirstAndLastTrainAtThatStation()
+        {
+            var g = new Graph();
+            foreach (var s in new[] { "Halkalı", "X", "Gebze" })
+                g.AddStop(s);
+            TestData.Add(g, "Halkalı", "X", "Marmaray", "Marmaray", 20);
+            TestData.Add(g, "X", "Gebze", "Marmaray", "Marmaray", 40);
+            var windows = StatedTripTimes.ServiceWindows(g);
+            var board = new DepartureBoard(ranges: new Dictionary<string, (int, int)> { ["Marmaray"] = (8, 15) }, windows: windows);
+            var toGebze = new Connection { From = "X", To = "Gebze", Line = "Marmaray", Vehicle = "Marmaray" };
+            var toHalkali = new Connection { From = "X", To = "Halkalı", Line = "Marmaray", Vehicle = "Marmaray" };
+
+            Assert.Equal((At(6, 18), At(23, 48)), windows[("X", "Gebze")]);      // Halkalı'dan + 20 dk
+            Assert.Equal((At(6, 45), DepartureBoard.Day + At(0, 0)), windows[("X", "Halkalı")]);   // Gebze'den + 40 dk
+
+            var first = board.Board(toGebze, At(6, 0));
+            Assert.Equal(BoardingKind.Range, first.Kind);
+            Assert.Equal(18 * 60, first.WaitSec);          // ilk tren 06:18'de geçer
+            Assert.Equal(At(6, 18), first.At);
+            Assert.Equal(690, board.Board(toGebze, At(12, 0)).WaitSec);   // gündüz 8–15 dk'nın ortası
+            Assert.Equal(BoardingKind.NoService, board.Board(toGebze, At(23, 50)).Kind);   // son tren geçti
+            Assert.Equal(BoardingKind.Range, board.Board(toHalkali, At(23, 55)).Kind);    // son tren 00:00'da geçer
+            Assert.Equal(DepartureBoard.Day + At(6, 45), board.Board(toHalkali, DepartureBoard.Day + At(3, 0)).At);   // ertesi sabah
+        }
+
+        [Fact]
+        public void Boards_UTurnOnTheSameLineIsANewBoarding()
+        {
+            var ab = new Connection { From = "A", To = "B", Line = "Marmaray", Vehicle = "Marmaray" };
+            var bc = new Connection { From = "B", To = "C", Line = "Marmaray", Vehicle = "Marmaray" };
+            var ba = new Connection { From = "B", To = "A", Line = "Marmaray", Vehicle = "Marmaray" };
+
+            Assert.False(RouteResult.Boards(bc, "Marmaray", false, ab));   // aynı yöne devam: araçta kalır
+            Assert.True(RouteResult.Boards(ba, "Marmaray", false, ab));    // geri dönüş: inip karşı yöndeki treni bekler
+        }
+
         [Fact]
         public void DepartureBoard_YesterdaysAfterMidnightTrip()
         {

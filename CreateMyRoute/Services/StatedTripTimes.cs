@@ -4,7 +4,9 @@
 //   - StatedTripTime: hat, ekranda gösterilecek özet, kaynak
 //   - All, Find: kullanılan süreler (Marmaray, M11); sonuç sayfasındaki not için
 //   - Waits: sefer saati okunamayan hatlarda bekleme aralığı (Marmaray 8–15 dk)
+//   - Hours: Marmaray'ın uç istasyonlardan ilk / son kalkış saatleri (resmî değil, haberlerden)
 //   - Apply: Marmaray süresini hattın durak aralarına mesafeyle orantılı böler (konum yoksa eşit)
+//   - ServiceWindows: her Marmaray bağlantısına binilebilen saat aralığı (uçtan kalkış + trenin o durağa varış süresi)
 //   - M11: İBB istasyonları + bakanlığın bölüm süreleriyle M11 hattı
 // ============================================================
 // Marmaray ve M11'in sefer saatleri TCDD Taşımacılık'ın sisteminde, ama o sistem giriş istiyor; canlı okunamıyor.
@@ -60,6 +62,20 @@ namespace CreateMyRoute.Services
                                        "Marmaray'ın resmî sitesi sertifika hatası yüzünden okunamıyor")
             };
 
+        // Marmaray'ın uç istasyonlardan ilk ve son kalkışları (gece yarısından saniye). Resmî site okunamıyor; haberlerde
+        // (Milliyet, Karar, eleman.net) Halkalı'dan Gebze'ye ilk 05:58, Gebze'den Halkalı'ya ilk 06:05; son seferler
+        // 22:58 / 22:50, ama 3 Mayıs 2026'dan beri her gün 23:28 Halkalı→Gebze ve 23:20 Gebze→Halkalı ek gece seferi var
+        // (BirGün, CNBCE). Bir haber ilk seferi 05:30, bir başkası son seferi 00:20 yazıyor; çoğunluğun verdiği saatler
+        // kullanılır. Kullanıcının kararı (Aralık 2026): "gerçeğe çok yakın olsun"; ekranda "resmî değil" yazar.
+        public const string HalkaliEnd = "Halkalı", GebzeEnd = "Gebze";
+        public static readonly IReadOnlyDictionary<string, (int First, int Last)> Hours = new Dictionary<string, (int, int)>
+        {
+            [HalkaliEnd] = (5 * 3600 + 58 * 60, 23 * 3600 + 28 * 60),   // Halkalı'dan Gebze yönüne kalkış
+            [GebzeEnd] = (6 * 3600 + 5 * 60, 23 * 3600 + 20 * 60)       // Gebze'den Halkalı yönüne kalkış
+        };
+        public const string HoursSource = "resmî değil: haberlerde Halkalı'dan ilk 05:58, son 23:28; Gebze'den ilk 06:05, son 23:20 " +
+                                          "(Milliyet, Karar, BirGün, CNBCE); Marmaray'ın resmî sitesi sertifika hatası yüzünden okunamıyor";
+
         public static StatedTripTime? Find(string line) => All.FirstOrDefault(t => t.Line == line);
 
         // locations: durakların konumları (RailUpdate.Locations); bir durağın konumu yoksa süre eşit bölünür
@@ -78,6 +94,48 @@ namespace CreateMyRoute.Services
                 .ToDictionary(x => x.Pair, x => x.Seconds);
             foreach (var c in graph.Stops.SelectMany(graph.GetNeighbors).Where(c => c.Line == "Marmaray"))
                 c.DurationSec = seconds.TryGetValue((c.From, c.To), out int s) ? s : seconds[(c.To, c.From)];
+        }
+
+        // Marmaray üzerinde bir uçtan her durağa trenin varma süresi (saniye; hat düz olduğu için yol tektir)
+        private static Dictionary<string, int> Reach(Graph graph, string start)
+        {
+            var reach = new Dictionary<string, int>();
+            if (!graph.HasStop(start))
+                return reach;
+            reach[start] = 0;
+            var queue = new Queue<string>();
+            queue.Enqueue(start);
+            while (queue.Count > 0)
+            {
+                string at = queue.Dequeue();
+                foreach (var c in graph.GetNeighbors(at).Where(c => c.Line == "Marmaray" && !reach.ContainsKey(c.To)))
+                {
+                    reach[c.To] = reach[at] + c.DurationSec;
+                    queue.Enqueue(c.To);
+                }
+            }
+            return reach;
+        }
+
+        // Her Marmaray bağlantısına (From → To) binilebilen saat aralığı: trenin kalktığı uçtan ilk / son kalkışa, trenin
+        // o uçtan From'a varma süresi eklenir (Apply'ın böldüğü süreler). Aralık gece yarısını geçebilir (Last > 86400).
+        // Uç istasyonlardan biri grafta yoksa boş (saat sınırı uygulanmaz).
+        public static Dictionary<(string From, string To), (int First, int Last)> ServiceWindows(Graph graph)
+        {
+            var windows = new Dictionary<(string, string), (int, int)>();
+            var fromHalkali = Reach(graph, HalkaliEnd);
+            var fromGebze = Reach(graph, GebzeEnd);
+            if (!fromHalkali.ContainsKey(GebzeEnd) || !fromGebze.ContainsKey(HalkaliEnd))
+                return windows;
+            foreach (var c in graph.Stops.SelectMany(graph.GetNeighbors).Where(c => c.Line == "Marmaray"))
+            {
+                // Halkalı'dan uzaklaşan bağlantı Gebze yönündeki trendir
+                bool towardGebze = fromHalkali.GetValueOrDefault(c.To) > fromHalkali.GetValueOrDefault(c.From);
+                var (end, reach) = towardGebze ? (HalkaliEnd, fromHalkali) : (GebzeEnd, fromGebze);
+                int travel = reach.GetValueOrDefault(c.From);
+                windows[(c.From, c.To)] = (Hours[end].First + travel, Hours[end].Last + travel);
+            }
+            return windows;
         }
 
         // M11 hattı; İBB'deki M11 istasyonları listemizle aynı değilse (yeni istasyon açılmış olabilir) null

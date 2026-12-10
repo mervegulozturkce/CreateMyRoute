@@ -122,6 +122,7 @@ namespace CreateMyRoute.Algorithms
                         return key;   // varışa ilk ulaşan durum en kısa olandır (A*'da da: tahmin kalan süreyi aşmaz)
 
                     bool hasFirst = firstRide.TryGetValue(stop, out var first) && first.Key != key;
+                    var previous = CameBy.TryGetValue(key, out var came) ? came.Conn : null;   // bu durağa gelinen bağlantı
                     foreach (var c in graph.GetNeighbors(stop))
                     {
                         if (allow != null && !allow(c))
@@ -138,7 +139,7 @@ namespace CreateMyRoute.Algorithms
                         if (isWalk && hasFirst && first.Time + (first.Line == line ? 0 : penalty) <= time)
                             continue;
 
-                        if (Arrive(c, line, walked, time) is not int newTime)
+                        if (Arrive(c, line, walked, previous, time) is not int newTime)
                             continue;   // bu saatten sonra seferi yok
 
                         // Aktarma = araçtan inip farklı hatta binmek. Yürüme hat sayılmaz:
@@ -157,15 +158,16 @@ namespace CreateMyRoute.Algorithms
             }
 
             // Bağlantının sonuna varış süresi; o saatten sonra seferi yoksa null.
-            // Araca biniş: ilk araç, yürüdükten sonraki araç ya da başka hattın aracı (aynı hatta devam eden araçta kalır).
+            // Araca biniş: ilk araç, yürüdükten sonraki araç, başka hattın aracı ya da aynı hatta ters yöne dönüş
+            // (aynı hatta aynı yöne devam eden araçta kalır).
             // Sefer saatleri biliniyorsa süre binilen seferin kendi süresi (sabah / akşam farklı), yoksa ortalama süre.
-            private int? Arrive(Connection c, string line, bool walked, int time)
+            private int? Arrive(Connection c, string line, bool walked, Connection? previous, int time)
             {
                 int t = time;
                 int ride = 0;
                 if (c.Line != "")
                 {
-                    if (RouteResult.Boards(c, line, walked))
+                    if (RouteResult.Boards(c, line, walked, previous))
                     {
                         if (departures != null)
                         {

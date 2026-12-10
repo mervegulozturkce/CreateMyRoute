@@ -91,11 +91,12 @@ namespace CreateMyRoute.Models
         // Trafiğe takılan araçlar (metrobüsün kendi yolu var, trafikten etkilenmez)
         public static bool IsRoad(string vehicle) => RoadVehicles.Contains(vehicle);
 
-        // Bu bağlantıda araca binilir mi: ilk araç, yürüdükten sonraki araç ya da başka hattın aracı
-        // (aynı hatta devam eden araçta kalır). line: en son binilen hat, walked: bu durağa yürüyerek mi gelindi.
+        // Bu bağlantıda araca binilir mi: ilk araç, yürüdükten sonraki araç, başka hattın aracı ya da aynı hatta ters
+        // yöne dönüş (inip karşı perondaki aracı beklemek; previous: bu durağa gelinen bağlantı). Aynı hatta aynı yöne
+        // devam eden araçta kalır. line: en son binilen hat, walked: bu durağa yürüyerek mi gelindi.
         // Dijkstra da aynı kuralla bekletir.
-        public static bool Boards(Connection c, string line, bool walked) =>
-            c.Line != "" && (walked || line == "" || c.Line != line);
+        public static bool Boards(Connection c, string line, bool walked, Connection? previous = null) =>
+            c.Line != "" && (walked || line == "" || c.Line != line || (previous != null && previous.Line == c.Line && previous.From == c.To));
 
         // Her binişte durağa varış saatinden sonra gelen ilk aracı bekler (startClock: yola çıkış saati, gece yarısından saniye).
         // Rotadaki bir hattın o saatten sonra seferi kalmamışsa false (rota bu saatte kullanılamaz).
@@ -111,7 +112,7 @@ namespace CreateMyRoute.Models
             for (int i = 0; i < Steps.Count; i++)
             {
                 var s = Steps[i];
-                if (Boards(s, line, walked))
+                if (Boards(s, line, walked, i > 0 ? Steps[i - 1] : null))
                 {
                     var boarding = departures.Board(s, startClock + time);
                     if (boarding.Kind == BoardingKind.NoService)
