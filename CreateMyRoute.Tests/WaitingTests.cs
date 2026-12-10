@@ -78,6 +78,19 @@ namespace CreateMyRoute.Tests
         }
 
         [Fact]
+        public void DepartureBoard_RangeLineWaitsMiddle()
+        {
+            var board = new DepartureBoard(ranges: new Dictionary<string, (int, int)> { ["Marmaray"] = (8, 15) });
+
+            var b = board.Board(new Connection { From = "A", To = "B", Line = "Marmaray" }, At(9, 0));
+
+            Assert.Equal(BoardingKind.Range, b.Kind);
+            Assert.Equal(690, b.WaitSec);   // 8 ile 15 dk'nın ortası: 11,5 dk
+            Assert.Equal((8 * 60, 15 * 60), (b.MinSec, b.MaxSec));
+            Assert.Equal(BoardingKind.Unknown, board.Board(new Connection { From = "A", To = "B", Line = "M11" }, At(9, 0)).Kind);
+        }
+
+        [Fact]
         public void DepartureBoard_YesterdaysAfterMidnightTrip()
         {
             // Dünün tarifesinde 24:20 (bugün 00:20) seferi

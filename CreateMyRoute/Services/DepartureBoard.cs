@@ -29,9 +29,15 @@ namespace CreateMyRoute.Services
         private readonly ConcurrentDictionary<Connection, (List<int> Times, int Offset)[]> _known =
             new(ReferenceEqualityComparer.Instance);
 
-        // today: bugünün tarife gününün tabloları; yesterday: dünün tarife gününün tabloları
-        public DepartureBoard(IEnumerable<Timetable?>? today = null, IEnumerable<Timetable?>? yesterday = null)
+        // Sefer saati olmayan, yalnızca bekleme aralığı bilinen hatlar (hat → en az / en çok dakika)
+        private readonly IReadOnlyDictionary<string, (int Min, int Max)> _ranges;
+
+        // today: bugünün tarife gününün tabloları; yesterday: dünün tarife gününün tabloları;
+        // ranges: saati olmayan hatlarda bekleme aralığı (dakika; ortası beklenir)
+        public DepartureBoard(IEnumerable<Timetable?>? today = null, IEnumerable<Timetable?>? yesterday = null,
+                              IReadOnlyDictionary<string, (int Min, int Max)>? ranges = null)
         {
+            _ranges = ranges ?? new Dictionary<string, (int, int)>();
             foreach (var t in today ?? Enumerable.Empty<Timetable?>())
                 if (t != null)
                     _tables.Add((t, 0));
@@ -44,7 +50,9 @@ namespace CreateMyRoute.Services
         {
             var lists = _known.GetOrAdd(c, Lookup);
             if (lists.Length == 0)
-                return Boarding.Unknown;
+                return _ranges.TryGetValue(c.Line, out var r)
+                    ? new Boarding(BoardingKind.Range, (r.Min + r.Max) * 30, 0, r.Min * 60, r.Max * 60)
+                    : Boarding.Unknown;
 
             int? best = null;
             foreach (var (times, offset) in lists)

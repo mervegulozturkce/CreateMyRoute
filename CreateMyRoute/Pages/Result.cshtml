@@ -73,6 +73,17 @@
                                         : "ⓘ İETT sefer saatinden hesaplandı: ilk duraktan kalkış + o seferin kendi süresi durak sayısına eşit bölünerek (resmî veride ara durak saati yok)")
                                 }
                             }
+                            else if (boarding.Kind == BoardingKind.Range && StatedTripTimes.Waits.TryGetValue(leg.Line, out var range))
+                            {
+                                <span>@leg.From durağında @range.MinMinutes–@range.MaxMinutes dk bekleme (süreye ortası, @Duration.Format(Connection.Minutes(boarding.WaitSec)) eklendi)</span>
+                                @if (transfer)
+                                {
+                                    <br />
+                                    <strong>Aktarma: @Duration.Format(walk?.Minutes ?? 0) yürüme + @range.MinMinutes–@range.MaxMinutes dk bekleme</strong>
+                                }
+                                <br />
+                                <span>ⓘ Tahmini bekleme, @range.Source</span>
+                            }
                             else
                             {
                                 <span>@leg.From durağında bekleme bilinmiyor: bu hattın sefer saatleri yayımlanmıyor, süreye eklenmedi</span>
@@ -424,6 +435,6 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
     Süreler yaklaşıktır. Durakta bekleme, yola çıkış saati @Model.DepartAt.ToString("HH:mm") alınarak durağa gelen ilk araca göre:
     otobüs ve metrobüste İETT sefer saatleri (ara durağa geliş, seferin kendi süresi durak sayısına eşit bölünerek hesaplanır),
     vapurda Şehir Hatları tarifesi; metro, tramvay, füniküler ve teleferikte Metro İstanbul'un yazdığı işletme saatleri ve sefer sıklığı
-    (trenler açılıştan itibaren bu aralıkla kalkıyor sayılır). Marmaray, minibüs gibi sefer saati ya da sıklığı bulunamayan hatlarda bekleme bilinmiyor, süreye eklenmedi.
+    (trenler açılıştan itibaren bu aralıkla kalkıyor sayılır). Marmaray'da bekleme 8–15 dk (resmî değil, haberlerden; süreye ortası eklenir). M11, minibüs gibi sefer saati ya da sıklığı bulunamayan hatlarda bekleme bilinmiyor, süreye eklenmedi.
     Aktarmadaki yürüme süresi OpenRouteService'ten (gerçek yaya yolu).
 </p>

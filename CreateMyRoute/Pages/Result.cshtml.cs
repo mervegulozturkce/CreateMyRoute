@@ -205,7 +205,8 @@ namespace CreateMyRoute.Pages
                     iettGtfs.Departures.GetValueOrDefault(ServiceCalendar.Bus(yesterday, Iett.AnnouncedDays).Day),
                     ferryTimetable.Departures.GetValueOrDefault(ServiceCalendar.Ferry(yesterday, holidayList).Day),
                     metroLines.Departures.GetValueOrDefault(ServiceCalendar.Normal(yesterday))
-                });
+                },
+                ranges: StatedTripTimes.Waits.ToDictionary(w => w.Key, w => (w.Value.MinMinutes, w.Value.MaxMinutes)));
         }
 
         // Bu aramanın grafı: bugünün tarifesinde seferi olmayan otobüs bağlantıları çıkarılmış, bildirilen kapanışlar

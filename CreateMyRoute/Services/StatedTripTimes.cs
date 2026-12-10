@@ -3,6 +3,7 @@
 // İçindekiler:
 //   - StatedTripTime: hat, ekranda gösterilecek özet, kaynak
 //   - All, Find: kullanılan süreler (Marmaray, M11); sonuç sayfasındaki not için
+//   - Waits: sefer saati okunamayan hatlarda bekleme aralığı (Marmaray 8–15 dk)
 //   - Apply: Marmaray süresini hattın durak aralarına eşit böler
 //   - M11: İBB istasyonları + bakanlığın bölüm süreleriyle M11 hattı
 // ============================================================
@@ -47,6 +48,17 @@ namespace CreateMyRoute.Services
             ("Yeni Havalimanı - 1", 43 - 30),    // 13 dk, 3 ara (İstanbul Havalimanı istasyonu)
             ("Halkalı", 30)                      // 30 dk, 8 ara
         };
+
+        // Sefer saati okunamayan hatta durakta bekleme aralığı (dakika). Marmaray'ın resmî sitesindeki "Günlük Tren Saatleri"
+        // ve "ilk ve son tren saatleri ile sefer aralıkları" sayfaları sertifika hatası veriyor (marmaray.gov.tr için
+        // *.tcdd.gov.tr sertifikası), okunamıyor. Haberlerde "15 dakikada bir, Ataköy–Pendik arası 8 dakikada bir" yazıyor
+        // (resmî değil). Kullanıcının kararı (Aralık 2026): ekranda "8–15 dk" yazılır, süreye ortası (11,5 dk) eklenir.
+        public static readonly IReadOnlyDictionary<string, (int MinMinutes, int MaxMinutes, string Source)> Waits =
+            new Dictionary<string, (int, int, string)>
+            {
+                ["Marmaray"] = (8, 15, "resmî değil: haberlerde \"15 dakikada bir, Ataköy–Pendik arası 8 dakikada bir\" (Milliyet); " +
+                                       "Marmaray'ın resmî sitesi sertifika hatası yüzünden okunamıyor")
+            };
 
         public static StatedTripTime? Find(string line) => All.FirstOrDefault(t => t.Line == line);
 
