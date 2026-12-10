@@ -3,7 +3,7 @@
 // İçindekiler:
 //   - Servislerin kaydı: graf, Trie, StopIndex, planlayıcılar, favoriler, gezi yerleri, semtler
 //   - Canlı veri servisleri: Metro İstanbul (hatlar ve sefer durumu), İBB istasyon konumları, Şehir Hatları, İETT, İBB trafik,
-//     İBB minibüs / taksi dolmuş hatları, OpenRouteService (yürüme ve minibüs / dolmuş süreleri), yapay zekâ
+//     Şehir Hatları tarifesi, İBB iskele konumları, İBB minibüs / taksi dolmuş hatları, OpenRouteService (yürüme ve minibüs / dolmuş süreleri), yapay zekâ
 //   - Açılışta grafın yüklenmesi, İETT duyurularının arka planda okunması ve web uygulamasının ayarları
 // ============================================================
 // bu uygulamada iki sıralama algoritması =>merge sort-quick sort
@@ -58,9 +58,31 @@ builder.Services.AddSingleton(sp =>
             log.LogInformation("İBB verisinde konumu bulunamayan, sadece adla eşleşen istasyonlar: {Stations}", string.Join(", ", rail.Unlocated));
     }
 
+    // Vapur: Şehir Hatları'nın resmî tarifesi (günde bir). Tarifede süresi olmayan eski hatlar eski süresiyle kalır
+    // (ekranda "doğrulanmadı"); aynı adlı raylı istasyondan uzak iskele "X İskelesi" adını alır.
+    var pierPoints = sp.GetRequiredService<PierService>().LoadAsync().GetAwaiter().GetResult();
+    var ferryTimetable = sp.GetRequiredService<FerryTimetableService>();
+    var timetable = ferryTimetable.LoadAsync().GetAwaiter().GetResult();
+    var ferry = timetable == null ? FerryUpdate.None : FerryNetworkBuilder.Apply(graph, timetable, pierPoints, rail.Locations);
+    ferryTimetable.Unverified = ferry.Kept.ToHashSet();
+    if (ferry.Lines == 0)
+        log.LogWarning("Şehir Hatları tarifesi okunamadı; elle yazılmış vapur hatları kullanılıyor");
+    else
+    {
+        log.LogInformation("Vapur: Şehir Hatları tarifesinden {Lines} hat, {Links} iskele arası bağlantı; yeni iskeleler: {New}",
+            ferry.Lines, ferry.Links, ferry.NewPiers.Count > 0 ? string.Join(", ", ferry.NewPiers) : "yok");
+        if (ferry.Kept.Count > 0)
+            log.LogInformation("Tarifede süresi olmayan, eski süresiyle bırakılan vapur hatları: {Lines}", string.Join(", ", ferry.Kept));
+        if (ferry.Renamed.Count > 0)
+            log.LogInformation("Aynı adlı istasyondan uzak olduğu için ayrı durak olan iskeleler: {Piers}", string.Join(", ", ferry.Renamed));
+        var notToday = timetable!.NotRunningOn(DateTime.Today);
+        if (notToday.Count > 0)
+            log.LogInformation("Tarifeye göre bugün çalışmayan vapur hatları: {Lines}", string.Join(", ", notToday));
+    }
+
     // İskeleler: konumları İBB'den (Şehir Hatları iskeleleri). Raylı istasyonla aynı adlıysa istasyonun konumu kalır.
     // Otobüs / minibüs durağı iskeleyle ada göre değil konuma göre birleşsin diye otobüslerden önce bilinmeli.
-    var piers = PierService.Locate(graph, sp.GetRequiredService<PierService>().LoadAsync().GetAwaiter().GetResult());
+    var piers = PierService.Locate(graph, pierPoints);
     var stationsAndPiers = new Dictionary<string, StationPoint>(rail.Locations);
     foreach (var (name, at) in piers)
         if (!stationsAndPiers.TryAdd(name, at) && stationsAndPiers[name].MetersTo(at) > RailNetworkBuilder.SameStationMeters)
@@ -165,6 +187,14 @@ builder.Services.AddHttpClient(IettGtfsService.HttpClientName, c =>
     c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0");
 });
 builder.Services.AddSingleton<IettGtfsService>();
+
+// Şehir Hatları tarifesi (hat sayfaları, saniyede bir sayfa): günde bir
+builder.Services.AddHttpClient(FerryTimetableService.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(30);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0 (ders projesi)");
+});
+builder.Services.AddSingleton<FerryTimetableService>();
 
 // İBB Şehir Hatları iskele konumları (küçük KML): günde bir
 builder.Services.AddHttpClient(PierService.HttpClientName, c =>

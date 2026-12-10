@@ -60,6 +60,15 @@
                                 ⓘ Tahmini süre: @leg.Vehicle için resmî süre yok; İBB güzergâhında OpenRouteService araç süresi, anlık trafikle
                             </span>
                         }
+                        else if (leg.Vehicle == FerryNetworkBuilder.Vehicle)
+                        {
+                            <br />
+                            <span class="text-muted small">
+                                @(Model.FerryUnverified.Contains(leg.Line)
+                                    ? "ⓘ Süre doğrulanmadı: Şehir Hatları bu hattın yolculuk süresini yayımlamıyor; eski elle yazılmış süre"
+                                    : "ⓘ Süre: Şehir Hatları tarifesi (seferlerin ortancası)")
+                            </span>
+                        }
                         else if (leg.Vehicle == WalkingNetworkBuilder.Vehicle)
                         {
                             <br />

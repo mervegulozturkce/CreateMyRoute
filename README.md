@@ -3,13 +3,13 @@
 İstanbul'da iki nokta arasında toplu taşıma rotası bulan web uygulaması. Rota hesaplamak için hazır bir servis kullanılmıyor; graf, BFS, Dijkstra, Trie, sıralama ve arama algoritmaları projede elle yazıldı. Hatlar, duraklar ve süreler resmî kaynaklardan (İETT, Metro İstanbul, İBB Açık Veri) alınıyor; kapalı hatlar ve trafik yoğunluğu her aramada canlı okunup rotalara yansıtılıyor. Tahmini (resmî olmayan) her süre ekranda "tahmini" notuyla gösteriliyor.
 
 - **Teknoloji:** ASP.NET Core Razor Pages, .NET 10, C#
-- **Veri:** 11.154 durak, 116.109 bağlantı (metro, Marmaray, metrobüs, tramvay, vapur, otobüs, minibüs, dolmuş, füniküler, teleferik, yürüme), 100 gezi yeri, 34 semt
+- **Veri:** 11.163 durak, 116.260 bağlantı (metro, Marmaray, metrobüs, tramvay, vapur, otobüs, minibüs, dolmuş, füniküler, teleferik, yürüme), 100 gezi yeri, 34 semt
 
 ## Nasıl çalıştırılır?
 
 1. `CreateMyRoute.slnx` dosyasını Visual Studio ile aç.
 2. **F5**'e bas. Tarayıcıda ana sayfa açılır.
-3. İlk aramada graf kurulur; konsolda `Graf yüklendi: 11154 durak, 116109 bağlantı` yazısı görünür.
+3. İlk aramada graf kurulur; konsolda `Graf yüklendi: 11163 durak, 116260 bağlantı` yazısı görünür.
 
 **Anahtarlar:** Koda yazılmaz; **User Secrets**'ta durur (projeye sağ tık → *Manage User Secrets*).
 
@@ -44,10 +44,12 @@
 | Marmaray, M11 | Ulaştırma Bakanlığı'nın açıkladığı süreler (Marmaray Halkalı–Gebze 108 dk), durak aralarına eşit bölünür. TCDD'nin sefer sistemi giriş istediği için canlı okunamıyor; ekranda "canlı değil" notu var | Etkilenmez |
 | Otobüs, metrobüs | İETT'nin resmî sefer verisinde (GTFS) hattın ortalama sefer süresi ÷ durak arası sayısı | Süre × (1 + anlık indeks/100) ÷ (1 + son 24 saat ortalaması/100). İETT'nin süresi gün boyu aynı, yani ortalama trafiği içeriyor; bu yüzden sadece ortalamadan sapma eklenir |
 | Minibüs, dolmuş | Resmî süre yok: İBB'nin resmî güzergâh ve duraklarında OpenRouteService'in trafiksiz araç süresi. Ekranda "tahmini" notuyla | Süre × (1 + anlık indeks/100) (indeks, trafiksiz süreye göre yüzde kaç uzun sürdüğünü gösterir) |
-| Vapur | Başlangıç verisinde elle yazılmış süreler (Kadıköy–Eminönü 25 dk gibi); Şehir Hatları'nın sefer saatleriyle henüz doğrulanmadı | Etkilenmez |
+| Vapur | Şehir Hatları'nın resmî sefer tarifesi: her iskele arası, o hattın seferlerindeki saat farklarının ortancası (iskelede bekleme dahil). Bugün tarifeye göre çalışmayan hat (ör. sadece hafta sonu olan) rotalarda kullanılmaz. Tarifede süresi yayımlanmayan hatlar (Kartal–Adalar) eski elle yazılmış süreyle kalır; ekranda "doğrulanmadı" notu var | Etkilenmez |
 | Yürüme | OpenRouteService yaya süresi (OpenStreetMap yolları), en fazla 10 dk | Etkilenmez |
 
 Duraklardaki bekleme süresi bilinmiyor (sefer sıklığı verisi tüm hatlar için yok); bunun yerine her aktarmaya 5 dk yürüme ve bekleme eklenir.
+
+Vapur tarifesinde bilinen sınırlar: resmî tatil takvimi yok, bu yüzden tarifedeki "Pazar ve resmi tatil" yalnızca pazar günü uygulanır; gece seferleri (tarifedeki "GECELER" tabloları) rotalara alınmaz; iki iskeleli hatların tarifesinde yalnızca kalkış saatleri olduğu için yolculuk süresi okunamaz.
 
 ## Klasör yapısı
 
@@ -55,13 +57,13 @@ Duraklardaki bekleme süresi bilinmiyor (sefer sıklığı verisi tüm hatlar i�
 |---|---|
 | `DataStructures/` | Kendi yazdığımız veri yapıları: `Graph`, `MyStack`, `MyQueue`, `MinHeap`, `Trie` |
 | `Algorithms/` | `Bfs`, `Dijkstra`, `PathBuilder`, `Sorting` (merge sort, quick sort), `Searching` (binary search), `BestOrder` |
-| `Services/` | Rota ve gezi planlama, arama geçmişi, yapay zekâ; resmî veriyi okuyanlar (`IettGtfsService`, `MetroLinesService`, `RailStationsService`, `MinibusService`, `PierService`, `OrsMatrixService`); bu veriyi grafa uygulayanlar (`RailNetworkBuilder`, `BusNetworkBuilder`, `MinibusNetworkBuilder`, `WalkingNetworkBuilder`, `StatedTripTimes`); canlı durum (`MetroStatusService`, `FerryStatusService`, `IettStatusService`, `TrafficService`) |
+| `Services/` | Rota ve gezi planlama, arama geçmişi, yapay zekâ; resmî veriyi okuyanlar (`IettGtfsService`, `MetroLinesService`, `RailStationsService`, `MinibusService`, `PierService`, `FerryTimetableService`, `OrsMatrixService`); bu veriyi grafa uygulayanlar (`RailNetworkBuilder`, `BusNetworkBuilder`, `MinibusNetworkBuilder`, `FerryNetworkBuilder`, `WalkingNetworkBuilder`, `StatedTripTimes`); canlı durum (`MetroStatusService`, `FerryStatusService`, `IettStatusService`, `TrafficService`) |
 | `Models/` | `Connection`, `RouteResult`, `RouteLeg`, `RouteQuery`, `Place`... |
 | `Pages/` | `Index` (arama formu), `Result` (rota kartları) |
 | `Data/` | Başlangıç grafı (`duraklar.csv`, `baglantilar.csv`; açılışta resmî verilerle güncellenir), `yerler.csv`, `semtler.csv` |
 | `App_Data/` | İndirilen veriler ve OpenRouteService önbelleği (git'e gönderilmez) |
 | `tools/CreateMyRoute.DataGen/` | Başlangıç CSV'lerini üreten program |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 179 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 204 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -74,7 +76,8 @@ Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçind
 | [Metro İstanbul: Hatlarımız](https://www.metro.istanbul) | Raylı hatların istasyonları ve resmî sefer süreleri | Açılışta |
 | [İBB Açık Veri: Raylı Sistem İstasyon Noktaları](https://data.ibb.gov.tr/dataset/rayli-sistem-istasyon-noktalari-verisi) | İstasyon konumları (aynı adlı iki istasyon aynı yer mi?) | Açılışta |
 | İBB Açık Veri: Minibüs / Taksi Dolmuş Hatları ve Durakları | Minibüs ve dolmuş güzergâhları ve durakları | Günde bir indirilir |
-| [İBB Açık Veri: Şehir Hatları İskeleleri](https://data.ibb.gov.tr/dataset/istanbul-sehir-hatlari-iskeleleri) | İskele konumları (iskeleden yürüme aktarması için) | Günde bir indirilir |
+| [Şehir Hatları: Seferler](https://sehirhatlari.istanbul/tr/seferler) | Vapur hatları, uğradıkları iskeleler, iskele arası süreler ve çalıştıkları günler | Günde bir indirilir |
+| [İBB Açık Veri: Deniz Ulaşım İstasyonları](https://data.ibb.gov.tr/dataset/deniz-ulasim-istasyonlari-vektor-verisi) | İskele konumları (iskeleden yürüme aktarması; aynı adlı istasyondan 400 m'den uzak iskele ayrı durak olur) | Günde bir indirilir |
 | [OpenRouteService](https://openrouteservice.org) (OpenStreetMap verisi) | Yürüme ve minibüs / dolmuş süreleri | Diskte saklanır, 30 günde bir yenilenir |
 | Ulaştırma ve Altyapı Bakanlığı açıklamaları | Marmaray ve M11 sefer süreleri | Kodda sabit (canlı kaynağı yok) |
 | [Metro İstanbul: Sefer Durumları](https://www.metro.istanbul) | Kapalı hat ve istasyonlar | Her aramada, 10 dk önbellek |
@@ -113,9 +116,9 @@ Yürüme ve minibüs / dolmuş süreleri: © openrouteservice.org by HeiGIT, har
 
 | Harf | Anlamı | Bu projede |
 |---|---|---|
-| V | Durak sayısı | 11.154 |
-| E | Bağlantı sayısı | 116.109 (tek yönlü kayıt olarak 232.202; yürüme iki yönde farklı süreli olabilir) |
-| S | Dijkstra / 0-1 BFS durum sayısı: (durak, binilen hat, yürüyerek mi gelindi) | en fazla 59.408 |
+| V | Durak sayısı | 11.163 |
+| E | Bağlantı sayısı | 116.260 (tek yönlü kayıt olarak 232.469; yürüme iki yönde farklı süreli olabilir) |
+| S | Dijkstra / 0-1 BFS durum sayısı: (durak, binilen hat, yürüyerek mi gelindi) | en fazla 59.512 |
 | T | Durumlar arası geçiş sayısı | en fazla 2,1 milyon |
 | n | Yapıdaki eleman sayısı | |
 | L, w | Adın harf ve kelime sayısı | |
@@ -209,7 +212,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **179 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **204 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests
@@ -228,7 +231,8 @@ dotnet test CreateMyRoute.Tests
 | `RailNetworkTests.cs` | Metro İstanbul hat sayfasından istasyonlar ve sefer süresi; İBB istasyon konumları (inşaattakiler alınmaz); aynı adlı uzak istasyonların ayrılması (Çarşı), yakınların birleşmesi (İkitelli Sanayi); Marmaray'ın açıklanmış süresinin durak aralarına bölünmesi |
 | `BusNetworkTests.cs` | İETT dosyalarındaki bozuklukların düzeltilmesi (bozuk koordinat, iki kez kodlanmış Türkçe harf, büyük harfli ad); hat, durak dizisi ve ortalama sefer süresi; yolun iki yakasının tek durak olması, uzak aynı adlı durakların kodla ayrılması |
 | `MinibusTests.cs` | İBB GeoJSON'undan hat ve durak; güzergâh üstündeki durakların sırası; ORS süresi olmayan parçanın eklenmemesi; minibüse trafiksiz süre katsayısı, otobüse tarife katsayısı |
-| `PierTests.cs` | İBB KML'inden iskele noktaları ("EMİNÖNÜ-2" → "Eminönü"), graftaki iskelelerle eşleşme |
+| `PierTests.cs` | İBB GeoJSON'undan iskele noktaları (işletme adının atılması, Şehir Hatları iskelesinin seçilmesi, arabalı vapur iskelelerinin alınmaması, "Eyüp" → "Eyüpsultan"), graftaki iskelelerle eşleşme |
+| `FerryTimetableTests.cs` | Şehir Hatları tarife sayfasından iskele arası süre (ortanca, uğranmayan iskele, parantezli saat, gece seferleri alınmaz); tablo başlığından günler; bugün çalışmayan hatlar; vapur bağlantılarının grafa uygulanması (tarifede olmayan hattın kalması, istasyondan uzak iskelenin ayrı durak olması, eski hatların silinmesi) |
 | `WalkingTests.cs` | Yakın durak çiftlerinin bulunması (ızgara hücre sınırında da); OpenRouteService sorgularının 3500 sınırına bölünmesi; eskimiş sürelerin en eskiden başlayarak yenilenmesi; 10 dk'yı aşan yürümenin eklenmemesi; art arda iki yürümenin olmaması, yürü-bin-yürü'nün olması |
 
 **Testlerin yakaladığı hata:** Arama geçmişi bozuk bir metinle okunursa sonuç sayfası çöküyordu (`SearchHistory.FromJson`). Artık boş geçmişle devam ediyor.
@@ -297,7 +301,7 @@ Liste 1000 kat büyüdü, arama süresi 3 kattan az arttı: O(log n).
 | Trafik uygulama (`WithTraffic`, ×1,4) | 60 ms |
 
 - **BFS** sadece duraklar üzerinden gider (O(V + E)); en hızlısı o.
-- **Dijkstra** (durak, hat, yürüme) durumları üzerinden gider (en fazla 59.408 durum, 2,1 milyon geçiş) ve öncelik kuyruğu yüzünden log T kadar daha yavaş; ama budama sayesinde durumların çoğuna hiç girmiyor.
+- **Dijkstra** (durak, hat, yürüme) durumları üzerinden gider (en fazla 59.512 durum, 2,1 milyon geçiş) ve öncelik kuyruğu yüzünden log T kadar daha yavaş; ama budama sayesinde durumların çoğuna hiç girmiyor.
 - **0-1 BFS** teoride Dijkstra'dan hızlı (log T yok), ama ölçümde daha yavaş: budama yok, en az aktarmalı yolu bulana kadar aynı aktarma sayısıyla varılabilen bütün durumları geziyor. Teori sadece büyüme oranını söyler; hangi durumların gezildiği de süreyi belirler.
 - **Bütün kartlar** 1,6 sn: 8 strateji paralel çalışıyor, ardından alternatifler sırayla aranıyor.
 - Yürüme bağlantıları grafın büyük kısmı (yaklaşık 124.000 tek yönlü bağlantı): her durak 10 dk yürüme mesafesindeki duraklara bağlı.

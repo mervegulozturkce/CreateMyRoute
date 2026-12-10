@@ -25,6 +25,7 @@ namespace CreateMyRoute.Pages
         Graph graph,
         MetroStatusService metroStatus,
         FerryStatusService ferryStatus,
+        FerryTimetableService ferryTimetable,
         IettStatusService iettStatus,
         TrafficService trafficService) : PageModel
     {
@@ -70,6 +71,12 @@ namespace CreateMyRoute.Pages
 
         // İBB'nin canlı trafik indeksi: otobüs, minibüs ve dolmuş süreleri buna göre uzar
         public TrafficStatus Traffic { get; private set; } = TrafficStatus.Unknown;
+
+        // Tarifede süresi olmayan, eski (elle yazılmış) süresiyle bırakılan vapur hatları: ekranda "doğrulanmadı" notu
+        public IReadOnlySet<string> FerryUnverified => ferryTimetable.Unverified;
+
+        // Şehir Hatları tarifesine göre bugün hiç seferi olmayan vapur hatları: rotalarda kullanılmaz
+        public List<string> FerryNotToday => ferryTimetable.Current?.NotRunningOn(DateTime.Today) ?? new List<string>();
 
         public bool HasClosures => Metro.HasClosures || Ferry.ClosedLines.Count > 0 || Iett.HasClosures;
 
@@ -165,7 +172,7 @@ namespace CreateMyRoute.Pages
 
         // Bu aramanın grafı: bildirilen kapanış varsa kapanışlar uygulanmış kopya, yoksa asıl graf
         private Graph Network() =>
-            graph.WithClosures(Metro.ClosedLines.Concat(Ferry.ClosedLines).Concat(Iett.ClosedLines).ToList(), Metro.ClosedStops)
+            graph.WithClosures(Metro.ClosedLines.Concat(Ferry.ClosedLines).Concat(FerryNotToday).Concat(Iett.ClosedLines).ToList(), Metro.ClosedStops)
                  .WithLineClosures(Iett.ClosedSegments, Iett.SkippedStops)
                  .WithTraffic(vehicle => MinibusNetworkBuilder.Vehicles.Contains(vehicle) ? Traffic.FreeFlowFactor   // ORS: trafiksiz süre
                                        : RouteResult.IsRoad(vehicle) ? Traffic.Factor                                // İETT tarifesi: ortalama trafik

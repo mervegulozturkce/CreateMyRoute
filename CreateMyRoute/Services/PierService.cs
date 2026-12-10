@@ -1,14 +1,14 @@
 // ============================================================
-// PierService.cs — Şehir Hatları iskelelerinin konumları (İBB Açık Veri)
+// PierService.cs — İstanbul'daki iskelelerin konumları (İBB Açık Veri)
 // İçindekiler:
 //   - LoadAsync: günde bir indirilir, diskte saklanır; indirilemezse diskteki son dosya
-//   - Parse: KML'deki iskele noktaları ("EMİNÖNÜ-2" → "Eminönü")
+//   - Parse: GeoJSON'daki iskele noktaları, işletme adı atılır ("Beşiktaş ŞH. (Barbaros)" → "Beşiktaş")
 //   - Locate: graftaki iskele duraklarının konumu (aynı adlı iskelelerin ortası)
 // ============================================================
-// Veri seti: istanbul-sehir-hatlari-iskeleleri (KML). Vapur seferlerinin durakları (iskeleler) CSV'den geliyor ve
-// konumları yoktu: otobüs durağıyla sadece ad tuttuğu için birleşiyor, yürüme bağlantısı kurulamıyordu.
+// Veri seti: deniz-ulasim-istasyonlari-vektor-verisi (GeoJSON, Kasım 2026): Şehir Hatları, İDO, Turyol, Dentur vb.
+// bütün işletmelerin iskeleleri. Aynı adlı yerde Şehir Hatları iskelesi varsa o alınır (tarife Şehir Hatları'nın);
+// yoksa diğer işletmelerinki (Pendik ve Tuzla seferleri İDO iskelelerinden yapılır). Arabalı vapur / feribot iskeleleri alınmaz.
 // Konum bilinince otobüs / minibüs durağı iskeleyle konuma göre birleşir (400 m), iskeleden yürüme bağlantısı kurulur.
-using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using CreateMyRoute.DataStructures;
@@ -19,20 +19,22 @@ namespace CreateMyRoute.Services
     {
         public const string HttpClientName = "IbbPiers";
 
-        private const string DatasetUrl = "https://data.ibb.gov.tr/api/3/action/package_show?id=istanbul-sehir-hatlari-iskeleleri";
+        private const string DatasetUrl = "https://data.ibb.gov.tr/api/3/action/package_show?id=deniz-ulasim-istasyonlari-vektor-verisi";
+        private const string SehirHatlari = "ŞH";
 
         private const int DownloadAttempts = 4;
 
         private static readonly TimeSpan MaxAge = TimeSpan.FromDays(1);
 
-        private static readonly Regex Placemark = new(@"<Placemark[^>]*>(.*?)</Placemark>", RegexOptions.Compiled | RegexOptions.Singleline);
-        private static readonly Regex Name = new(@"<name>\s*(.*?)\s*</name>", RegexOptions.Compiled | RegexOptions.Singleline);
-        private static readonly Regex Coordinates = new(@"<coordinates>\s*([^<]+?)\s*</coordinates>", RegexOptions.Compiled);
+        // "Beşiktaş ŞH.", "Pendik İDO", "Büyükada Mavi Marmara" → ad ve işletme
+        private static readonly Regex Operator = new(@"^(.*?)\s+(ŞH\.?|İDO|Turyol|Dentur|Prenstur|Mavi Marmara|BUDO|Beyden|Seyrüsefa)$", RegexOptions.Compiled);
+        private static readonly Regex Note = new(@"\s*\(.*?\)", RegexOptions.Compiled);   // "(Barbaros)", "(Eski)"
+        private static readonly Regex CarFerry = new(@"Arabalı|Feribot", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        // "EMİNÖNÜ-2" → aynı yerin ikinci iskelesi
-        private static readonly Regex Number = new(@"-\d+$", RegexOptions.Compiled);
+        // Verideki ad → tarifedeki ad
+        private static readonly Dictionary<string, string> Aliases = new() { ["Eyüp"] = "Eyüpsultan" };
 
-        private string CacheFile => Path.Combine(env.ContentRootPath, "App_Data", "iskeleler.kml");
+        private string CacheFile => Path.Combine(env.ContentRootPath, "App_Data", "iskeleler.geojson");
 
         // İskele noktaları; indirilemezse diskteki son dosya; o da yoksa boş liste
         public async Task<List<StationPoint>> LoadAsync()
@@ -54,23 +56,27 @@ namespace CreateMyRoute.Services
             return File.Exists(CacheFile) ? Parse(await File.ReadAllTextAsync(CacheFile)) : new List<StationPoint>();
         }
 
-        internal static List<StationPoint> Parse(string kml)
+        // Aynı adlı yerde Şehir Hatları iskelesi varsa sadece onlar; yoksa diğer işletmelerinkiler
+        internal static List<StationPoint> Parse(string geoJson)
         {
-            var result = new List<StationPoint>();
-            foreach (Match m in Placemark.Matches(kml))
+            using var doc = JsonDocument.Parse(geoJson);
+            var all = new List<(StationPoint Point, bool SehirHatlari)>();
+            foreach (var feature in doc.RootElement.GetProperty("features").EnumerateArray())
             {
-                var name = Name.Match(m.Groups[1].Value);
-                var xy = Coordinates.Match(m.Groups[1].Value);
-                if (!name.Success || !xy.Success)
+                string raw = feature.GetProperty("properties").TryGetProperty("ISKELE_AD", out var n) ? n.GetString() ?? "" : "";
+                var geometry = feature.GetProperty("geometry");
+                if (raw == "" || CarFerry.IsMatch(raw) || geometry.ValueKind != JsonValueKind.Object
+                    || geometry.GetProperty("type").GetString() != "Point")
                     continue;
-                var parts = xy.Groups[1].Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[0].Split(',');   // ilk nokta: boylam,enlem
-                if (parts.Length < 2 || !double.TryParse(parts[0], CultureInfo.InvariantCulture, out var lon)
-                                     || !double.TryParse(parts[1], CultureInfo.InvariantCulture, out var lat))
-                    continue;
-                string clean = Number.Replace(name.Groups[1].Value.Trim(), "");
-                result.Add(new StationPoint(IettGtfsService.TitleCase(clean), "Vapur", lat, lon));
+                var m = Operator.Match(Note.Replace(raw, "").Trim());
+                string name = m.Success ? m.Groups[1].Value : Note.Replace(raw, "").Trim();
+                name = Aliases.GetValueOrDefault(name, name);
+                var xy = geometry.GetProperty("coordinates");   // [boylam, enlem]
+                all.Add((new StationPoint(name, "Vapur", xy[1].GetDouble(), xy[0].GetDouble()), m.Success && m.Groups[2].Value.StartsWith(SehirHatlari)));
             }
-            return result;
+            return all.GroupBy(p => Key(p.Point.Name))
+                .SelectMany(g => g.Any(p => p.SehirHatlari) ? g.Where(p => p.SehirHatlari) : g)
+                .Select(p => p.Point).ToList();
         }
 
         // Graftaki iskelelerin (vapur bağlantısı olan durakların) konumu: aynı adlı iskele noktalarının ortası.
@@ -88,7 +94,8 @@ namespace CreateMyRoute.Services
         public static List<string> PierStops(Graph graph) =>
             graph.Stops.Where(s => graph.GetNeighbors(s).Any(c => c.Vehicle == "Vapur")).Order().ToList();
 
-        private static string Key(string name) => RailNetworkBuilder.Norm(name);   // harf ve rakam: boşluk, tire yok
+        // Harf ve rakam (boşluk, tire yok); "Bostancı İskelesi" (aynı adlı uzak istasyondan ayrılan iskele) = "BOSTANCI"
+        private static string Key(string name) => FerryNetworkBuilder.Key(name);
 
         private async Task DownloadAsync()
         {
@@ -96,8 +103,8 @@ namespace CreateMyRoute.Services
             using var info = JsonDocument.Parse(await GetWithRetryAsync(client, DatasetUrl));
             string url = info.RootElement.GetProperty("result").GetProperty("resources").EnumerateArray()
                 .Select(r => r.GetProperty("url").GetString() ?? "")
-                .FirstOrDefault(u => u.EndsWith(".kml", StringComparison.OrdinalIgnoreCase))
-                ?? throw new KeyNotFoundException("İskele veri setinde KML yok");
+                .FirstOrDefault(u => u.EndsWith(".geojson", StringComparison.OrdinalIgnoreCase))
+                ?? throw new KeyNotFoundException("İskele veri setinde GeoJSON yok");
 
             Directory.CreateDirectory(Path.GetDirectoryName(CacheFile)!);
             string temp = CacheFile + ".indiriliyor";
