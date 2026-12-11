@@ -48,8 +48,13 @@ namespace CreateMyRoute.Services
             var at = locations?.All;
             Func<Connection, int> cheapFerry = c => c.Vehicle == "Vapur" ? c.DurationSec / 4 : c.DurationSec;
             // En kısa sefer süresi açılışta bulunmuşsa (MinRideSec) o, yoksa tarifeden sorulur
+            // Karayolunda sonraki saatlerin trafiği daha hafif olabilir: en küçük trafik katsayısıyla (MinTraffic)
             Func<Connection, int>? shortest = departures == null ? null
-                : c => Math.Min(c.DurationSec, c.SecondsFor(c.MinRideSec >= 0 ? c.MinRideSec : departures.MinRide(c)));
+                : c =>
+                {
+                    int s = Math.Min(c.DurationSec, c.SecondsFor(c.MinRideSec >= 0 ? c.MinRideSec : departures.MinRide(c)));
+                    return RouteResult.IsRoad(c.Vehicle) && departures.MinTraffic < 1 ? (int)Math.Floor(s * departures.MinTraffic) : s;
+                };
             var bound = at is { Count: > 0 } ? LowerBound.Build(g, at, shortest) : null;
             var ferryBound = at is { Count: > 0 } ? LowerBound.Build(g, at, cheapFerry) : null;
 

@@ -9,6 +9,7 @@
 //     son trenden sonra binilmez
 //   - NightFrom / NightUntil / IsNight: dolmuş ve minibüse binilmeyen gece saatleri (23:00–06:00)
 //   - ClockOf: bir anın gece yarısından itibaren saniyesi
+//   - TrafficAt / MinTraffic: karayolu süresine saat saat trafik katsayısı (roadTraffic; yola çıkılan saatte 1)
 // ============================================================
 // Saatler bugünün gece yarısından itibaren saniye. Dünün tablosunda gece yarısını geçen sefer 86400'den büyük
 // yazılı (dün 25:10 = bugün 01:10), bu yüzden dünün tablosuna saat + 86400 ile bakılır.
@@ -49,15 +50,23 @@ namespace CreateMyRoute.Services
         // Bağlantıya (From, To) binilebilen saat aralığı (gece yarısından saniye; Last gece yarısını geçebilir)
         private readonly IReadOnlyDictionary<(string From, string To), (int First, int Last)> _windows;
 
+        // Bugünün gece yarısından itibaren saat → karayolu süresine katsayı (null: saatlik trafik yok, hep 1)
+        private readonly IReadOnlyList<double>? _roadTraffic;
+
         // today: bugünün tarife gününün tabloları; yesterday: dünün tarife gününün tabloları;
         // ranges: saati olmayan hatlarda bekleme aralığı (dakika; ortası beklenir)
         // windows: saati olmayan hatta bağlantıya binilebilen saat aralığı (StatedTripTimes.ServiceWindows)
+        // roadTraffic: bugünün gece yarısından itibaren her saat için karayolu süresine katsayı (0: 00:00–01:00, 24: yarın
+        //   00:00–01:00; son elemandan sonrası son eleman). Graf yola çıkış saatinin trafiğiyle kurulduğu için o saatte 1
         public DepartureBoard(IEnumerable<Timetable?>? today = null, IEnumerable<Timetable?>? yesterday = null,
                               IReadOnlyDictionary<string, (int Min, int Max)>? ranges = null,
-                              IReadOnlyDictionary<(string From, string To), (int First, int Last)>? windows = null)
+                              IReadOnlyDictionary<(string From, string To), (int First, int Last)>? windows = null,
+                              IReadOnlyList<double>? roadTraffic = null)
         {
             _ranges = ranges ?? new Dictionary<string, (int, int)>();
             _windows = windows ?? new Dictionary<(string, string), (int, int)>();
+            _roadTraffic = roadTraffic is { Count: > 0 } ? roadTraffic : null;
+            MinTraffic = _roadTraffic?.Min() ?? 1;
             foreach (var t in today ?? Enumerable.Empty<Timetable?>())
                 if (t != null)
                     _tables.Add((t, 0));
@@ -118,6 +127,16 @@ namespace CreateMyRoute.Services
                 }
             }
             return ride;
+        }
+
+        public double MinTraffic { get; }
+
+        public double TrafficAt(Connection c, int clock)
+        {
+            if (_roadTraffic == null || !RouteResult.IsRoad(c.Vehicle))
+                return 1;
+            int hour = Math.Clamp(clock / 3600, 0, _roadTraffic.Count - 1);
+            return _roadTraffic[hour];
         }
 
         public int MinRide(Connection c) =>

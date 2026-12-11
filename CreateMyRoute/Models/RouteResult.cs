@@ -113,6 +113,7 @@ namespace CreateMyRoute.Models
             for (int i = 0; i < Steps.Count; i++)
             {
                 var s = Steps[i];
+                int ride = 0;
                 if (Boards(s, line, walked, i > 0 ? Steps[i - 1] : null))
                 {
                     var boarding = departures.Board(s, startClock + time, transfer: line != "");
@@ -120,11 +121,11 @@ namespace CreateMyRoute.Models
                         return false;
                     Boardings[i] = boarding;
                     time += boarding.WaitSec;
-                    if (boarding.RideSec > 0)
-                        _seconds[i] = s.SecondsFor(boarding.RideSec);
+                    ride = boarding.RideSec;
                 }
-                else if (s.Line != "" && departures.Ride(s, startClock + time) is int ride and > 0)
-                    _seconds[i] = s.SecondsFor(ride);   // aynı araçta devam: seferin süresi
+                else if (s.Line != "")
+                    ride = departures.Ride(s, startClock + time);   // aynı araçta devam: seferin süresi
+                _seconds[i] = departures.Seconds(s, ride, startClock + time);   // o saatin trafiğiyle
                 _starts.Add(time);
                 time += StepSeconds(i);
                 walked = s.Line == "";

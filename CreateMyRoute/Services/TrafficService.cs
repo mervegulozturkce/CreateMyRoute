@@ -1,7 +1,8 @@
 // ============================================================
 // TrafficService.cs — İBB'nin trafik indeksini okur (canlı ve son 28 günün saatlik geçmişi)
 // İçindekiler:
-//   - TrafficStatus: uygulanan indeks, karşılaştırılan ortalama, yoğunluk puanı (Level), karayolu süre katsayıları
+//   - TrafficStatus: uygulanan indeks, karşılaştırılan ortalama, yoğunluk puanı (Level), karayolu süre katsayıları;
+//     IndexAt / HourlyFactors / SpreadAt: yolculuğun sonraki saatlerinde o saatin olağan trafiği ve en iyi / en kötü payı
 //   - TrafficSample, HourTraffic, TrafficProfile: saatlik ölçümler ve gün türü + saate göre olağan trafik (ortalama, en az, en çok)
 //   - GetAsync: canlı indeks (5 dk önbellek)
 //   - GetProfileAsync: son 28 günün saatlik indeksi (günde bir istek, diskte App_Data/trafik-profil.json)
@@ -15,7 +16,8 @@
 // ortalama trafiği temsil eder. Bu yüzden düzeltme ortalamaya göredir, trafik iki kez sayılmaz:
 // süre × (1 + uygulanan indeks/100) ÷ (1 + son 28 günün ortalaması/100). Bizim seçtiğimiz sabit yok.
 // Uygulanan indeks: şimdi yola çıkılıyorsa canlı ölçüm; ileri bir saat seçildiyse o gün türünün (hafta içi / cumartesi / pazar)
-// o saatteki son 28 gün ortalaması.
+// o saatteki son 28 gün ortalaması. Yolculuk sonraki bir saate taşarsa o saatteki adımlarda o saatin olağan trafiği
+// (canlı ölçüm sadece ölçüldüğü saat için bilinir; geçiş için ayrıca bir süre seçilmedi, saat değişince değişir).
 using System.Text.Json;
 
 namespace CreateMyRoute.Services
@@ -42,6 +44,39 @@ namespace CreateMyRoute.Services
             <= 70 => "🟠 yoğun",
             _ => "🔴 çok yoğun"
         };
+
+        // Yola çıkış gününün gece yarısından itibaren hour. saatte uygulanan indeks: yola çıkılan saatte Index (canlı ya da
+        // olağan), sonraki saatlerde o gün türü ve saatin olağanı (o saatte ölçüm yoksa Index). Trafik bilinmiyorsa null
+        public double? IndexAt(TrafficProfile? profile, DateTime departAt, int hour)
+        {
+            if (Index == null)
+                return null;
+            if (hour == departAt.Hour || profile == null)
+                return Index;
+            return profile.At(departAt.Date.AddHours(hour))?.Mean ?? Index;
+        }
+
+        // Karayolu süresine saat saat katsayı (DepartureBoard roadTraffic): o saatin indeksi ÷ grafa uygulanan indeks
+        // (otobüste de minibüste de oran aynı çıkar). Yarının sonuna kadar 48 saat; geçmiş ya da trafik yoksa null
+        public IReadOnlyList<double>? HourlyFactors(TrafficProfile? profile, DateTime departAt)
+        {
+            if (Index == null || profile == null)
+                return null;
+            double applied = 1 + Index.Value / 100.0;
+            return Enumerable.Range(0, 48).Select(h => (1 + IndexAt(profile, departAt, h)!.Value / 100.0) / applied).ToList();
+        }
+
+        // hour. saatteki karayolu adımı için en iyi / en kötü katsayı: o saatin son 28 gündeki en sakin / en yoğun günü, o saatte
+        // uygulanan indekse oranlanır. Canlı ölçümün uygulandığı saatte (şimdi) ve geçmiş yokken aralık yok (1, 1)
+        public (double Low, double High) SpreadAt(TrafficProfile? profile, DateTime departAt, int hour)
+        {
+            if (Index == null || profile == null || (hour == departAt.Hour && !Usual))
+                return (1, 1);
+            if (profile.At(departAt.Date.AddHours(hour)) is not HourTraffic usual)
+                return (1, 1);
+            double used = 1 + IndexAt(profile, departAt, hour)!.Value / 100.0;
+            return (Math.Min(1, (1 + usual.Min / 100.0) / used), Math.Max(1, (1 + usual.Max / 100.0) / used));
+        }
 
         // Canlı ölçüm; saatlik geçmiş varsa ortalama olarak son 28 günün ortalaması (yoksa son 24 saatinki kalır)
         public TrafficStatus Compared(TrafficProfile? profile) =>

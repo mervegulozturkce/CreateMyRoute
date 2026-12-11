@@ -231,6 +231,10 @@
         {
             <span>· Minibüs ve dolmuş süreleri trafiksiz yol süresinden %@Math.Round((Model.Traffic.FreeFlowFactor - 1) * 100) uzatıldı.</span>
         }
+        @if (Model.TrafficProfile != null)
+        {
+            <span>· Yolculuk sonraki saatlere taşarsa o saatlerdeki karayolu adımlarına o saatin olağan trafiği (İBB, son 28 gün) uygulandı.</span>
+        }
     </div>
 }
 

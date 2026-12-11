@@ -110,17 +110,10 @@ namespace CreateMyRoute.Pages
         // Raylı hattın sefer aralığı (saniye); bilinmiyorsa null. Süre aralığında beklemenin en iyi / en kötü hâli için
         public int? HeadwayOf(string line) => RailServices.TryGetValue(line, out var service) ? service.HeadwaySec : null;
 
-        // Karayolu adımının süresi için en iyi / en kötü katsayı: seçilen saatte, adımın başladığı saatte son 28 günün en sakin ve
-        // en yoğun gününün indeksi, uygulanan indekse oranlanır. Canlı trafikte ve profil yokken aralık yok (1, 1).
-        public (double Low, double High) RoadSpread(RouteResult route, int step)
-        {
-            if (!Traffic.Usual || Traffic.Index == null || TrafficProfile == null)
-                return (1, 1);
-            if (TrafficProfile.At(DepartAt.AddSeconds(route.StepStart(step) ?? 0)) is not HourTraffic hour)
-                return (1, 1);
-            double applied = 1 + Traffic.Index.Value / 100.0;
-            return (Math.Min(1, (1 + hour.Min / 100.0) / applied), Math.Max(1, (1 + hour.Max / 100.0) / applied));
-        }
+        // Karayolu adımının süresi için en iyi / en kötü katsayı: adımın başladığı saatte son 28 günün en sakin ve en yoğun
+        // günü (TrafficStatus.SpreadAt; canlı ölçümün uygulandığı saatte aralık yok)
+        public (double Low, double High) RoadSpread(RouteResult route, int step) =>
+            Traffic.SpreadAt(TrafficProfile, DepartAt, (StartClock + (route.StepStart(step) ?? 0)) / 3600);
 
         // Rotanın en iyi ve en kötü durumdaki süresi (saniye)
         public (int Best, int Worst) RangeOf(RouteResult route) => route.Range(step => RoadSpread(route, step), HeadwayOf);
@@ -235,7 +228,8 @@ namespace CreateMyRoute.Pages
                     metroLines.Departures.GetValueOrDefault(ServiceCalendar.Normal(yesterday))
                 },
                 ranges: StatedTripTimes.Waits.ToDictionary(w => w.Key, w => (w.Value.MinMinutes, w.Value.MaxMinutes)),
-                windows: StatedTripTimes.ServiceWindows(graph));
+                windows: StatedTripTimes.ServiceWindows(graph),
+                roadTraffic: Traffic.HourlyFactors(TrafficProfile, DepartAt));   // sonraki saatlerde o saatin olağan trafiği
         }
 
         // Bu aramanın grafı: bugünün tarifesinde seferi olmayan otobüs bağlantıları çıkarılmış, bildirilen kapanışlar

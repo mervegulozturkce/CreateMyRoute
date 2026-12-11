@@ -3,7 +3,8 @@
 // İçindekiler:
 //   - BoardingKind: bekleme biliniyor mu, o saatten sonra sefer var mı
 //   - Boarding: bekleme (saniye) ve binilen aracın duraktan geçiş saati
-//   - IDepartures: "bu bağlantıya bu saatte binersem ne kadar beklerim, araç ne kadar sürede gider?" (Dijkstra sorar)
+//   - IDepartures: "bu bağlantıya bu saatte binersem ne kadar beklerim, araç ne kadar sürede gider?" (Dijkstra sorar);
+//     TrafficAt / Seconds: karayolu süresinin o saatin trafiğine göre katsayısı ve bağlantının o saatteki süresi
 // ============================================================
 // Bekleme = durağa gelen ilk uygun aracın saati − durağa varış saati (kullanıcının kararı, Aralık 2026).
 // Saatler aramanın başladığı günün gece yarısından itibaren saniye.
@@ -54,5 +55,20 @@ namespace CreateMyRoute.Models
 
         // Bağlantının bütün seferlerindeki en kısa süre (bilinmiyorsa 0): A* tahmini bundan kısa olmamalı
         int MinRide(Connection c) => 0;
+
+        // Bağlantıya clock'ta girince süresine ek katsayı: graftaki (yola çıkış saatinin) trafiğe göre o saatin trafiği.
+        // Karayolu dışında ve saatlik trafik bilinmiyorsa 1
+        double TrafficAt(Connection c, int clock) => 1;
+
+        // TrafficAt'in en küçük değeri: A* tahmini (en yüksek hız) bununla kurulur, trafiğin hafiflediği saatte de aşılmaz
+        double MinTraffic => 1;
+
+        // Bağlantıya clock'ta girince süresi (saniye): binilen seferin süresi (ride; 0 = bağlantının süresi) × o saatin katsayısı
+        int Seconds(Connection c, int ride, int clock)
+        {
+            int seconds = c.SecondsFor(ride);
+            double factor = TrafficAt(c, clock);
+            return factor == 1 ? seconds : Math.Max(1, (int)Math.Round(seconds * factor));
+        }
     }
 }

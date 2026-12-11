@@ -165,6 +165,7 @@ namespace CreateMyRoute.Algorithms
             {
                 int t = time;
                 int ride = 0;
+                int clock = startClock + time;   // araca girilen an (binişte bekleme sonrası)
                 if (c.Line != "")
                 {
                     if (RouteResult.Boards(c, line, walked, previous))
@@ -175,6 +176,7 @@ namespace CreateMyRoute.Algorithms
                             if (boarding.Kind == BoardingKind.NoService)
                                 return null;
                             t += boarding.WaitSec;
+                            clock += boarding.WaitSec;
                             ride = boarding.RideSec;
                         }
                     }
@@ -183,7 +185,8 @@ namespace CreateMyRoute.Algorithms
                     if (line != "" && c.Line != line)
                         t += penalty;   // aktarma (tercih cezası)
                 }
-                return t + (cost?.Invoke(c) ?? c.SecondsFor(ride));
+                // Süre o saatin trafiğiyle (yola çıkış saatinden sonraki saatlerde olağan trafik)
+                return t + (cost?.Invoke(c) ?? departures?.Seconds(c, ride, clock) ?? c.SecondsFor(ride));
             }
         }
     }
