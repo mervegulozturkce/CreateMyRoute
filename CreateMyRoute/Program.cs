@@ -187,12 +187,22 @@ builder.Services.AddSingleton(sp =>
     var walkTimes = ors.GetAsync(OrsMatrixService.Walking,
         candidates.Concat(transferPairs.Select(p => (p.From, p.To))).Distinct().ToList()).GetAwaiter().GetResult();
     var stationWalks = new Dictionary<(string Stop, string FromLine, string ToLine), int>();
+    var unknownWalks = new HashSet<(string Stop, string FromLine, string ToLine)>();
     foreach (var p in transferPairs)
-        if (walkTimes.GetValueOrDefault((p.From, p.To)) is { Seconds: double sec } w && !w.IsImplausible(p.From, p.To))
-            stationWalks[(p.Stop, p.FromLine, p.ToLine)] = (int)Math.Ceiling(WalkingNetworkBuilder.Seconds(w, sec));
+    {
+        var key = (p.Stop, p.FromLine, p.ToLine);
+        // ORS istasyonun içini bilmez: yol kuş uçuşunun MaxTransferDetour katından uzunsa rayın etrafından dolaşmıştır
+        if (walkTimes.GetValueOrDefault((p.From, p.To)) is { Seconds: double sec } w && !w.IsImplausible(p.From, p.To)
+            && (w.Meters ?? sec * 5 / 3.6) <= RailNetworkBuilder.MaxTransferDetour * Math.Max(p.From.MetersTo(p.To), RailNetworkBuilder.MinTransferMeters))
+            stationWalks[key] = (int)Math.Ceiling(WalkingNetworkBuilder.Seconds(w, sec));
+        else
+            unknownWalks.Add(key);
+    }
     metroLines.StationWalks = stationWalks;
-    log.LogInformation("İstasyon içi aktarma yürüyüşü: {Known}/{Pairs} hat çiftinin süresi biliniyor; en uzun: {Longest}",
+    metroLines.UnknownStationWalks = unknownWalks;
+    log.LogInformation("İstasyon içi aktarma yürüyüşü: {Known}/{Pairs} hat çiftinin süresi biliniyor (ORS yolu güvenilmeyen: {Unknown}); en uzun: {Longest}",
         stationWalks.Count, transferPairs.Count,
+        string.Join(", ", unknownWalks.Where(k => string.CompareOrdinal(k.FromLine, k.ToLine) < 0).Select(k => $"{k.Stop} {k.FromLine}↔{k.ToLine}")),
         string.Join(", ", stationWalks.OrderByDescending(kv => kv.Value).Take(5).Select(kv => $"{kv.Key.Stop} {kv.Key.FromLine}→{kv.Key.ToLine} {kv.Value} sn")));
     timer.Mark("yürüme süreleri");
     var walk = WalkingNetworkBuilder.Apply(graph, walkTimes);

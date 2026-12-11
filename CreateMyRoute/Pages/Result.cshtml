@@ -51,6 +51,7 @@
                 {
                     // Yürüme = önceki yürüme adımı + istasyon içinde hatlar arası peron yürüyüşü (ayrı adım değil, binişte sayılır)
                     int walkMin = (walk?.Minutes ?? 0) + Connection.Minutes(boarding.WalkSec);
+                    bool walkUnknown = transfer && walk == null && Model.StationWalkUnknown(leg.From, legs[li - 1].Line, leg.Line);
                     <li class="d-flex gap-2 mb-2 small">
                         <span class="badge text-bg-light align-self-start" style="min-width: 5.5rem;">⏳ Bekleme</span>
                         <span class="text-muted">
@@ -110,6 +111,11 @@
                                     <br />
                                     <strong>Aktarma: @Duration.Format(walkMin) yürüme + ~@Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme (tahmini) = ~@Duration.Format(walkMin + Connection.Minutes(boarding.WaitSec))</strong>
                                 }
+                            }
+                            @if (walkUnknown)
+                            {
+                                <br />
+                                <span>ⓘ İstasyon içi yürüme bilinmiyor, süreye eklenmedi: OpenRouteService'in bulduğu yol iki hattın noktası arası kuş uçuşunun @RailNetworkBuilder.MaxTransferDetour katından uzun (istasyon içini bilmediği için dolaşıyor; eşik resmî değil)</span>
                             }
                         </span>
                     </li>

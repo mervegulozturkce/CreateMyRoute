@@ -44,6 +44,9 @@ namespace CreateMyRoute.Services
         // İki hattın İBB noktası bundan yakınsa aynı peron / bina sayılır, aktarma yürüyüşü sorulmaz (ORS iki noktayı aynı
         // yola oturtur, 1–2 sn çıkar; OrsTime.IsImplausible'daki 10 m sınırıyla aynı)
         public const double MinTransferMeters = 10;
+        // ORS'un yürüdüğü yol kuş uçuşunun bu katından uzunsa istasyon içini bilmediği için rayın / yolun etrafından
+        // dolaşmış sayılır, süre kullanılmaz (resmî değil, bizim eşiğimiz; ekranda "bilinmiyor" yazar)
+        public const double MaxTransferDetour = 3;
 
         // lines: Metro İstanbul'dan okunan hatlar; points: İBB istasyon konumları (boşsa uygulanmaz, ad tek başına yetmez)
         public static RailUpdate Apply(Graph graph, IReadOnlyList<MetroLine> lines, IReadOnlyList<StationPoint> points)

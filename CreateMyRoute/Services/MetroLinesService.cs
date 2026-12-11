@@ -58,6 +58,10 @@ namespace CreateMyRoute.Services
         public IReadOnlyDictionary<(string Stop, string FromLine, string ToLine), int> StationWalks { get; set; } =
             new Dictionary<(string, string, string), int>();
 
+        // ORS'un yolu güvenilmediği (MaxTransferDetour) ya da süresi alınamadığı için peron yürüyüşü bilinmeyen hat çiftleri
+        public IReadOnlySet<(string Stop, string FromLine, string ToLine)> UnknownStationWalks { get; set; } =
+            new HashSet<(string, string, string)>();
+
         private const string BaseUrl = "https://www.metro.istanbul";
 
         // Ana sayfadaki hat bağlantıları: href="/Hatlarimiz/HatDetay?hat=M4"

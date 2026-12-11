@@ -108,6 +108,10 @@ namespace CreateMyRoute.Pages
         public int StartClock => DepartureBoard.ClockOf(DepartAt);
 
         // Raylı hattın sefer aralığı (saniye); bilinmiyorsa null. Süre aralığında beklemenin en iyi / en kötü hâli için
+        // Bu durakta fromLine'dan toLine'a peron yürüyüşü bilinmiyor mu (ORS yolu güvenilmedi)
+        public bool StationWalkUnknown(string stop, string fromLine, string toLine) =>
+            metroLines.UnknownStationWalks.Contains((stop, fromLine, toLine));
+
         public int? HeadwayOf(string line) => RailServices.TryGetValue(line, out var service) ? service.HeadwaySec : null;
 
         // Karayolu adımının süresi için en iyi / en kötü katsayı: adımın başladığı saatte son 28 günün en sakin ve en yoğun
