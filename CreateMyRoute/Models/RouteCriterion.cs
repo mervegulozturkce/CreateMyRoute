@@ -33,8 +33,11 @@ namespace CreateMyRoute.Models
             (RouteCriterion.MostFerry, "Manzaralı (en çok vapur)")
         };
 
+        // Ekranda aynı dakika görünen rotalardan önce az aktarmalısı, sonra az yürümelisi
         public static Comparison<RouteResult> ByTime { get; } =
-            (a, b) => a.EstimatedMinutes.CompareTo(b.EstimatedMinutes);
+            (a, b) => a.EstimatedMinutes != b.EstimatedMinutes ? a.EstimatedMinutes.CompareTo(b.EstimatedMinutes)
+                : a.TransferCount != b.TransferCount ? a.TransferCount.CompareTo(b.TransferCount)
+                : a.WalkingMinutes.CompareTo(b.WalkingMinutes);
 
         // Sadece ana ölçütü karşılaştırır. Eşitlikte süreye göre sıra, kararlı (stable) merge sort
         // sayesinde korunur: önce süreye, sonra bu ölçüte göre sıralanır (bkz. RoutePlanner).

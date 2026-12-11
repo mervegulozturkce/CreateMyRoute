@@ -28,6 +28,8 @@ namespace CreateMyRoute.Algorithms
         // Seferi saatli olmayan hatlarda (metro vb.) bekleme bilinmez, 0 sayılır; o saatten sonra seferi kalmayan hat kullanılmaz.
         // Erken varan hiçbir zaman geç varandan sonra yola çıkmaz (sonraki araç ya aynı araç ya daha erkeni), bu yüzden
         // Dijkstra'nın "en yakını kesinleştir" kuralı beklemeyle de doğru kalır.
+        // Eşitlik: aynı süreli iki yoldan daha az aktarmalısı, o da eşitse daha az yürünenlisi seçilir (Tie). Aynı otobüse
+        // aktarmasız binen yol aktarmalısıyla, yakın durakta bekleyen yol uzak durağa yürüyenle aynı sürede varır.
         // Zaman: O(E log E) (her binişte bir ikili arama, O(log s), s: o duraktan geçen sefer sayısı), bellek: O(E)
         //
         // transferPenaltyMin: aktarma başına eklenen tercih cezası (0 = gerçek süre). Ekrandaki süreye eklenmez; sadece
@@ -82,6 +84,9 @@ namespace CreateMyRoute.Algorithms
         private sealed class Search(Graph graph, int penalty, Func<Connection, bool>? allow, Func<Connection, int>? cost,
                                     IDepartures? departures, int startClock, Func<string, int>? remaining)
         {
+            // Eşitlik ölçüsünde bir aktarma, her yürüme saniyesinden ağır basar (yürüme saniye olarak eklenir)
+            private const int TransferTie = 1_000_000;
+
             public SearchState StartKey { get; private set; }
 
             // Hangi duruma hangi bağlantıyla gelindi (rotayı geri kurmak için)
@@ -97,21 +102,22 @@ namespace CreateMyRoute.Algorithms
             public SearchState? Run(string from, string? to)
             {
                 StartKey = Key(from, "", false);   // başlangıçta henüz hiçbir hatta değiliz
-                var bestTime = new Dictionary<SearchState, int> { [StartKey] = 0 };   // şimdiye kadar bulunan en kısa süre
-                var expandedAt = new Dictionary<SearchState, int>();                    // durum hangi süreyle açıldı
-                // Öncelik: Dijkstra'da süre, A*'da süre + kalan tahmini. Süre (Time) ayrıca taşınır.
-                var heap = new MinHeap<(string Stop, string Line, bool Walked, int Time)>();
-                heap.Push((from, "", false, 0), remaining?.Invoke(from) ?? 0);
+                // Şimdiye kadar bulunan en kısa süre ve eşitlik ölçüsü (Tie: aktarma, yürüme)
+                var bestTime = new Dictionary<SearchState, (int Time, int Tie)> { [StartKey] = (0, 0) };
+                var expandedAt = new Dictionary<SearchState, (int Time, int Tie)>();   // durum hangi süreyle açıldı
+                // Öncelik: Dijkstra'da süre, A*'da süre + kalan tahmini. Süre (Time) ve eşitlik ölçüsü ayrıca taşınır.
+                var heap = new MinHeap<(string Stop, string Line, bool Walked, int Time, int Tie)>();
+                heap.Push((from, "", false, 0, 0), remaining?.Invoke(from) ?? 0);
                 // Durak → araçla (yürümeden) en erken varan durum: budama için
                 var firstRide = new Dictionary<string, (int Time, string Line, SearchState Key)>();
 
                 while (!heap.IsEmpty)
                 {
-                    var ((stop, line, walked, time), _) = heap.Pop();   // henüz açılmamış en öncelikli durum
+                    var ((stop, line, walked, time, tie), _) = heap.Pop();   // henüz açılmamış en öncelikli durum
                     var key = Key(stop, line, walked);
-                    if (time > bestTime[key] || expandedAt.TryGetValue(key, out int at) && at <= time)
-                        continue;   // aynı durumun daha uzun kaydı ya da bu süreyle zaten açıldı, atla
-                    expandedAt[key] = time;
+                    if (Better(bestTime[key], (time, tie)) || expandedAt.TryGetValue(key, out var at) && !Better((time, tie), at))
+                        continue;   // aynı durumun daha iyi kaydı var ya da bu kadar iyisiyle zaten açıldı, atla
+                    expandedAt[key] = (time, tie);
                     Expanded++;
 
                     if (!FirstTime.TryGetValue(stop, out int known) || time < known)
@@ -146,16 +152,21 @@ namespace CreateMyRoute.Algorithms
                         // yürürken en son binilen hat akılda kalır (RouteResult.TransferCount ile aynı kural).
                         string nextLine = isWalk ? line : c.Line;
                         var nextKey = Key(c.To, nextLine, isWalk);
-                        if (!bestTime.TryGetValue(nextKey, out int oldTime) || newTime < oldTime)
+                        int nextTie = tie + (isWalk ? newTime - time : line != "" && c.Line != line ? TransferTie : 0);
+                        if (!bestTime.TryGetValue(nextKey, out var old) || Better((newTime, nextTie), old))
                         {
-                            bestTime[nextKey] = newTime;   // daha kısa bir yol bulundu
+                            bestTime[nextKey] = (newTime, nextTie);   // daha kısa (ya da eşit sürede daha az aktarmalı / yürümeli) yol
                             CameBy[nextKey] = (c, key);
-                            heap.Push((c.To, nextLine, isWalk, newTime), newTime + (remaining?.Invoke(c.To) ?? 0));
+                            heap.Push((c.To, nextLine, isWalk, newTime, nextTie), newTime + (remaining?.Invoke(c.To) ?? 0));
                         }
                     }
                 }
                 return null;   // varışa giden yol yok
             }
+
+            // a, b'den iyi mi: süre kısa, eşitse az aktarma / az yürüme
+            private static bool Better((int Time, int Tie) a, (int Time, int Tie) b) =>
+                a.Time < b.Time || a.Time == b.Time && a.Tie < b.Tie;
 
             // Bağlantının sonuna varış süresi; o saatten sonra seferi yoksa null.
             // Araca biniş: ilk araç, yürüdükten sonraki araç, başka hattın aracı ya da aynı hatta ters yöne dönüş
