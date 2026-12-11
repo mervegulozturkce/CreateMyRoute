@@ -298,64 +298,81 @@ dotnet run -c Release --project CreateMyRoute.Benchmarks
 
 Gerçek graf ölçümleri, uygulamanın açılışta kurup `App_Data/graf` klasörüne yazdığı graf üzerinde yapılır; bu yüzden önce uygulama bir kez çalıştırılıp bir arama yapılmalıdır.
 
-**Not:** Aşağıdaki tablolar A*, hız sınırları, aktarma payı ve gece kuralları eklenmeden önce, 11.154 duraklı grafta ölçüldü; güncel grafta yeniden ölçülmedi.
+Her ölçüm önce ısınma için çalıştırılır, kısa işlemler en az 50 ms sürene kadar tekrarlanır, her ölçümden önce bellek temizlenir ve 7 ölçümün ortancası alınır (rota kartlarında 3). Ölçüm makinesi: 22 çekirdekli dizüstü bilgisayar, .NET 10.0.12, Release, 12 Aralık 2026. Süreler makineye ve o anki yüke göre değişir; önemli olan **büyüme oranı**: n 10 katına çıkınca süre kaç katına çıkıyor, teori ne diyor.
 
-Her ölçüm önce ısınma için çalıştırılır, kısa işlemler en az 50 ms sürene kadar tekrarlanır, her ölçümden önce bellek temizlenir ve 7 ölçümün ortancası alınır (rota kartlarında 3). Ölçüm makinesi: 22 çekirdekli dizüstü bilgisayar, .NET 10, Release, Aralık 2026. Süreler makineye göre değişir; önemli olan **büyüme oranı**: n 10 katına çıkınca süre kaç katına çıkıyor, teori ne diyor.
+### Uygulamanın kendisi (Release, 12 Aralık 2026)
+
+| Ölçüm | Süre |
+|---|---|
+| Açılış (çalıştırmadan "Now listening" yazısına; veriler diskte, canlı veriler arka planda) | ~10,5 sn (2 ölçüm: 10,1 / 10,8 sn) |
+| Arama, sayfanın tamamı (sefer saatleri, bekleme, trafik, A*, 8 strateji + alternatifler; `?At=…T10:00`): Kadıköy → Beşiktaş | 1,0 sn (açılıştan sonraki ilk arama 2,3 sn) |
+| Taksim → Bakırköy | 0,6–0,8 sn |
+| Pendik → Sarıyer (uzun yolculuk, en yavaş örnek) | 3,7–3,8 sn |
+
+Açılışı kısaltan diskteki önbellekler (`App_Data`, git'e gönderilmez):
+
+- **Okunmuş İETT verisi** (`gtfs/okunmus.json`): İETT'nin GTFS dosyaları her açılışta yeniden okunmaz; dosyalar değişmediyse ve okuma kodunun sürümü aynıysa okunmuş hâli yüklenir.
+- **İETT duyuruları** (`iett-duyurular.json`): okunmuş duyurular saklanır; açılışta 300'e yakın sayfa yerine yalnızca yeni duyurular indirilir.
+- **Trafik geçmişi** (`trafik-profil.json`): İBB'nin son 28 günlük saatlik indeksi günde bir kez alınır.
+- **Seferlerin en kısa süresi** (`Connection.MinRideSec`): A* tahmini için her bağlantının en kısa sefer süresi açılışta bir kez hesaplanır, her aramada tarifeden yeniden aranmaz.
+- Canlı veriler (İETT, Metro İstanbul, Şehir Hatları, trafik, tatiller) açılışta arka planda okunmaya başlar; ilk arama onları beklemez.
+
+Aşağıdaki gerçek graf ölçümleri algoritmaların kendisini ölçer: sefer saatleri (bekleme) ve A* olmadan, bağlantı süreleriyle.
 
 ### Sıralama (rastgele tamsayılar)
 
 | n | Merge sort | Quick sort | Ölçülen büyüme (merge / quick) | Teorinin beklediği (n log n) |
 |---|---|---|---|---|
-| 1.000 | 113 µs | 49 µs | - | - |
-| 10.000 | 1,5 ms | 826 µs | ×13,0 / ×16,7 | ×13,3 |
-| 100.000 | 17,7 ms | 10,3 ms | ×12,1 / ×12,4 | ×12,5 |
-| 1.000.000 | 375,8 ms | 304,7 ms | ×21,3 / ×29,6 | ×12,0 |
+| 1.000 | 107 µs | 48 µs | - | - |
+| 10.000 | 1,4 ms | 828 µs | ×13,5 / ×17,2 | ×13,3 |
+| 100.000 | 17,7 ms | 10,4 ms | ×12,3 / ×12,6 | ×12,5 |
+| 1.000.000 | 196,6 ms | 118,0 ms | ×11,1 / ×11,3 | ×12,0 |
 
-100.000'e kadar ikisi de teoriye çok yakın büyüyor. 1 milyondaki sıçrama algoritmadan değil donanımdan: 1 milyonluk liste işlemci önbelleğine sığmıyor, bellekten okumak yavaşlıyor. Bu adım makinenin o anki yüküne de duyarlı (önceki bir ölçümde ×10,8 / ×15,5 çıkmıştı). Quick sort her boyutta merge sort'tan hızlı: yerinde sıraladığı için yeni liste oluşturmuyor.
+İkisi de teoriye yakın büyüyor. 1 milyonluk liste işlemci önbelleğine sığmadığı için bu adım makinenin o anki yüküne duyarlı (önceki ölçümlerde ×21,3 / ×29,6 ve ×10,8 / ×15,5 çıkmıştı); sıçrama algoritmadan değil donanımdan. Quick sort her boyutta merge sort'tan hızlı: yerinde sıraladığı için yeni liste oluşturmuyor (ölçüme listenin kopyalanması dahil).
 
 ### Binary search (arama başına)
 
 | n | Arama başına | Karşılaştırma sayısı (log₂ n) |
 |---|---|---|
-| 1.000 | 139 ns | ~10 |
-| 10.000 | 198 ns | ~14 |
-| 100.000 | 257 ns | ~17 |
-| 1.000.000 | 376 ns | ~20 |
+| 1.000 | 59 ns | ~10 |
+| 10.000 | 80 ns | ~14 |
+| 100.000 | 105 ns | ~17 |
+| 1.000.000 | 144 ns | ~20 |
 
-Liste 1000 kat büyüdü, arama süresi 3 kattan az arttı: O(log n).
+Liste 1000 kat büyüdü, arama süresi 2,5 kattan az arttı: O(log n).
 
 ### MyStack, MyQueue, MinHeap (n eleman ekle + hepsini çıkar, işlem başına)
 
 | n | MyStack Push+Pop | MyQueue Enqueue+Dequeue | MinHeap Push+Pop |
 |---|---|---|---|
-| 1.000 | 10 ns | 17 ns | 87 ns |
-| 10.000 | 10 ns | 18 ns | 226 ns |
-| 100.000 | 10 ns | 34 ns | 286 ns |
-| 1.000.000 | 10 ns | 55 ns | 257 ns |
+| 1.000 | 3 ns | 6 ns | 46 ns |
+| 10.000 | 3 ns | 7 ns | 89 ns |
+| 100.000 | 3 ns | 12 ns | 111 ns |
+| 1.000.000 | 3 ns | 30 ns | 142 ns |
 
 - **MyStack:** İşlem başına süre n'den bağımsız: O(1). Dizi büyütmeleri seyrek olduğu için fark edilmiyor (amortize O(1)).
 - **MyQueue:** İşlem sayısı O(1), ama büyük n'de yavaşlıyor: bağlı listede her eleman ayrı bir düğüm, bellekte dağınık duruyor ve bellek temizliği (GC) daha çok çalışıyor. Yavaşlık donanımdan.
-- **MinHeap:** Yavaşça artıyor, O(log n) ile uyumlu (1 milyondaki küçük düşüş ölçüm gürültüsü). Yığın ve kuyruktan 10-30 kat yavaş: her işlemde log n kadar yer değiştirme var.
+- **MinHeap:** Yavaşça artıyor, O(log n) ile uyumlu. Yığın ve kuyruktan 5-50 kat yavaş: her işlemde log n kadar yer değiştirme var.
 
-### Gerçek İstanbul grafı (11.154 durak, ~116.000 bağlantı, rastgele yolculuk ortalaması)
+### Gerçek İstanbul grafı (12.530 durak, 114.183 bağlantı, rastgele yolculuk ortalaması)
 
 | İşlem | Ortalama süre |
 |---|---|
 | Trie önek arama (`StartsWith`, 8 öneri) | 1 µs |
-| BFS en az durak (`FindFewestStops`) | 29 ms |
-| Dijkstra en hızlı (`FindFastest`) | 334 ms |
-| Dijkstra bütün duraklara (`AllTimesFrom`) | 660 ms |
-| 0-1 BFS en az aktarma (`FindFewestTransfers`) | 834 ms |
-| Bütün rota kartları (`RoutePlanner.Plan`, alternatifler dahil) | 1,6 sn |
-| Graf kopyası (`Clone`) | 15 ms |
-| Kapanış uygulama (`WithClosures`: M2 + 1 istasyon) | 21 ms |
-| Trafik uygulama (`WithTraffic`, ×1,4) | 60 ms |
+| BFS en az durak (`FindFewestStops`) | 14,6 ms |
+| Dijkstra en hızlı (`FindFastest`) | 178,7 ms |
+| Dijkstra bütün duraklara (`AllTimesFrom`) | 330,4 ms |
+| 0-1 BFS en az aktarma (`FindFewestTransfers`) | 505,1 ms |
+| Bütün rota kartları (`RoutePlanner.Plan`, alternatifler dahil) | 1,4 sn |
+| Graf kopyası (`Clone`) | 6,4 ms |
+| Kapanış uygulama (`WithClosures`: M2 + 1 istasyon) | 10,1 ms |
+| Trafik uygulama (`WithTraffic`, ×1,4) | 37,7 ms |
 
 - **BFS** sadece duraklar üzerinden gider (O(V + E)); en hızlısı o.
-- **Dijkstra** (durak, hat, yürüme) durumları üzerinden gider (en fazla 59.512 durum, 2,1 milyon geçiş) ve öncelik kuyruğu yüzünden log T kadar daha yavaş; ama budama sayesinde durumların çoğuna hiç girmiyor.
+- **Dijkstra** (durak, hat, yürüme) durumları üzerinden gider (en fazla 63.943 durum, 2,1 milyon geçiş) ve öncelik kuyruğu yüzünden log T kadar daha yavaş; ama budama sayesinde durumların çoğuna hiç girmiyor.
 - **0-1 BFS** teoride Dijkstra'dan hızlı (log T yok), ama ölçümde daha yavaş: budama yok, en az aktarmalı yolu bulana kadar aynı aktarma sayısıyla varılabilen bütün durumları geziyor. Teori sadece büyüme oranını söyler; hangi durumların gezildiği de süreyi belirler.
-- **Bütün kartlar** 1,6 sn: 8 strateji paralel çalışıyor, ardından alternatifler sırayla aranıyor.
-- Yürüme bağlantıları grafın büyük kısmı (yaklaşık 124.000 tek yönlü bağlantı): her durak 10 dk yürüme mesafesindeki duraklara bağlı.
+- **Bütün kartlar** 1,4 sn: 8 strateji paralel çalışıyor, ardından alternatifler sırayla aranıyor. Uygulamadaki arama (yukarıda) bunlara durakta beklemeyi de ekler: her binişte sefer saatine bakılır.
+- Yürüme bağlantıları grafın büyük kısmı: her durak 10 dk yürüme mesafesindeki duraklara bağlı.
 
 ### Dijkstra büyüme (ızgara şeklinde yapay graflar)
 
@@ -363,9 +380,9 @@ Gerçek graf tek boyutta olduğu için büyümeyi görmek için yapay graflar ku
 
 | Durak (V) | Bağlantı (E) | Süre | Ölçülen büyüme | Teorinin beklediği (E log E) |
 |---|---|---|---|---|
-| 625 | 1.200 | 1,1 ms | - | - |
-| 2.500 | 4.900 | 5,5 ms | ×4,9 | ×4,9 |
-| 10.000 | 19.800 | 26,3 ms | ×4,8 | ×4,7 |
-| 40.000 | 79.600 | 125,8 ms | ×4,8 | ×4,6 |
+| 625 | 1.200 | 841 µs | - | - |
+| 2.500 | 4.900 | 4,0 ms | ×4,7 | ×4,9 |
+| 10.000 | 19.800 | 18,9 ms | ×4,7 | ×4,7 |
+| 40.000 | 79.600 | 98,6 ms | ×5,2 | ×4,6 |
 
 Ölçülen büyüme teorinin beklediğiyle neredeyse aynı: Dijkstra O(E log E) davranıyor.
