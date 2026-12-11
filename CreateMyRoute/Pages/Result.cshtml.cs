@@ -229,7 +229,8 @@ namespace CreateMyRoute.Pages
                 },
                 ranges: StatedTripTimes.Waits.ToDictionary(w => w.Key, w => (w.Value.MinMinutes, w.Value.MaxMinutes)),
                 windows: StatedTripTimes.ServiceWindows(graph),
-                roadTraffic: Traffic.HourlyFactors(TrafficProfile, DepartAt));   // sonraki saatlerde o saatin olağan trafiği
+                roadTraffic: Traffic.HourlyFactors(TrafficProfile, DepartAt),   // sonraki saatlerde o saatin olağan trafiği
+                stationWalks: metroLines.StationWalks);                          // aktarma istasyonunda peronlar arası yürüme
         }
 
         // Bu aramanın grafı: bugünün tarifesinde seferi olmayan otobüs bağlantıları çıkarılmış, bildirilen kapanışlar

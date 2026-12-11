@@ -9,6 +9,7 @@
 //     son trenden sonra binilmez
 //   - NightFrom / NightUntil / IsNight: dolmuş ve minibüse binilmeyen gece saatleri (23:00–06:00)
 //   - ClockOf: bir anın gece yarısından itibaren saniyesi
+//   - StationWalk: aktarma istasyonunda hatların peronları arası yürüme (stationWalks; OpenRouteService)
 //   - TrafficAt / MinTraffic: karayolu süresine saat saat trafik katsayısı (roadTraffic; yola çıkılan saatte 1)
 // ============================================================
 // Saatler bugünün gece yarısından itibaren saniye. Dünün tablosunda gece yarısını geçen sefer 86400'den büyük
@@ -53,6 +54,9 @@ namespace CreateMyRoute.Services
         // Bugünün gece yarısından itibaren saat → karayolu süresine katsayı (null: saatlik trafik yok, hep 1)
         private readonly IReadOnlyList<double>? _roadTraffic;
 
+        // (durak, gelinen hat, binilecek hat) → istasyon içi yürüme (saniye)
+        private readonly IReadOnlyDictionary<(string Stop, string FromLine, string ToLine), int> _stationWalks;
+
         // today: bugünün tarife gününün tabloları; yesterday: dünün tarife gününün tabloları;
         // ranges: saati olmayan hatlarda bekleme aralığı (dakika; ortası beklenir)
         // windows: saati olmayan hatta bağlantıya binilebilen saat aralığı (StatedTripTimes.ServiceWindows)
@@ -61,8 +65,10 @@ namespace CreateMyRoute.Services
         public DepartureBoard(IEnumerable<Timetable?>? today = null, IEnumerable<Timetable?>? yesterday = null,
                               IReadOnlyDictionary<string, (int Min, int Max)>? ranges = null,
                               IReadOnlyDictionary<(string From, string To), (int First, int Last)>? windows = null,
-                              IReadOnlyList<double>? roadTraffic = null)
+                              IReadOnlyList<double>? roadTraffic = null,
+                              IReadOnlyDictionary<(string Stop, string FromLine, string ToLine), int>? stationWalks = null)
         {
+            _stationWalks = stationWalks ?? new Dictionary<(string, string, string), int>();
             _ranges = ranges ?? new Dictionary<string, (int, int)>();
             _windows = windows ?? new Dictionary<(string, string), (int, int)>();
             _roadTraffic = roadTraffic is { Count: > 0 } ? roadTraffic : null;
@@ -130,6 +136,9 @@ namespace CreateMyRoute.Services
         }
 
         public double MinTraffic { get; }
+
+        public int StationWalk(string stop, string fromLine, string toLine) =>
+            _stationWalks.GetValueOrDefault((stop, fromLine, toLine));
 
         public double TrafficAt(Connection c, int clock)
         {

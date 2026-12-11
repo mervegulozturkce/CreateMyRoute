@@ -49,6 +49,8 @@
                 bool transfer = li > 0 && leg.Boarding != null && legs.Take(li).Any(l => l.Vehicle != WalkingNetworkBuilder.Vehicle);
                 if (leg.Boarding is Boarding boarding)
                 {
+                    // Yürüme = önceki yürüme adımı + istasyon içinde hatlar arası peron yürüyüşü (ayrı adım değil, binişte sayılır)
+                    int walkMin = (walk?.Minutes ?? 0) + Connection.Minutes(boarding.WalkSec);
                     <li class="d-flex gap-2 mb-2 small">
                         <span class="badge text-bg-light align-self-start" style="min-width: 5.5rem;">⏳ Bekleme</span>
                         <span class="text-muted">
@@ -57,10 +59,14 @@
                                 <span>@leg.From durağında @Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme · gelen ilk @(leg.Line == leg.Vehicle ? leg.Vehicle : leg.Line): saat @Clock(boarding.At)</span>
                                 @if (transfer)
                                 {
-                                    int walkMin = walk?.Minutes ?? 0;
                                     <br />
                                     <strong>Aktarma: @Duration.Format(walkMin) yürüme + @Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme = @Duration.Format(walkMin + Connection.Minutes(boarding.WaitSec))</strong>
                                     <span>(en az @Connection.Minutes(Boarding.TransferMarginSec) dk aktarma payı dahil, tahmini)</span>
+                                    @if (boarding.WalkSec > 0)
+                                    {
+                                        <br />
+                                        <span>ⓘ @Duration.Format(Connection.Minutes(boarding.WalkSec)) istasyon içi yürüme: hatların İBB'deki istasyon noktaları arası yaya yolu (OpenRouteService; istasyon içi koridorları bilmez, tahmini)</span>
+                                    }
                                 }
                                 <br />
                                 @if (Model.RailServices.TryGetValue(leg.Line, out var rail))
@@ -80,7 +86,7 @@
                                 @if (transfer)
                                 {
                                     <br />
-                                    <strong>Aktarma: @Duration.Format(walk?.Minutes ?? 0) yürüme + @Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme</strong>
+                                    <strong>Aktarma: @Duration.Format(walkMin) yürüme@(boarding.WalkSec > 0 ? " (istasyon içi dahil)" : "") + @Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme</strong>
                                 }
                                 <br />
                                 <span>ⓘ Tahmini: uç istasyondan ilk kalkış + trenin buraya varma süresi; @StatedTripTimes.HoursSource</span>
@@ -91,7 +97,7 @@
                                 @if (transfer)
                                 {
                                     <br />
-                                    <strong>Aktarma: @Duration.Format(walk?.Minutes ?? 0) yürüme + @range.MinMinutes–@range.MaxMinutes dk bekleme</strong>
+                                    <strong>Aktarma: @Duration.Format(walkMin) yürüme@(boarding.WalkSec > 0 ? " (istasyon içi dahil)" : "") + @range.MinMinutes–@range.MaxMinutes dk bekleme</strong>
                                 }
                                 <br />
                                 <span>ⓘ Tahmini bekleme, @range.Source</span>
@@ -99,10 +105,10 @@
                             else
                             {
                                 <span>@leg.From durağında ~@Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme (tahmini): bu hattın sefer saatleri ve sıklığı yayımlanmıyor, sabit tahmin eklendi</span>
-                                @if (transfer && walk != null)
+                                @if (transfer && walkMin > 0)
                                 {
                                     <br />
-                                    <strong>Aktarma: @Duration.Format(walk.Minutes) yürüme + ~@Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme (tahmini) = ~@Duration.Format(walk.Minutes + Connection.Minutes(boarding.WaitSec))</strong>
+                                    <strong>Aktarma: @Duration.Format(walkMin) yürüme + ~@Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme (tahmini) = ~@Duration.Format(walkMin + Connection.Minutes(boarding.WaitSec))</strong>
                                 }
                             }
                         </span>

@@ -43,11 +43,14 @@ namespace CreateMyRoute.Models
         public int WaitSeconds => Boardings.Values.Sum(b => b.WaitSec);
         public int WaitMinutes => Connection.Minutes(WaitSeconds);
 
+        // Aktarma istasyonlarında hatların peronları arası yürüme (bağlantı değil, binişin parçası)
+        public int StationWalkSeconds => Boardings.Values.Sum(b => b.WalkSec);
+
         // Beklemesi bilinmeyen binişler (sefer saati yayımlanmayan hatlar: metro, Marmaray, tramvay, minibüs...)
         public int UnknownWaits => Boardings.Values.Count(b => b.Kind == BoardingKind.Unknown);
 
         // Yol + bekleme: gerçeğe yakın toplam (Dijkstra'nın en küçüklediği değer)
-        public int EstimatedSeconds => TotalSeconds + WaitSeconds;
+        public int EstimatedSeconds => TotalSeconds + WaitSeconds + StationWalkSeconds;
         public int EstimatedMinutes => Connection.Minutes(EstimatedSeconds);
 
         // Aktarma = araçtan inip farklı hatta bir araca binmek. Yürüme hat sayılmaz
@@ -71,7 +74,7 @@ namespace CreateMyRoute.Models
         }
 
         public int VehicleTypeCount => Steps.Select(s => s.Vehicle).Distinct().Count();
-        public int WalkingMinutes => Connection.Minutes(Steps.Where(s => s.Vehicle == "Yürüme").Sum(s => s.DurationSec));
+        public int WalkingMinutes => Connection.Minutes(Steps.Where(s => s.Vehicle == "Yürüme").Sum(s => s.DurationSec) + StationWalkSeconds);
         public int FerryMinutes => Connection.Minutes(Steps.Where(s => s.Vehicle == "Vapur").Sum(s => s.DurationSec));
 
         // Yolun yüzde kaçı raylı sistemle (trafikten etkilenmeden) geçiyor
@@ -116,11 +119,11 @@ namespace CreateMyRoute.Models
                 int ride = 0;
                 if (Boards(s, line, walked, i > 0 ? Steps[i - 1] : null))
                 {
-                    var boarding = departures.Board(s, startClock + time, transfer: line != "");
+                    var boarding = departures.Transfer(s, startClock + time, line, walked);
                     if (boarding.Kind == BoardingKind.NoService)
                         return false;
                     Boardings[i] = boarding;
-                    time += boarding.WaitSec;
+                    time += boarding.WalkSec + boarding.WaitSec;
                     ride = boarding.RideSec;
                 }
                 else if (s.Line != "")
@@ -158,8 +161,8 @@ namespace CreateMyRoute.Models
                 if (Boardings.TryGetValue(i, out var b))
                 {
                     var (waitLow, waitHigh) = WaitRange(b, IsRail(s.Vehicle) ? headway(s.Line) : null, rode);
-                    best += waitLow;
-                    worst += waitHigh;
+                    best += b.WalkSec + waitLow;    // istasyon içi yürüme sabit
+                    worst += b.WalkSec + waitHigh;
                 }
                 rode |= s.Line != "";
             }
@@ -205,7 +208,7 @@ namespace CreateMyRoute.Models
         {
             if (b.Kind == BoardingKind.Range)
                 return (b.MinSec, b.MaxSec);
-            int margin = transfer ? Boarding.TransferMarginSec : 0;
+            int margin = transfer ? Math.Max(0, Boarding.TransferMarginSec - b.WalkSec) : 0;   // pay peron yürüyüşünü kapsar
             if (b.Kind == BoardingKind.Timed && headwaySec is int h and > 0 && b.WaitSec <= margin + h)
                 return (margin, margin + h);
             return (b.WaitSec, b.WaitSec);

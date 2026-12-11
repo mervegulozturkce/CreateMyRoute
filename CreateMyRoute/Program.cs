@@ -181,8 +181,19 @@ builder.Services.AddSingleton(sp =>
     // Sonuçlar diskte saklanır; ilk açılışta birkaç dakika sürer, sonra sadece yeni / eskimiş çiftler sorulur.
     var stopLocations = known.Where(kv => graph.HasStop(kv.Key)).ToDictionary();
     var candidates = WalkingNetworkBuilder.Candidates(stopLocations);
+    // İstasyon içi aktarma: aynı adlı (birleştirilmiş) istasyonda hatların İBB noktaları arası yaya yolu (aynı sorguda sorulur)
+    var transferPairs = RailNetworkBuilder.TransferPairs(rail.Platforms ?? new());
     timer.Mark("yürüme adayları");
-    var walkTimes = ors.GetAsync(OrsMatrixService.Walking, candidates).GetAwaiter().GetResult();
+    var walkTimes = ors.GetAsync(OrsMatrixService.Walking,
+        candidates.Concat(transferPairs.Select(p => (p.From, p.To))).Distinct().ToList()).GetAwaiter().GetResult();
+    var stationWalks = new Dictionary<(string Stop, string FromLine, string ToLine), int>();
+    foreach (var p in transferPairs)
+        if (walkTimes.GetValueOrDefault((p.From, p.To)) is { Seconds: double sec } w && !w.IsImplausible(p.From, p.To))
+            stationWalks[(p.Stop, p.FromLine, p.ToLine)] = (int)Math.Ceiling(WalkingNetworkBuilder.Seconds(w, sec));
+    metroLines.StationWalks = stationWalks;
+    log.LogInformation("İstasyon içi aktarma yürüyüşü: {Known}/{Pairs} hat çiftinin süresi biliniyor; en uzun: {Longest}",
+        stationWalks.Count, transferPairs.Count,
+        string.Join(", ", stationWalks.OrderByDescending(kv => kv.Value).Take(5).Select(kv => $"{kv.Key.Stop} {kv.Key.FromLine}→{kv.Key.ToLine} {kv.Value} sn")));
     timer.Mark("yürüme süreleri");
     var walk = WalkingNetworkBuilder.Apply(graph, walkTimes);
     timer.Mark("yürüme uygulama");

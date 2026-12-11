@@ -53,6 +53,11 @@ namespace CreateMyRoute.Services
         // Hat kodu → işletme saatleri ve sefer sıklığı (ekranda bekleme notu için)
         public IReadOnlyDictionary<string, MetroService> Services { get; set; } = new Dictionary<string, MetroService>();
 
+        // Aktarma istasyonunda (durak, gelinen hat, binilecek hat) → peronlar arası yaya yolu süresi (saniye; OpenRouteService,
+        // açılışta Program.cs doldurur). Olmayan çiftte 0: hatların İBB noktası aynı yerde ya da süre alınamadı.
+        public IReadOnlyDictionary<(string Stop, string FromLine, string ToLine), int> StationWalks { get; set; } =
+            new Dictionary<(string, string, string), int>();
+
         private const string BaseUrl = "https://www.metro.istanbul";
 
         // Ana sayfadaki hat bağlantıları: href="/Hatlarimiz/HatDetay?hat=M4"

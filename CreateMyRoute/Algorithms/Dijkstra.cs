@@ -172,11 +172,11 @@ namespace CreateMyRoute.Algorithms
                     {
                         if (departures != null)
                         {
-                            var boarding = departures.Board(c, startClock + time, transfer: line != "");
+                            var boarding = departures.Transfer(c, startClock + time, line, walked);
                             if (boarding.Kind == BoardingKind.NoService)
                                 return null;
-                            t += boarding.WaitSec;
-                            clock += boarding.WaitSec;
+                            t += boarding.WalkSec + boarding.WaitSec;   // istasyon içi yürüme + bekleme
+                            clock += boarding.WalkSec + boarding.WaitSec;
                             ride = boarding.RideSec;
                         }
                     }

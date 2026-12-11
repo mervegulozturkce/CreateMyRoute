@@ -20,8 +20,9 @@ namespace CreateMyRoute.Models
 
     // At: binilen aracın duraktan geçiş saati (Timed ise). MinSec / MaxSec: bekleme aralığı (Range ise)
     // RideSec: binilen seferin bu bağlantıdaki süresi (0: bilinmiyor, bağlantının ortalama süresi)
+    // WalkSec: hat değiştirirken istasyon içinde öteki hattın peronuna yürüme (beklemeden önce; IDepartures.Transfer)
     public readonly record struct Boarding(BoardingKind Kind, int WaitSec = 0, int At = 0, int MinSec = 0, int MaxSec = 0,
-                                           int RideSec = 0)
+                                           int RideSec = 0, int WalkSec = 0)
     {
         // Kullanıcının kararı (Aralık 2026): saati bilinen bir araca aktarmada gelen araç en az 3 dk sonra olmalı. Otobüsün
         // ara durağa geliş saati tahmini (sefer süresi mesafeyle bölünüyor), 0–1 dk'lık aktarmalar gerçekte çoğunlukla kaçar;
@@ -39,15 +40,31 @@ namespace CreateMyRoute.Models
 
         // transfer: daha önce bir araca binilmiş (aktarma). Saati bilinen araçta en az TransferMarginSec sonra gelen
         // araca binilir; bekleme payı da içerir. Saati bilinmeyen (aralık / tahmini bekleme) araçta pay eklenmez.
-        Boarding Board(Connection c, int clock, bool transfer)
+        Boarding Board(Connection c, int clock, bool transfer) => BoardAfter(c, clock, transfer ? Boarding.TransferMarginSec : 0);
+
+        // Saati bilinen araçta durağa varıştan en az margin saniye sonra gelen araca binilir (bekleme payı içerir)
+        Boarding BoardAfter(Connection c, int clock, int margin)
         {
-            if (!transfer)
+            if (margin <= 0)
                 return Board(c, clock);
-            var boarding = Board(c, clock + Boarding.TransferMarginSec);
+            var boarding = Board(c, clock + margin);
             return boarding.Kind == BoardingKind.Timed
-                ? boarding with { WaitSec = boarding.WaitSec + Boarding.TransferMarginSec }
+                ? boarding with { WaitSec = boarding.WaitSec + margin }
                 : Board(c, clock);
         }
+
+        // Araca biniş (Dijkstra ve Schedule bunu sorar). fromLine: en son binilen hat ("" = henüz binilmedi), walked: durağa
+        // yürüyerek gelindi. Aynı istasyonda başka hatta geçerken önce öteki hattın peronuna yürünür (StationWalk), sonra
+        // beklenir. Aktarma payı yürümeyi de kapsar: peron yürüyüşü paydan uzunsa ayrıca pay eklenmez.
+        Boarding Transfer(Connection c, int clock, string fromLine, bool walked)
+        {
+            int walk = walked || fromLine == "" || fromLine == c.Line ? 0 : StationWalk(c.From, fromLine, c.Line);
+            var boarding = BoardAfter(c, clock + walk, fromLine == "" ? 0 : Math.Max(0, Boarding.TransferMarginSec - walk));
+            return walk == 0 || boarding.Kind == BoardingKind.NoService ? boarding : boarding with { WalkSec = walk };
+        }
+
+        // Aynı durakta fromLine'ın peronundan toLine'ınkine yürüme (saniye); bilinmiyorsa ya da aynı yerdeyse 0
+        int StationWalk(string stop, string fromLine, string toLine) => 0;
 
         // Aynı araçta kalarak bağlantıya clock'ta girince seferin bu bağlantıdaki süresi (bilinmiyorsa 0):
         // clock'tan önce ya da tam o anda bağlantıya giren son sefer (yolcunun içinde olduğu sefer)

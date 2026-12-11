@@ -55,6 +55,10 @@ namespace CreateMyRoute.Services
             return pairs;
         }
 
+        // ORS cevabından 4 km/sa ile yürüme süresi (saniye): yol mesafesi varsa ondan, yoksa ORS'un 5 km/sa süresinden
+        public static double Seconds(OrsTime walk, double orsSeconds) =>
+            walk.Meters is double meters ? meters / (WalkKmh / 3.6) : orsSeconds * OrsWalkKmh / WalkKmh;
+
         // walks: ORS'nin cevapları (OrsMatrixService.GetAsync). Eski yürüme bağlantıları her durumda silinir:
         // süreleri elle yazılmıştı (tahmin), yerine yalnızca ORS'nin süresi konur.
         public static WalkUpdate Apply(Graph graph, IReadOnlyDictionary<(StationPoint From, StationPoint To), OrsTime> walks)
@@ -69,7 +73,7 @@ namespace CreateMyRoute.Services
             {
                 if (walk.Seconds is not double ors || !graph.HasStop(from.Name) || !graph.HasStop(to.Name))
                     continue;
-                double sec = walk.Meters is double meters ? meters / (WalkKmh / 3.6) : ors * OrsWalkKmh / WalkKmh;
+                double sec = Seconds(walk, ors);
                 if (sec > MaxWalkSeconds)
                     continue;
                 if (walk.IsImplausible(from, to))

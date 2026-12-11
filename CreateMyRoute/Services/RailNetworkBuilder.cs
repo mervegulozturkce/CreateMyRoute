@@ -1,13 +1,14 @@
 // ============================================================
 // RailNetworkBuilder.cs — Metro İstanbul'un resmî hatlarını grafa uygular
 // İçindekiler:
-//   - RailUpdate: uygulanan hatlar, yeni duraklar, konumu bulunamayan istasyonlar, durakların konumları
+//   - RailUpdate: uygulanan hatlar, yeni duraklar, konumu bulunamayan istasyonlar, durakların konumları, hatların peron konumları
 //   - Apply: eski hat bağlantıları silinir, resmî istasyonlar ve ortalama sürelerle yeniden eklenir
 //   - AddTrains: işletme saatleri ve sefer sıklığından trenlerin istasyonlardan geçiş saatleri (durakta bekleme)
 //   - Locate: Metro İstanbul'daki istasyon adının İBB verisindeki konumu
 //   - OldNames: resmî istasyon adının grafımızdaki (CSV) durak adı, hat içinde bire bir
 //   - StopNames: aynı adlı istasyonlar ancak birbirine yakınsa aynı durak olur
 //   - Norm, Parts, Related, Levenshtein: ad karşılaştırma yardımcıları
+//   - TransferPairs: aynı durakta farklı yerdeki iki hattın peronu (istasyon içi aktarma yürüyüşü sorulacak çiftler)
 // ============================================================
 // Aktarma, grafta aynı durak adı üzerinden olur (M3 ve M9 "İkitelli Sanayi"). Bu yüzden durak adı önemli:
 //   - Ad sadece adla eşleştirilirse uzak istasyonlar birleşir: T3 "Çarşı" (Kadıköy) M5 "Çarşı"ya (Ümraniye) bağlanırdı.
@@ -26,8 +27,9 @@ namespace CreateMyRoute.Services
     // Unlocated: konumu İBB verisinde bulunamayan istasyonlar ("M1A Atatürk Havalimanı"); bunlar sadece adla eşleştirilir.
     // Locations: graftaki durak adı → İBB konumu (değişmeyen Marmaray / F2 durakları dahil); otobüs duraklarını bağlamak için
     // Departures: tarife günü → trenlerin istasyonlardan geçiş saatleri (sefer sıklığından; işletmesi yazmayan hat yok)
+    // Platforms: (graftaki durak, hat) → o hattın o duraktaki İBB konumu (aktarma istasyonunda her hattın kendi noktası)
     public record RailUpdate(List<MetroLine> Lines, List<string> NewStops, List<string> Unlocated, Dictionary<string, StationPoint> Locations,
-                             Dictionary<ServiceDay, Timetable> Departures)
+                             Dictionary<ServiceDay, Timetable> Departures, Dictionary<(string Stop, string Line), StationPoint>? Platforms = null)
     {
         public static readonly RailUpdate None = new(new(), new(), new(), new(), new());
     }
@@ -39,6 +41,10 @@ namespace CreateMyRoute.Services
         // ayrı yerler 554 m ve üstü (T1 / M1A Aksaray 554 m, M4 / M8 Bostancı 1.644 m). Bu sınır bizim seçimimizdir.
         public const double SameStationMeters = 400;
 
+        // İki hattın İBB noktası bundan yakınsa aynı peron / bina sayılır, aktarma yürüyüşü sorulmaz (ORS iki noktayı aynı
+        // yola oturtur, 1–2 sn çıkar; OrsTime.IsImplausible'daki 10 m sınırıyla aynı)
+        public const double MinTransferMeters = 10;
+
         // lines: Metro İstanbul'dan okunan hatlar; points: İBB istasyon konumları (boşsa uygulanmaz, ad tek başına yetmez)
         public static RailUpdate Apply(Graph graph, IReadOnlyList<MetroLine> lines, IReadOnlyList<StationPoint> points)
         {
@@ -48,6 +54,11 @@ namespace CreateMyRoute.Services
             var codes = lines.Select(l => l.Code).ToHashSet();
             var lineStops = StopsByLine(graph);
             var anchors = Anchors(lineStops, codes, points);
+            var platforms = new Dictionary<(string Stop, string Line), StationPoint>();
+            foreach (var (line, stops) in lineStops.Where(l => !codes.Contains(l.Key)))
+                foreach (var stop in stops)
+                    if (Platform(points, line, stop) is StationPoint point)
+                        platforms.TryAdd((stop, line), point);   // değişmeyen hatlar (Marmaray, F2...)
 
             var located = new Dictionary<(string Line, string Station), StationPoint>();
             var oldNames = new Dictionary<(string Line, string Station), string>();
@@ -89,8 +100,11 @@ namespace CreateMyRoute.Services
             var unlocated = lines.SelectMany(l => l.Stations.Where(s => !located.ContainsKey((l.Code, s))).Select(s => $"{l.Code} {s}")).ToList();
             var locations = new Dictionary<string, StationPoint>(anchors);
             foreach (var (key, point) in located)
+            {
                 locations.TryAdd(names[key], point);
-            return new RailUpdate(lines.ToList(), newStops, unlocated, locations, departures);
+                platforms.TryAdd((names[key], key.Line), point);
+            }
+            return new RailUpdate(lines.ToList(), newStops, unlocated, locations, departures, platforms);
         }
 
         // Raylıda sefer saatleri yayımlanmıyor. Metro İstanbul'un yazdığı işletme saatleri ve sefer sıklığından:
@@ -254,11 +268,29 @@ namespace CreateMyRoute.Services
             var anchors = new Dictionary<string, StationPoint>();
             foreach (var (line, stops) in lineStops.Where(l => !replaced.Contains(l.Key)))
                 foreach (var stop in stops)
-                    if ((points.FirstOrDefault(p => p.Line == line && Norm(p.Name) == Norm(stop))
-                         ?? points.FirstOrDefault(p => p.Line == line && Norm(p.Name) == Norm(WithoutParenthesis(stop)))) is StationPoint point)
+                    if (Platform(points, line, stop) is StationPoint point)
                         anchors.TryAdd(stop, point);
             return anchors;
         }
+
+        // Aynı durakta, birbirinden ayrı yerde kayıtlı (MinTransferMeters'tan uzak) iki raylı hattın peronu; iki yön.
+        // İstasyon içi aktarma yürüyüşü bu çiftler için OpenRouteService'e sorulur.
+        public static List<(string Stop, string FromLine, string ToLine, StationPoint From, StationPoint To)> TransferPairs(
+            IReadOnlyDictionary<(string Stop, string Line), StationPoint> platforms)
+        {
+            var pairs = new List<(string, string, string, StationPoint, StationPoint)>();
+            foreach (var stop in platforms.GroupBy(p => p.Key.Stop).Where(g => g.Count() > 1))
+                foreach (var a in stop)
+                    foreach (var b in stop)
+                        if (a.Key.Line != b.Key.Line && a.Value.MetersTo(b.Value) > MinTransferMeters)
+                            pairs.Add((stop.Key, a.Key.Line, b.Key.Line, a.Value with { Name = stop.Key }, b.Value with { Name = stop.Key }));
+            return pairs;
+        }
+
+        // Değişmeyen bir hattın (Marmaray) durağının İBB konumu: aynı hatta aynı ad (adımızdaki parantez yok sayılır)
+        private static StationPoint? Platform(IReadOnlyList<StationPoint> points, string line, string stop) =>
+            points.FirstOrDefault(p => p.Line == line && Norm(p.Name) == Norm(stop))
+            ?? points.FirstOrDefault(p => p.Line == line && Norm(p.Name) == Norm(WithoutParenthesis(stop)));
 
         // "Fatih (Gebze)" → "Fatih"
         private static string WithoutParenthesis(string name) =>
