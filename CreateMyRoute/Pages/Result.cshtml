@@ -12,7 +12,7 @@
 @using CreateMyRoute.Models
 @using CreateMyRoute.Services
 @{
-    ViewData["Title"] = $"{Model.From} → {Model.To}";
+    ViewData["Title"] = $"{Model.FromName} → {Model.ToName}";
 
     // Formlarda aramanın tamamını (kategori ve yerler dahil) taşıyan gizli alanlar
     void HiddenQuery(bool includePlaces = true)
@@ -170,7 +170,7 @@
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h3 mb-0">@Model.From → @Model.To</h1>
+    <h1 class="h3 mb-0">@Model.FromName → @Model.ToName</h1>
 
     <div class="d-flex gap-2">
         <form method="post" asp-page-handler="Undo">
@@ -430,7 +430,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
             </span>
         </div>
         <div class="card-body">
-            <div class="mb-2"><span class="badge text-bg-dark">Başlangıç</span> @Model.From</div>
+            <div class="mb-2"><span class="badge text-bg-dark">Başlangıç</span> @Model.FromName</div>
             @foreach (var leg in tour.Legs)
             {
                 <div class="ms-3 ps-3 border-start mb-2">
@@ -455,7 +455,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                 }
                 else
                 {
-                    <div><span class="badge text-bg-dark">Varış</span> @Model.To</div>
+                    <div><span class="badge text-bg-dark">Varış</span> @Model.ToName</div>
                 }
             }
         </div>
@@ -514,10 +514,12 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
 }
 
 <p class="text-muted small">
-    Süreler yaklaşıktır. Durakta bekleme, yola çıkış saati @Model.DepartAt.ToString("HH:mm") alınarak durağa gelen ilk araca göre:
+    Süreler yaklaşıktır. Durak, semt ya da yer adıyla aramada süre duraktan durağadır; adres, koordinat ya da "Konumum" ile aramada noktadan ilk durağa ve son duraktan noktaya yürüme dahildir (adres OpenStreetMap Nominatim ile bulunur, yürüme OpenRouteService'ten).
+    Durakta bekleme, yola çıkış saati @Model.DepartAt.ToString("HH:mm") alınarak durağa gelen ilk araca göre:
     otobüs ve metrobüste İETT sefer saatleri (ara durağa geliş, seferin kendi süresi duraklar arasına mesafeyle orantılı bölünerek hesaplanır; yolculuk süresi de binilen seferin kendi süresi),
     vapurda Şehir Hatları tarifesi; metro, tramvay, füniküler ve teleferikte Metro İstanbul'un yazdığı işletme saatleri ve sefer sıklığı
     (trenler açılıştan itibaren bu aralıkla kalkıyor sayılır; F4'te Metro İstanbul'un açılış duyurusu, M11'de İstanbul Havalimanı sitesindeki 06:00–00:00, 20 dk; M11'inki resmî işletmeciden değil).
+    Metro İstanbul çoğu hatta yalnızca pik saatteki sefer sıklığını yazar ("5 Dakika (Pik Saatte)"); günün her saatinde bu sıklık kullanıldığı için pik dışında bekleme (aralığın en kötü ucu dahil) gerçekte daha uzun olabilir.
     Saati bilinen bir araca aktarmada gelen araç en az @Connection.Minutes(Boarding.TransferMarginSec) dk sonra olmalı (tahmini aktarma payı: otobüsün ara durağa geliş saati tahmini olduğu için daha kısa aktarmalar kaçabilir). Marmaray'da bekleme 8–15 dk (resmî değil, haberlerden; süreye ortası eklenir); Marmaray'a uç istasyondan ilk kalkış (Halkalı 05:58, Gebze 06:05) ile son kalkışa (Halkalı 23:28, Gebze 23:20) trenin o istasyona varma süresi eklenerek bulunan saatler arasında binilir (resmî değil, haberlerden). Minibüs ve dolmuş gibi sefer saati ya da sıklığı bulunamayan hatlarda her binişe @DepartureBoard.UnknownWaitMinutes dk tahmini bekleme eklenir (resmî değil); minibüs ve dolmuşun çalışma saatleri de yayımlanmadığı için 23:00–06:00 arası bunlara binen rota önerilmez (biniş 23:00'ten önceyse yolculuk sürer).
     Aktarmadaki yürüme süresi OpenRouteService'ten (gerçek yaya yolu).
     Özel işletmelerin vapurları (Dentur Avrasya, Turyol; ör. Üsküdar–Beşiktaş) rotalarda yok: sefer saatlerini resmî olarak okunabilir biçimde yayımlamıyorlar. Bu hatları kullanan yolculuk gerçekte daha kısa olabilir.

@@ -5,7 +5,9 @@
 //   - OnPostUndo / OnPostRedo: arama geçmişinde geri al / yinele
 //   - OnPostSaveAsync: rotayı favorilere ekler
 //   - LoadStatusAsync: Metro İstanbul, Şehir Hatları, İETT ve İBB trafik verisini alır; durakta bekleme için sefer saatleri
+//   - PrepareAsync: başlangıç / varışı durağa ya da adres / koordinat noktasına çevirir, aramanın grafını kurar
 //   - Network: bugünün tarifesi, kapanışlar ve trafik uygulanmış graf
+//   - AddPointsAsync: adres / koordinat noktası ve yakın duraklara yürüme bağlantıları (graf kopyasına)
 //   - LoadHistory / SaveHistory: arama geçmişini oturumda saklar
 // ============================================================
 using CreateMyRoute.DataStructures;
@@ -30,7 +32,8 @@ namespace CreateMyRoute.Pages
         IettGtfsService iettGtfs,
         MetroLinesService metroLines,
         HolidayService holidayService,
-        TrafficService trafficService) : PageModel
+        TrafficService trafficService,
+        PointAccessService pointAccess) : PageModel
     {
         private const string HistoryKey = "SearchHistory";
 
@@ -63,6 +66,10 @@ namespace CreateMyRoute.Pages
         public TourResult? Tour { get; private set; }
         public string? TourError { get; private set; }
         public string? Error { get; private set; }
+
+        // Ekranda gösterilen başlangıç / varış: durak adı ya da "📍 adres" (From / To adreste taşınan yazıdır)
+        public string FromName { get; private set; } = "";
+        public string ToName { get; private set; } = "";
         public bool CanUndo { get; private set; }
         public bool CanRedo { get; private set; }
 
@@ -104,6 +111,8 @@ namespace CreateMyRoute.Pages
 
         // Otobüs, vapur ve raylı sefer saatleri (bugünün ve gece yarısını geçen seferler için dünün tarifesi)
         private DepartureBoard _departures = DepartureBoard.Empty;
+        // Bu aramada grafa eklenen adres / koordinat noktalarının konumu (A* tahmini için); nokta yoksa null
+        private Dictionary<string, (double Lat, double Lon)>? _points;
 
         public int StartClock => DepartureBoard.ClockOf(DepartAt);
 
@@ -124,15 +133,11 @@ namespace CreateMyRoute.Pages
 
         public async Task<IActionResult> OnGetAsync()
         {
-            string? from = stops.Resolve(From);
-            string? to = stops.Resolve(To);
-            if (from == null || to == null)
+            if (MapPoint.Parse(From) == null && stops.Resolve(From) == null || MapPoint.Parse(To) == null && stops.Resolve(To) == null)
             {
                 Error = "Durak bulunamadı. Lütfen ana sayfadan yeniden arayın.";
                 return Page();
             }
-            From = from;
-            To = to;
 
             // Adresle gelen kategori / yer adlarından sadece bilinenleri al
             Categories = Categories.Where(places.Categories.Contains).Distinct().ToList();
@@ -146,7 +151,8 @@ namespace CreateMyRoute.Pages
 
             // Metro İstanbul'un, Şehir Hatları'nın ve İETT'nin kapalı dediği hat ve duraklar uygulanmış graf
             await LoadStatusAsync();
-            var network = Network();
+            if (await PrepareAsync() is not var (network, from, to))
+                return Page();
 
             // Her yeni arama geçmişe eklenir (geri al / yinele için)
             var history = LoadHistory();
@@ -156,16 +162,16 @@ namespace CreateMyRoute.Pages
             CanRedo = history.CanRedo;
 
             if (Categories.Count > 0)
-                Candidates = tourPlanner.FindCandidates(From, To, Categories, network: network, departures: _departures, startClock: StartClock);
+                Candidates = tourPlanner.FindCandidates(from, to, Categories, network: network, departures: _departures, startClock: StartClock);
 
             if (selected.Count > 0)
             {
-                Tour = tourPlanner.PlanTour(From, To, selected, network, _departures, StartClock);
+                Tour = tourPlanner.PlanTour(from, to, selected, network, _departures, StartClock);
                 if (Tour == null)
                     TourError = "Seçilen yerlerle bir gezi rotası oluşturulamadı.";
             }
 
-            Routes = planner.Plan(From, To, Criterion, network, _departures, StartClock);
+            Routes = planner.Plan(from, to, Criterion, network, _departures, StartClock, _points);
             if (Routes.Count == 0)
                 Error = HasClosures
                     ? "Kapalı yollar yüzünden bu iki durak arasında rota bulunamadı."
@@ -181,7 +187,9 @@ namespace CreateMyRoute.Pages
         public async Task<IActionResult> OnPostSaveAsync(int index)
         {
             await LoadStatusAsync();   // kart sırası sayfadakiyle aynı olsun: aynı kapanışlarla hesapla
-            var routes = planner.Plan(From, To, Criterion, Network(), _departures, StartClock);
+            var routes = await PrepareAsync() is var (network, from, to)
+                ? planner.Plan(from, to, Criterion, network, _departures, StartClock, _points)
+                : new List<RouteResult>();
             if (index >= 0 && index < routes.Count)
             {
                 favorites.Add(SavedRoute.From(new RouteQuery(From, To, Criterion), routes[index]));
@@ -235,6 +243,66 @@ namespace CreateMyRoute.Pages
                 windows: StatedTripTimes.ServiceWindows(graph),
                 roadTraffic: Traffic.HourlyFactors(TrafficProfile, DepartAt),   // sonraki saatlerde o saatin olağan trafiği
                 stationWalks: metroLines.StationWalks);                          // aktarma istasyonunda peronlar arası yürüme
+        }
+
+        // Başlangıç ve varış: durak / yer / semt adı durağa, "41.02570, 29.01352 (adres)" noktaya çevrilir. Aramanın grafı
+        // (kapanışlar, trafik) kurulur; nokta varsa kopyasına nokta ve yakın duraklara yürüme eklenir. Olmazsa Error, null.
+        private async Task<(Graph Network, string From, string To)?> PrepareAsync()
+        {
+            var fromPoint = MapPoint.Parse(From);
+            var toPoint = MapPoint.Parse(To);
+            string? from = fromPoint?.NodeName ?? stops.Resolve(From);
+            string? to = toPoint?.NodeName ?? stops.Resolve(To);
+            if (from == null || to == null)
+            {
+                Error = "Durak bulunamadı. Lütfen ana sayfadan yeniden arayın.";
+                return null;
+            }
+            if (from == to)
+            {
+                Error = "Başlangıç ve varış aynı yer.";
+                return null;
+            }
+            if (fromPoint == null)
+                From = from;   // durak adının doğru yazımı
+            if (toPoint == null)
+                To = to;
+            FromName = from;
+            ToName = to;
+
+            var network = await AddPointsAsync(Network(), fromPoint, toPoint);
+            return network == null ? null : (network, from, to);
+        }
+
+        // Adres / koordinat noktası: graf kopyasına nokta ve yakın duraklarla yürüme bağlantıları (başlangıçta noktadan
+        // durağa, varışta duraktan noktaya; OpenRouteService). Yürünebilir durak yoksa Error, null.
+        private async Task<Graph?> AddPointsAsync(Graph network, MapPoint? fromPoint, MapPoint? toPoint)
+        {
+            if (fromPoint == null && toPoint == null)
+                return network;
+            var copy = network.Clone();   // asıl graf her aramada aynı kalır
+            _points = new Dictionary<string, (double Lat, double Lon)>();
+            foreach (var (point, toward) in new[] { (fromPoint, false), (toPoint, true) })
+            {
+                if (point == null)
+                    continue;
+                var walks = (await pointAccess.WalksAsync(point, toward)).Where(w => copy.HasStop(w.Stop)).ToList();
+                if (walks.Count == 0)
+                {
+                    Error = $"{point.NodeName} noktasından {PointAccessService.MaxAccessSeconds / 60} dk içinde yürünebilen durak bulunamadı " +
+                            $"(kuş uçuşu {PointAccessService.AccessMeters:0} m içindeki duraklara OpenRouteService'in yaya yolu süresi; servis cevap vermediyse de olur).";
+                    return null;
+                }
+                copy.AddStop(point.NodeName);
+                foreach (var (stop, seconds) in walks)
+                    copy.AddDirected(new Connection
+                    {
+                        From = toward ? stop : point.NodeName, To = toward ? point.NodeName : stop,
+                        Vehicle = WalkingNetworkBuilder.Vehicle, Line = "", DurationSec = seconds
+                    });
+                _points[point.NodeName] = (point.Lat, point.Lon);
+            }
+            return copy;
         }
 
         // Bu aramanın grafı: bugünün tarifesinde seferi olmayan otobüs bağlantıları çıkarılmış, bildirilen kapanışlar

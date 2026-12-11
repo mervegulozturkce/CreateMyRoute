@@ -27,8 +27,10 @@ namespace CreateMyRoute.Services
 
         // network: kapanışlar uygulanmış graf (null = asıl graf)
         // departures: durakta bekleme için sefer saatleri (null = bekleme yok); startClock: yola çıkış saati (gece yarısından saniye)
+        // points: network'e bu arama için eklenmiş adres / koordinat noktalarının konumu (A* tahmini için)
         public List<RouteResult> Plan(string from, string to, RouteCriterion criterion, Graph? network = null,
-                                      IDepartures? departures = null, int startClock = 0)
+                                      IDepartures? departures = null, int startClock = 0,
+                                      IReadOnlyDictionary<string, (double Lat, double Lon)>? points = null)
         {
             var g = network ?? graph;
             var candidates = new List<RouteResult>();
@@ -46,6 +48,13 @@ namespace CreateMyRoute.Services
             // maliyeti süreden küçülttüğü için kendi tahminini kurar; diğerleri maliyeti sadece büyütür, ortak tahmin yeter.
             // Sefer saati bilinen hatta süre binilen seferin kendisinden gelir: tahmin en kısa seferle kurulur.
             var at = locations?.All;
+            if (at != null && points is { Count: > 0 })
+            {
+                var merged = new Dictionary<string, (double Lat, double Lon)>(at);
+                foreach (var (name, p) in points)
+                    merged[name] = p;
+                at = merged;
+            }
             Func<Connection, int> cheapFerry = c => c.Vehicle == "Vapur" ? c.DurationSec / 4 : c.DurationSec;
             // En kısa sefer süresi açılışta bulunmuşsa (MinRideSec) o, yoksa tarifeden sorulur
             // Karayolunda sonraki saatlerin trafiği daha hafif olabilir: en küçük trafik katsayısıyla (MinTraffic)

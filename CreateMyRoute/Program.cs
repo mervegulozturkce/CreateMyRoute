@@ -336,6 +336,7 @@ builder.Services.AddSingleton(sp =>
 // Durak adlarının sıralı listesi (quick sort + binary search) ve rota planlayıcı
 builder.Services.AddSingleton<StopIndex>();
 builder.Services.AddSingleton<StopLocations>();
+builder.Services.AddSingleton<PointAccessService>();   // adres / koordinattan yakın duraklara yürüme
 builder.Services.AddSingleton<RoutePlanner>();
 
 // Favori rotalar Data/favoriler.json dosyasında saklanır

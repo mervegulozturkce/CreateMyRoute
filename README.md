@@ -27,6 +27,7 @@
 - **Rota kartları:** Aynı yolculuk için 8 farklı stratejiyle (Dijkstra, aktarma cezalı Dijkstra, BFS, 0-1 BFS, sadece raylı, yürümesiz, vapurlu) rotalar paralel bulunur, her ölçütün en iyisi ayrı kartta gösterilir.
 - **7 sıralama ölçütü:** En kısa süre, en az aktarma, en az durak, en az ulaşım aracı türü, en az yürüme, trafiksiz (en çok raylı sistem), manzaralı (en çok vapur).
 - **Alternatif rotalar:** Gösterilen rotaların hatları cezalandırılıp Dijkstra tekrar çalıştırılır; farklı hatlardan giden 2 rota daha önerilir.
+- **Adresten / koordinattan rota:** Arama kutusuna durak, semt ya da gezi yeri yerine adres ("Bağdat Caddesi 300, Kadıköy"), koordinat ("41.02570, 29.01352"; Haritalar'dan kopyalanır) yazılabilir ya da "📍 Konumum" düğmesiyle tarayıcının bulduğu konum alınır. Adres OpenStreetMap Nominatim ile noktaya çevrilir (yalnızca cadde / sokak, bina, kapı numarası, mekân, durak düzeyinde; yalnızca ilçe ya da mahalle bulunursa kabul edilmez, en yakın durak yapay zekâya sorulur). Noktadan kuş uçuşu 1 km içindeki en yakın 40 durağa yaya yolu süresi OpenRouteService'e tek sorguda sorulur (noktanın konumu başına 1 sorgu, sonra `App_Data/konum-yurume.json` önbelleğinden); evden ilk durağa ve son duraktan gidilecek yere yürüme rotanın ilk / son adımı olur. Evden durağa en fazla 15 dk (bizim sınırımız; duraklar arası 10 dk'dan uzun, çünkü evin yakınında durak olmayabilir). Durak adıyla aramada süre duraktan durağadır.
 - **Gerçek yürüme yolları:** Duraklar arası yürüme, OpenStreetMap yaya yollarındaki mesafedir (OpenRouteService), kuş uçuşu değil; süre bu mesafe ÷ 4 km/sa (kullanıcının kararı: her yerde 4 km/sa, daha hızlı yürüme yok). En fazla 10 dk; art arda iki yürüme yok (yürü → bin → yürü olur).
 - **Kapalı yollar (canlı):** Metro İstanbul'un sefer durumlarındaki kapalı hat ve istasyonlar ile Şehir Hatları'nın bugünkü duyurularındaki iptal edilen vapur hatları rotalarda kullanılmaz (saatli iptalde hat, duyuruda listelenen ilk ve son sefer saati arasında kapalıdır). Kapalı istasyonda araç durmadan geçer. İETT'nin bugünkü duyuruları her aramada okunur: çalışmayan otobüs / metrobüs hatları, kapalı hat parçaları ("Zincirlikuyu – Söğütlüçeşme arasında hizmet veremeyecek") ve uğranmayan duraklar, duyurudaki saatler içinde rotalarda kullanılmaz. Duyuru bir yön belirtiyorsa ("Bakırköy yönünde", "Haramidere istikametinde") kapanış sadece hattın o yönüne uygulanır, ters yön çalışmaya devam eder; "gidiş / dönüş yönünde" gibi bir durağa karşılık gelmeyen yönlerde iki yön birden kapanır. Bitiş tarihi verilmeyen geçici değişiklikler, İETT "eski güzergâhına dönmüştür" diye duyurana kadar geçerli sayılır.
 - **Bugünün tarifesi:** Hafta içi, cumartesi ve pazar tarifeleri ayrıdır; bugün seferi olmayan otobüs / metrobüs bağlantıları ve vapur hatları rotalarda kullanılmaz. İETT bayramlarda tarih tarih hangi tarifenin uygulanacağını duyurur ("20 Mart Cuma | Cumartesi Tarifesi"); bu duyurular okunur, duyuru yoksa haftanın günü geçerlidir. Vapurda Şehir Hatları'nın tarifesi "Pazar ve resmî tatil günleri" dediği için tam gün resmî tatil pazar tarifesi sayılır (tatil günleri Diyanet'in resmî tatil listesinden). Arefe (yarım gün) normal gün sayılır. Özel tarife uygulanan gün sonuç sayfasında belirtilir.
@@ -100,7 +101,7 @@ Eşit süreli rotalar: Dijkstra aynı sürede önce daha az aktarmalı, sonra da
 | `Data/` | Başlangıç grafı (`duraklar.csv`, `baglantilar.csv`; açılışta resmî verilerle güncellenir), `yerler.csv`, `semtler.csv` |
 | `App_Data/` | İndirilen veriler ve OpenRouteService önbelleği (git'e gönderilmez) |
 | `tools/CreateMyRoute.DataGen/` | Başlangıç CSV'lerini üreten program |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 263 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 274 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -117,6 +118,7 @@ Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçind
 | [Diyanet İşleri Başkanlığı: Resmi Tatiller](https://vakithesaplama.diyanet.gov.tr/) | Bu yılın resmî tatil günleri (arefe yarım gün) | Günde bir indirilir |
 | [İBB Açık Veri: Deniz Ulaşım İstasyonları](https://data.ibb.gov.tr/dataset/deniz-ulasim-istasyonlari-vektor-verisi) | İskele konumları (iskeleden yürüme aktarması; aynı adlı istasyondan 400 m'den uzak iskele ayrı durak olur) | Günde bir indirilir |
 | [OpenRouteService](https://openrouteservice.org) (OpenStreetMap verisi) | Yürüme ve minibüs / dolmuş süreleri | Diskte saklanır, 30 günde bir yenilenir |
+| [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org) | Yazılan adresin konumu (OpenRouteService'in adres araması İstanbul'da cadde / kapı numarası bulamıyor, ilçe ortasını veriyordu) | Adres başına bir kez, `App_Data/adresler.json`'da 30 gün; saniyede en fazla 1 istek (kullanım kuralı) |
 | Ulaştırma ve Altyapı Bakanlığı açıklamaları | Marmaray ve M11 sefer süreleri | Kodda sabit (canlı kaynağı yok) |
 | Haberler (Milliyet, Karar, BirGün, CNBCE) | Marmaray bekleme aralığı ve ilk / son sefer saatleri (resmî değil) | Kodda sabit; değişirse `StatedTripTimes.Hours` elle güncellenir |
 | [Metro İstanbul: F4 açılış duyurusu](https://www.metro.istanbul/en/announcement/detail/f4-bogazici-universityhisarustu-asiyan-funicular-line-is-commissioned) | F4 işletme saati ve sıklığı (hat sayfasında yazmıyor) | Kodda sabit |
@@ -262,7 +264,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **263 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **274 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests
@@ -288,6 +290,7 @@ dotnet test CreateMyRoute.Tests
 | `FerryTimetableTests.cs` | Şehir Hatları tarife sayfasından iskele arası süre (ortanca, uğranmayan iskele, parantezli saat, gece seferleri alınmaz); tablo başlığından günler; bugün çalışmayan hatlar; vapur bağlantılarının grafa uygulanması (tarifede olmayan hattın kalması, istasyondan uzak iskelenin ayrı durak olması, eski hatların silinmesi) |
 | `StationWalkTests.cs` | İstasyon içi aktarma: aynı istasyonda ayrı yerdeki hat noktası çiftleri (iki yön, aynı yerdekiler sorulmaz); uzun peron yürüyüşü treni kaçırtır, kısası 3 dk aktarma payının içinde kalır, süresi bilinmeyen çiftte yürüme 0 |
 | `TieTests.cs` | Eşit süreli rotalarda aynı otobüse aktarmasız binen yol ve yakın durakta bekleyen yol seçilir |
+| `PointTests.cs` | Koordinat yazımları (virgül / boşluk / noktalı virgül, sonda adres), İstanbul dışı ve biçimsiz yazının reddi; Nominatim adresinden il / bölge / posta kodu / ülkenin atılması; evden ilk durağa ve son duraktan varışa yürümenin rotaya girmesi |
 | `WalkingTests.cs` | Yakın durak çiftlerinin bulunması (ızgara hücre sınırında da); OpenRouteService sorgularının 3500 sınırına bölünmesi; eskimiş sürelerin en eskiden başlayarak yenilenmesi; 10 dk'yı aşan yürümenin eklenmemesi; gerçekçi olmayan OpenRouteService cevaplarının elenmesi; art arda iki yürümenin olmaması, yürü-bin-yürü'nün olması |
 
 **Testlerin yakaladığı hata:** Arama geçmişi bozuk bir metinle okunursa sonuç sayfası çöküyordu (`SearchHistory.FromJson`). Artık boş geçmişle devam ediyor.

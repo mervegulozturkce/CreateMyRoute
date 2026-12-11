@@ -5,6 +5,7 @@
 //   - OrsTime: iki nokta arası süre ve mesafe (ORS'nin cevabı), sorulduğu tarih
 //   - Preload: önbelleği arka planda okumaya başlar (açılışta, graf kurulurken)
 //   - GetAsync: önbellekte olmayan çiftler ve en eski birkaç bin kayıt (yenileme günlere yayılır) ORS'ye sorulur
+//   - AskDirectAsync: önbelleğe yazmadan tek sorgu (adres / koordinat noktası ile yakın duraklar; PointAccessService)
 //   - Batches: soruların ORS'nin sorgu başına 3500 süre sınırına göre gruplanması
 // ============================================================
 // Kaynak: OpenRouteService (HeiGIT), OpenStreetMap yolları. Araç süresi trafiksiz yol süresidir (yol türü / hız sınırı).
@@ -101,6 +102,26 @@ namespace CreateMyRoute.Services
             foreach (var p in pairs)
                 if (cache.TryGetValue(Key(p.From, p.To), out var w))
                     result[p] = w;
+            return result;
+        }
+
+        // Önbelleğe yazmadan tek matrix sorgusu (sources × targets ≤ MaxRoutesPerRequest). Anahtar yoksa ya da cevap
+        // alınamazsa boş sözlük.
+        public async Task<Dictionary<(StationPoint From, StationPoint To), OrsTime>> AskDirectAsync(string profile,
+            List<StationPoint> sources, List<StationPoint> targets)
+        {
+            var result = new Dictionary<(StationPoint, StationPoint), OrsTime>();
+            if (!HasKey || sources.Count == 0 || targets.Count == 0)
+                return result;
+            var client = httpClientFactory.CreateClient(HttpClientName);
+            client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", configuration["OpenRouteService:ApiKey"]);
+            var answer = await SendAsync(client, profile, sources, targets);
+            if (answer == null)
+                return result;
+            var (durations, distances) = answer.Value;
+            for (int i = 0; i < sources.Count; i++)
+                for (int j = 0; j < targets.Count; j++)
+                    result[(sources[i], targets[j])] = new OrsTime(durations[i][j], distances[i][j], DateTime.Now);
             return result;
         }
 

@@ -21,14 +21,21 @@
         <form method="post" class="card card-body mb-4" autocomplete="off">
             <div class="mb-3">
                 <label asp-for="From" class="form-label">Nereden</label>
-                <input asp-for="From" class="form-control stop-input" list="stop-suggestions" placeholder="Durak, semt ya da yer: Kadıköy, Talatpaşa, Ayasofya" />
+                <div class="input-group">
+                    <input asp-for="From" class="form-control stop-input" list="stop-suggestions" placeholder="Durak, semt, yer, adres ya da koordinat: Kadıköy, Ayasofya, Moda Cad. 10 Kadıköy" />
+                    <button type="button" class="btn btn-outline-secondary my-location" data-target="From" title="Tarayıcının bulduğu konumu yaz">📍 Konumum</button>
+                </div>
                 <span asp-validation-for="From" class="text-danger small"></span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="To" class="form-label">Nereye</label>
-                <input asp-for="To" class="form-control stop-input" list="stop-suggestions" placeholder="Durak, semt ya da yer: Taksim, Bağdat Caddesi" />
+                <div class="input-group">
+                    <input asp-for="To" class="form-control stop-input" list="stop-suggestions" placeholder="Durak, semt, yer, adres ya da koordinat: Taksim, 41.03469, 29.05416" />
+                    <button type="button" class="btn btn-outline-secondary my-location" data-target="To" title="Tarayıcının bulduğu konumu yaz">📍 Konumum</button>
+                </div>
                 <span asp-validation-for="To" class="text-danger small"></span>
+                <div class="form-text">Adres ya da koordinat (Haritalar'dan kopyalanan "41.02570, 29.01352") yazarsan oradan durağa yürüme de süreye eklenir (adres OpenStreetMap Nominatim ile bulunur, yürüme süresi OpenRouteService'ten).</div>
             </div>
 
             <div class="mb-3">                         
@@ -95,6 +102,19 @@
 
 @section Scripts {
     <script>
+        // Konumum: tarayıcının bulduğu konumu kutuya koordinat olarak yaz (izin istenir)
+        for (const button of document.querySelectorAll('.my-location')) {
+            button.addEventListener('click', () => {
+                const input = document.getElementById(button.dataset.target);
+                if (!navigator.geolocation) { alert('Tarayıcın konum vermiyor; koordinatı elle yazabilirsin.'); return; }
+                button.disabled = true;
+                navigator.geolocation.getCurrentPosition(
+                    p => { input.value = `${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)}`; button.disabled = false; },
+                    e => { alert('Konum alınamadı: ' + e.message); button.disabled = false; },
+                    { enableHighAccuracy: true, timeout: 15000 });
+            });
+        }
+
         // Kutulara yazdıkça sunucudaki Trie'den öneri iste, listeyi doldur
         const suggestionList = document.getElementById('stop-suggestions');
         let suggestTimer;

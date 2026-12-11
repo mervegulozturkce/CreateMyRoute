@@ -2,10 +2,11 @@
 // Index.cshtml.cs — IndexModel: ana sayfa (arama formu)
 // İçindekiler:
 //   - OnGet: sayfayı açar, favorileri yükler
-//   - OnPostAsync: formu alır, yazılan yerleri durağa çevirir (StopIndex, gerekirse yapay zekâ), sonuç sayfasına gönderir
+//   - OnPostAsync: formu alır, yazılan yerleri durağa ya da noktaya çevirir (StopIndex, koordinat, adres araması,
+//     gerekirse yapay zekâ), sonuç sayfasına gönderir
 //   - OnPostDeleteFavorite: favori siler
 //   - OnGetSuggest: otomatik tamamlama önerileri (Trie)
-//   - AskAiAsync, NoteIfNotStop, NotFoundMessage: yardımcılar
+//   - ResolveAsync, AskAiAsync, NoteIfNotStop, NotFoundMessage: yardımcılar
 // ============================================================
 //Sayfanın arkasındaki C# sınıfı (PageModel)-düğmeye basınca ne olacağı
 //[BindProperty] etiketi "formdaki kutuya yazılanı bu değişkene koy" demektir
@@ -21,7 +22,8 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace CreateMyRoute.Pages
 {
-    public class IndexModel(StopIndex stops, Trie trie, FavoriteStore favorites, PlaceStore places, AiStopMatcher ai) : PageModel
+    public class IndexModel(StopIndex stops, Trie trie, FavoriteStore favorites, PlaceStore places, AiStopMatcher ai,
+                            PointAccessService pointAccess) : PageModel
     {
         [BindProperty]
         [Required(ErrorMessage = "Lütfen başlangıç durağını girin.")]
@@ -53,18 +55,9 @@ namespace CreateMyRoute.Pages
         {
             if (ModelState.IsValid)
             {
-                // Yazılanı durağa çevir: durak, gezi yeri ya da bölge adı olabilir (binary search)
                 var notes = new List<string>();
-                string? from = stops.Resolve(From);
-                string? to = stops.Resolve(To);
-                NoteIfNotStop(From, from, notes);
-                NoteIfNotStop(To, to, notes);
-
-                // Hiçbirinde yoksa en yakın durağı AI'a sor
-                if (from == null)
-                    from = await AskAiAsync(From, notes);
-                if (to == null)
-                    to = await AskAiAsync(To, notes);
+                string? from = await ResolveAsync(From, notes);
+                string? to = await ResolveAsync(To, notes);
 
                 if (from == null)
                     ModelState.AddModelError(nameof(From), NotFoundMessage(From));
@@ -95,6 +88,28 @@ namespace CreateMyRoute.Pages
 
         // Otomatik tamamlama: kutuya yazılan ön eke uyan durak adları (Trie)
         public JsonResult OnGetSuggest(string? q) => new(trie.StartsWith(q ?? "", 8));
+
+        // Yazılanı durağa ya da noktaya çevir: durak, gezi yeri ya da bölge adı (binary search); koordinat
+        // ("41.02570, 29.01352", Konumum düğmesi); adres (OpenStreetMap Nominatim); hiçbiri değilse en yakın
+        // durağı yapay zekâya sor. Nokta "41.02570, 29.01352 (adres)" yazısı olarak döner (sonuç sayfası yürümeyi ekler).
+        private async Task<string?> ResolveAsync(string input, List<string> notes)
+        {
+            string? stop = stops.Resolve(input);
+            if (stop != null)
+            {
+                NoteIfNotStop(input, stop, notes);
+                return stop;
+            }
+            if (MapPoint.Parse(input) is MapPoint point)
+                return point.Text;
+            if (await pointAccess.GeocodeAsync(input) is MapPoint found)
+            {
+                notes.Add($"\"{input.Trim()}\" adresi OpenStreetMap (Nominatim) adres aramasıyla bulundu: {found.Label ?? found.Coordinates}. " +
+                          "Adresten durağa yürüme süreye dahil; yanlış yer bulunduysa koordinat yazabilirsin (Haritalar'dan kopyalanır).");
+                return found.Text;
+            }
+            return await AskAiAsync(input, notes);
+        }
 
         private async Task<string?> AskAiAsync(string input, List<string> notes)
         {
