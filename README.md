@@ -82,7 +82,11 @@ Tarife günlerinde bilinen sınırlar:
 - Şehir Hatları'nın bayram duyuruları okunmaz; vapurda yalnızca "tam gün resmî tatil = pazar tarifesi" kuralı uygulanır.
 - İETT'nin GTFS verisindeki tarife günleri (calendar) 16 Mart – 31 Aralık 2026 için geçerli. İETT yenisini yayımlayınca program günlük indirmede alır; yayımlanmazsa açılışta uyarı yazılır ve eski günler kullanılır.
 
-Vapur tarifesinde bilinen sınırlar: gece seferleri (tarifedeki "GECELER" tabloları) rotalara alınmaz; iki iskeleli hatların tarifesinde yalnızca kalkış saatleri olduğu için yolculuk süresi okunamaz.
+Vapur tarifesinde bilinen sınırlar: gece seferleri (tarifedeki "GECELER" tabloları) rotalara alınmaz; iki iskeleli hatların tarifesinde yalnızca kalkış saatleri olduğu için yolculuk süresi okunamaz. Özel işletmelerin vapurları (Dentur Avrasya, Turyol; ör. Üsküdar–Beşiktaş) grafta yok: Dentur'un sitesinde saatler yalnızca bilet kutusunda tarayıcıda yükleniyor, aracı sitelerin saatleri birbirini tutmuyor. Sonuç sayfasında not olarak yazar.
+
+İstasyon içi aktarma: aynı istasyonda iki hattın İBB noktası 10 m'den uzaksa aralarındaki yaya yolu OpenRouteService'ten alınır ve aktarmaya eklenir (3 dk aktarma payını kapsar). ORS istasyonun içini bilmediği için yolu kuş uçuşunun 3 katından uzunsa (rayın etrafından dolaşmış; eşik bizim, resmî değil) süre kullanılmaz, ekranda "istasyon içi yürüme bilinmiyor" yazar (Ayrılık Çeşmesi, İkitelli Sanayi, Kirazlı, Yenibosna, Boğaziçi Ü.-Hisarüstü).
+
+Eşit süreli rotalar: Dijkstra aynı sürede önce daha az aktarmalı, sonra daha az yürümeli yolu seçer; kartlarda aynı dakikadaki rotalardan az aktarmalı / az yürümeli önce gelir. Bilinen sınır: trafik katsayısı binilen aracın süresini uzatır ama sonraki duraklardaki tarife geçiş saatini kaydırmaz; bu yüzden aynı otobüse aktarmayla ya da yürüyerek arkadan yetişen yol birkaç saniye önde görünebilir (ör. Üsküdar → Burhaniye'de 11C'ye bir önceki durak Horhor'dan binmek). Fark birkaç dakikanın altında kaldığı için düzeltilmedi.
 
 ## Klasör yapısı
 
@@ -96,7 +100,7 @@ Vapur tarifesinde bilinen sınırlar: gece seferleri (tarifedeki "GECELER" tablo
 | `Data/` | Başlangıç grafı (`duraklar.csv`, `baglantilar.csv`; açılışta resmî verilerle güncellenir), `yerler.csv`, `semtler.csv` |
 | `App_Data/` | İndirilen veriler ve OpenRouteService önbelleği (git'e gönderilmez) |
 | `tools/CreateMyRoute.DataGen/` | Başlangıç CSV'lerini üreten program |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 257 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 263 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -258,7 +262,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **257 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **263 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests
@@ -282,6 +286,8 @@ dotnet test CreateMyRoute.Tests
 | `ServiceDayTests.cs` | Diyanet tablosundan resmî tatiller (yarım gün arefe, 1,5 günlük Cumhuriyet Bayramı); gerçek İETT bayram duyurularından tarih → tarife (bayram dışındaki günler dahil, gün adı tutmayan satır alınmaz, Ocak günü sonraki yıl); duyuru yoksa haftanın günü; vapurda tatil = pazar; İETT calendar dosyasından hattın günleri; o gün seferi olmayan bağlantıların grafdan çıkarılması |
 | `WaitingTests.cs` | `LowerBound`; sonraki sefer, yön ayrımı (karşı yöne giden araç sayılmaz); ara durağa geliş seferin kendi süresiyle (sabah / akşam farklı); bilinmeyen hat, seferi kalmamış hat, gece yarısını geçen sefer (dünün tarifesi), yalnızca aralığı bilinen hat (Marmaray: ortası), Marmaray'ın istasyona göre ilk / son tren saati, gece dolmuş / minibüse binilmemesi, F4 / M11 saatleri, 3 dk aktarma payı, aynı hatta geri dönüşün yeni biniş sayılması, binilen seferin kendi yolculuk süresi, mesafeyle orantılı bölme; beklemenin Dijkstra'nın seçimini değiştirmesi; aktarmada yürüdükten sonra gelen ilk otobüs, aynı hatta devam edenin beklememesi; İETT seferlerinden ve vapur tarifesinden (gece yarısını geçen satır dahil) geçiş saatleri; Metro İstanbul sayfasından sefer sıklığı ve işletme saatleri (sitedeki farklı yazımlar, güne özel saatler, M5 gece metrosu, yaz / kış), trenlerin iki yönde açılıştan itibaren geçiş saatleri |
 | `FerryTimetableTests.cs` | Şehir Hatları tarife sayfasından iskele arası süre (ortanca, uğranmayan iskele, parantezli saat, gece seferleri alınmaz); tablo başlığından günler; bugün çalışmayan hatlar; vapur bağlantılarının grafa uygulanması (tarifede olmayan hattın kalması, istasyondan uzak iskelenin ayrı durak olması, eski hatların silinmesi) |
+| `StationWalkTests.cs` | İstasyon içi aktarma: aynı istasyonda ayrı yerdeki hat noktası çiftleri (iki yön, aynı yerdekiler sorulmaz); uzun peron yürüyüşü treni kaçırtır, kısası 3 dk aktarma payının içinde kalır, süresi bilinmeyen çiftte yürüme 0 |
+| `TieTests.cs` | Eşit süreli rotalarda aynı otobüse aktarmasız binen yol ve yakın durakta bekleyen yol seçilir |
 | `WalkingTests.cs` | Yakın durak çiftlerinin bulunması (ızgara hücre sınırında da); OpenRouteService sorgularının 3500 sınırına bölünmesi; eskimiş sürelerin en eskiden başlayarak yenilenmesi; 10 dk'yı aşan yürümenin eklenmemesi; gerçekçi olmayan OpenRouteService cevaplarının elenmesi; art arda iki yürümenin olmaması, yürü-bin-yürü'nün olması |
 
 **Testlerin yakaladığı hata:** Arama geçmişi bozuk bir metinle okunursa sonuç sayfası çöküyordu (`SearchHistory.FromJson`). Artık boş geçmişle devam ediyor.
