@@ -34,7 +34,8 @@
 - **Yazarken öneri:** "ka" yazınca Kadıköy, Kabataş, Karaköy... önerilir.
 - **Esnek arama:** Durak, gezi yeri ("Ayasofya") ya da semt adı ("Talatpaşa") yazılabilir; büyük/küçük harf ve Türkçe karakter farkı önemsizdir. Listede olmayan yer için yapay zekâ en yakın durağı önerir.
 - **Durakta bekleme:** Araca her binişte (yola çıkarken, aktarmada, yürüdükten sonra, aynı hatta ters yöne dönerken) durağa varış saatinden sonra o durağa gelen ilk aracın saatine kadar beklenir. Saati bilinen bir araca aktarmada gelen araç en az 3 dk sonra olmalı (tahmini aktarma payı). Aktarmada ekranda "X dk yürüme + Y dk bekleme = Z dk aktarma" yazar. Dijkstra en hızlı rotayı bu beklemelerle seçer; o saatten sonra seferi kalmayan hat kullanılmaz (ayrıntı: *Süreler nereden geliyor?*).
-- **Yola çıkış saati:** Normalde arama anıdır. Adrese `?At=2026-12-14T10:00` eklenirse o saate göre hesaplanır; o saatin trafiği bilinmediği için anlık trafik uygulanmaz (ekranda yazılı).
+- **Yola çıkış saati:** Normalde arama anıdır. Adrese `?At=2026-12-14T10:00` eklenirse o saate göre hesaplanır; canlı trafik yerine o gün türünün (hafta içi / cumartesi / pazar) o saatteki olağan trafiği uygulanır: İBB'nin son 28 günlük saatlik indeksinin o saatteki ortalaması (ekranda en sakin ve en yoğun günle birlikte yazılı).
+- **Süre aralığı:** Her rotada ortadaki tahminin yanında verideki en iyi ve en kötü durum yazar ("~44 dk (en iyi–en kötü: 42–45 dk)"). Parçaların veriden bilinen oynama payları toplanır: seçilen saatte karayolu adımlarında İBB'nin son 28 günde o gün türü ve saatte ölçtüğü en sakin / en yoğun trafik (adımın başladığı saate göre); raylı hatlarda trenin tam geçiş saati bilinmediği için 0 ile sefer aralığı arası bekleme (aktarma payı korunur; ilk trene kadar beklemek gibi aralıktan uzun bekleme sabit); Marmaray'da 8–15 dk bekleme. Otobüs / vapur tarifesi, yürüme ve minibüs / dolmuşun tahmini 10 dk beklemesi için veride aralık yok, sabit girer. Canlı trafikle (şimdi) aramada trafik payı yoktur, anlık ölçüm kullanılır. İETT seferlerinin saatler arası farkı ayrıca eklenmez: o fark da trafikten geldiği için iki kez sayılırdı.
 - **Gece kuralı:** Minibüs ve dolmuşun çalışma saatleri yayımlanmıyor; 23:00–06:00 arası bunlara binen rota önerilmez (kullanıcının kararı; 23:00'ten önce binilmişse yolculuk sürer).
 - **Gezi planı:** Güzergâha yakın müze, park vb. önerilir; seçilen yerlere en kısa sırayla uğranır. Yerlerdeki gezi süreleri resmî bir kaynaktan değil, elle yazılmış (`yerler.csv`, `ZiyaretDk`); ekranda "tahmini" notuyla gösterilir.
 - **Geri al / yinele:** Aramalar arasında tarayıcıdaki geri-ileri gibi gezinme.
@@ -46,8 +47,8 @@
 |---|---|---|
 | Metro, tramvay, füniküler, teleferik | Metro İstanbul'un hat sayfasındaki resmî sefer süresi ÷ istasyon arası sayısı | Etkilenmez |
 | Marmaray, M11 | Ulaştırma Bakanlığı'nın açıkladığı süreler (Marmaray Halkalı–Gebze 108 dk; M11 bölüm bölüm: Halkalı'dan Havalimanı 30, Göktürk 43, Kağıthane 54, Gayrettepe 57 dk), durak aralarına İBB konumlarından kuş uçuşu mesafeyle orantılı bölünür (konum yoksa eşit). TCDD'nin sefer sistemi giriş istediği için canlı okunamıyor; ekranda "canlı değil" notu var | Etkilenmez |
-| Otobüs, metrobüs | İETT'nin resmî sefer verisi (GTFS): binilen seferin kendi süresi (sabah / akşam farklı), duraklar arasına kuş uçuşu mesafeyle orantılı bölünür (resmî veride ara durak saati yok) | Süre × (1 + anlık indeks/100) ÷ (1 + son 24 saat ortalaması/100). İETT'nin süresi ortalama trafiği içeriyor; bu yüzden sadece ortalamadan sapma eklenir |
-| Minibüs, dolmuş | Resmî süre yok: İBB'nin resmî güzergâh ve duraklarında OpenRouteService'in trafiksiz araç süresi, en fazla 15 km/sa hızla (bkz. *Hız sınırları*). Ekranda "tahmini" notuyla | Süre × (1 + anlık indeks/100) (indeks, trafiksiz süreye göre yüzde kaç uzun sürdüğünü gösterir) |
+| Otobüs, metrobüs | İETT'nin resmî sefer verisi (GTFS): binilen seferin kendi süresi (sabah / akşam farklı), duraklar arasına kuş uçuşu mesafeyle orantılı bölünür (resmî veride ara durak saati yok) | Süre × (1 + indeks/100) ÷ (1 + son 28 günün ortalaması/100); indeks şimdi aranıyorsa canlı ölçüm, ileri saatte o gün türü ve saatin olağan değeri. İETT GTFS'teki sefer süresi gün boyu aynı (2.687 güzergâhın hepsinde 08:00 ve 18:00 seferi 12:00'dekiyle aynı süre), yani ortalama trafiği temsil ediyor; bu yüzden sadece ortalamadan sapma eklenir. 28 günlük geçmiş alınamazsa son 24 saatin ortalaması |
+| Minibüs, dolmuş | Resmî süre yok: İBB'nin resmî güzergâh ve duraklarında OpenRouteService'in trafiksiz araç süresi, en fazla 15 km/sa hızla (bkz. *Hız sınırları*). Ekranda "tahmini" notuyla | Süre × (1 + indeks/100) (indeks, trafiksiz süreye göre yüzde kaç uzun sürdüğünü gösterir; şimdi canlı, ileri saatte olağan değer) |
 | Vapur | Şehir Hatları'nın resmî sefer tarifesi: her iskele arası, o hattın seferlerindeki saat farklarının ortancası (iskelede bekleme dahil). Bugün tarifeye göre çalışmayan hat (ör. sadece hafta sonu olan) rotalarda kullanılmaz. Tarifede süresi yayımlanmayan hatlar (Kartal–Adalar) eski elle yazılmış süreyle kalır; ekranda "doğrulanmadı" notu var | Etkilenmez |
 | Yürüme | OpenRouteService yaya yolu mesafesi (OpenStreetMap) ÷ 4 km/sa, yukarı yuvarlanır; en fazla 10 dk | Etkilenmez |
 
@@ -94,7 +95,7 @@ Vapur tarifesinde bilinen sınırlar: gece seferleri (tarifedeki "GECELER" tablo
 | `Data/` | Başlangıç grafı (`duraklar.csv`, `baglantilar.csv`; açılışta resmî verilerle güncellenir), `yerler.csv`, `semtler.csv` |
 | `App_Data/` | İndirilen veriler ve OpenRouteService önbelleği (git'e gönderilmez) |
 | `tools/CreateMyRoute.DataGen/` | Başlangıç CSV'lerini üreten program |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 247 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 253 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -118,7 +119,7 @@ Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçind
 | [Metro İstanbul: Sefer Durumları](https://www.metro.istanbul) | Kapalı hat ve istasyonlar | Her aramada, 10 dk önbellek |
 | [Şehir Hatları: Duyurular](https://sehirhatlari.istanbul/tr/duyurular) | İptal edilen vapur hatları ve saatleri | Her aramada, 1 dk önbellek |
 | [İETT: Duyurular](https://iett.istanbul/announcement/Index) | Çalışmayan otobüs / metrobüs hatları, kapalı hat parçaları, uğranmayan duraklar | Her aramada, 1 dk önbellek; tüm liste bir kez, sonra sadece yeni duyurular indirilir |
-| [İBB Trafik İndeksi](https://data.ibb.gov.tr/dataset/trafik-indeks-degeri-web-servisi) | Canlı yoğunluk puanı | Her aramada, 5 dk önbellek |
+| [İBB Trafik İndeksi](https://data.ibb.gov.tr/dataset/trafik-indeks-degeri-web-servisi) | Canlı yoğunluk puanı; son 28 günün saatlik indeksi (olağan trafik, süre aralığı) | Canlı: her aramada, 5 dk önbellek. Saatlik geçmiş: günde bir istek, diskte `App_Data/trafik-profil.json` |
 
 Yürüme ve minibüs / dolmuş süreleri: © openrouteservice.org by HeiGIT, harita verisi © OpenStreetMap katkıcıları.
 
@@ -256,7 +257,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **247 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **253 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests
@@ -271,6 +272,7 @@ dotnet test CreateMyRoute.Tests
 | `GraphTests.cs` | Bağlantının iki yönlü eklenmesi, hat silme, durak kapatma (araç durmadan geçer, yürüme kalır), kapanışların asıl grafı bozmaması, trafikte otobüsün uzayıp rotanın raylıya geçmesi |
 | `RoutingTests.cs` | Elle kurulmuş küçük graflarda BFS, 0-1 BFS (yürüme aktarma sayılmaz), Dijkstra (aktarma cezası, `allow`, `cost`); `BestOrder`'ın bütün sıraları tek tek deneyen yöntemle aynı sonucu vermesi; gerçek veride rastgele yolculuklarda algoritmaların birbirini doğrulaması; `RoutePlanner` kartlarının geçerli ve birbirinden farklı olması |
 | `ServiceTests.cs` | Geri al / yinele ve JSON'a yazıp okuma; yazılan adı durağa çevirme; Metro İstanbul cevabından kapalı hat / istasyon okuma; Şehir Hatları duyurusunun bugüne ait olup olmadığı, hangi hatları kapattığı ve saatli iptalde hangi saatlerde kapalı olduğu; trafik indeksinden puan ve katsayı |
+| `RangeTests.cs` | Trafik geçmişinin gün türü + saate göre ortalama / en az / en çok olarak gruplanması; seçilen saatin olağan trafiği ve katsayıları; canlı ölçümün 28 günlük ortalamayla karşılaştırılması; rotanın en iyi / en kötü süresi (karayolu trafiği, raylı sefer aralığı, Marmaray aralığı; aralıktan uzun beklemenin sabit kalması) |
 | `IettStatusTests.cs` | Hattın sadece bir parçasını kapatma (diğer hatlar ve asıl graf bozulmaz); gerçek İETT duyuru metinlerinden (maraton, tören, yarış) kapanan metrobüs parçası, güzergâh dışı kalan duraklar, çalışmayan hatlar; duyurudaki yön ("Bakırköy yönünde" → sadece o yön kapanır, başlık cümlesinden taşınan yön, "gidiş yönünde" → iki yön); tarihlerin hat kodu sanılmaması; saat aralığı; bitişi duyurulmamış geçici değişikliğin sürmesi, dönüş duyurusuyla bitmesi; sitenin HTML'ini okuma |
 | `RailNetworkTests.cs` | Metro İstanbul hat sayfasından istasyonlar ve sefer süresi; İBB istasyon konumları (inşaattakiler alınmaz); aynı adlı uzak istasyonların ayrılması (Çarşı), yakınların birleşmesi (İkitelli Sanayi); Marmaray'ın açıklanmış süresinin durak aralarına mesafeyle (konum yoksa eşit) bölünmesi |
 | `BusNetworkTests.cs` | İETT dosyalarındaki bozuklukların düzeltilmesi (bozuk koordinat, iki kez kodlanmış Türkçe harf, büyük harfli ad); hat, durak dizisi ve ortalama sefer süresi; yolun iki yakasının tek durak olması, uzak aynı adlı durakların kodla ayrılması, yol boyunca zincirleme birleşmenin olmaması, aynı seferin art arda iki durağının ayrı kalması |

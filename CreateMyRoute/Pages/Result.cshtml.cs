@@ -50,8 +50,8 @@ namespace CreateMyRoute.Pages
         [BindProperty(SupportsGet = true)]
         public List<string> Places { get; set; } = new();
 
-        // İsteğe bağlı yola çıkış saati (adreste ?At=2026-12-14T10:00); yoksa şimdi. Seçilen saatin trafiği bilinmediği
-        // için o durumda anlık trafik uygulanmaz.
+        // İsteğe bağlı yola çıkış saati (adreste ?At=2026-12-14T10:00); yoksa şimdi. Seçilen saatte canlı trafik yerine
+        // o gün türünün o saatteki olağan trafiği (İBB, son 28 günün ortalaması) uygulanır.
         [BindProperty(SupportsGet = true)]
         public DateTime? At { get; set; }
 
@@ -77,8 +77,11 @@ namespace CreateMyRoute.Pages
         // İETT'nin bugün geçerli duyuruları (bitişi duyurulmamış geçici değişiklikler dahil): çalışmayan hatlar, hat parçaları ve uğranmayan duraklar rotalarda kullanılmaz
         public IettStatus Iett { get; private set; } = IettStatus.Unknown;
 
-        // İBB'nin canlı trafik indeksi: otobüs, minibüs ve dolmuş süreleri buna göre uzar
+        // İBB'nin trafik indeksi (canlı ya da seçilen saatin olağanı): otobüs, minibüs ve dolmuş süreleri buna göre uzar
         public TrafficStatus Traffic { get; private set; } = TrafficStatus.Unknown;
+
+        // İBB'nin son 28 günlük saatlik trafiği; alınamadıysa null
+        public TrafficProfile? TrafficProfile { get; private set; }
 
         // Tarifede süresi olmayan, eski (elle yazılmış) süresiyle bırakılan vapur hatları: ekranda "doğrulanmadı" notu
         public IReadOnlySet<string> FerryUnverified => ferryTimetable.Unverified;
@@ -103,6 +106,24 @@ namespace CreateMyRoute.Pages
         private DepartureBoard _departures = DepartureBoard.Empty;
 
         public int StartClock => DepartureBoard.ClockOf(DepartAt);
+
+        // Raylı hattın sefer aralığı (saniye); bilinmiyorsa null. Süre aralığında beklemenin en iyi / en kötü hâli için
+        public int? HeadwayOf(string line) => RailServices.TryGetValue(line, out var service) ? service.HeadwaySec : null;
+
+        // Karayolu adımının süresi için en iyi / en kötü katsayı: seçilen saatte, adımın başladığı saatte son 28 günün en sakin ve
+        // en yoğun gününün indeksi, uygulanan indekse oranlanır. Canlı trafikte ve profil yokken aralık yok (1, 1).
+        public (double Low, double High) RoadSpread(RouteResult route, int step)
+        {
+            if (!Traffic.Usual || Traffic.Index == null || TrafficProfile == null)
+                return (1, 1);
+            if (TrafficProfile.At(DepartAt.AddSeconds(route.StepStart(step) ?? 0)) is not HourTraffic hour)
+                return (1, 1);
+            double applied = 1 + Traffic.Index.Value / 100.0;
+            return (Math.Min(1, (1 + hour.Min / 100.0) / applied), Math.Max(1, (1 + hour.Max / 100.0) / applied));
+        }
+
+        // Rotanın en iyi ve en kötü durumdaki süresi (saniye)
+        public (int Best, int Worst) RangeOf(RouteResult route) => route.Range(step => RoadSpread(route, step), HeadwayOf);
 
         public async Task<IActionResult> OnGetAsync()
         {
@@ -188,13 +209,15 @@ namespace CreateMyRoute.Pages
             var ferry = ferryStatus.GetAsync();
             var iett = iettStatus.GetAsync();
             var traffic = trafficService.GetAsync();
+            var profile = trafficService.GetProfileAsync();
             var holidays = holidayService.GetAsync();
             Metro = await metro;
             Ferry = await ferry;
             Iett = await iett;
-            Traffic = At == null ? await traffic : TrafficStatus.Unknown;
             var holidayList = await holidays;
             DepartAt = At ?? DateTime.Now;
+            TrafficProfile = await profile;
+            Traffic = At == null ? (await traffic).Compared(TrafficProfile) : TrafficStatus.UsualAt(TrafficProfile, DepartAt);
             var today = DepartAt.Date;
             var yesterday = today.AddDays(-1);
             BusDay = ServiceCalendar.Bus(today, Iett.AnnouncedDays);
@@ -222,7 +245,7 @@ namespace CreateMyRoute.Pages
                  .WithClosures(Metro.ClosedLines.Concat(Ferry.ClosedLines).Concat(FerryNotToday).Concat(Iett.ClosedLines).ToList(), Metro.ClosedStops)
                  .WithLineClosures(Iett.ClosedSegments, Iett.SkippedStops)
                  .WithTraffic(vehicle => MinibusNetworkBuilder.Vehicles.Contains(vehicle) ? Traffic.FreeFlowFactor   // ORS: trafiksiz süre
-                                       : RouteResult.IsRoad(vehicle) ? Traffic.Factor                                // İETT tarifesi: ortalama trafik
+                                       : RouteResult.IsRoad(vehicle) ? Traffic.Factor                                // İETT tarifesi: ortalama trafik (gün boyu aynı)
                                        : 1);
 
         private SearchHistory LoadHistory() => SearchHistory.FromJson(HttpContext.Session.GetString(HistoryKey));

@@ -364,6 +364,7 @@ _ = app.Services.GetRequiredService<IettStatusService>().GetAsync();
 _ = app.Services.GetRequiredService<MetroStatusService>().GetAsync();
 _ = app.Services.GetRequiredService<FerryStatusService>().GetAsync();
 _ = app.Services.GetRequiredService<TrafficService>().GetAsync();
+_ = app.Services.GetRequiredService<TrafficService>().GetProfileAsync();
 _ = app.Services.GetRequiredService<HolidayService>().GetAsync();
 
 // Configure the HTTP request pipeline.

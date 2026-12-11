@@ -6,6 +6,7 @@
 //   - Schedule: her binişte durakta beklenen süre ve binilen seferin kendi süresi (sefer saatlerinden)
 //   - StepSeconds / StepStart: adımın süresi ve yola çıkıştan kaç saniye sonra başladığı
 //   - Boards: bir bağlantıda araca binilir mi
+//   - Range: en iyi ve en kötü durumdaki süre (trafiğin o saatteki en sakin / en yoğun günü, sefer aralığı, Marmaray bekleme aralığı)
 //   - GetLegs: rotayı hat hat parçalara böler
 //   - Signature: aynı rotayı iki kez göstermemek için imza
 // ============================================================
@@ -133,6 +134,37 @@ namespace CreateMyRoute.Models
             return true;
         }
 
+        // En iyi ve en kötü durumdaki toplam süre (saniye; Schedule'dan sonra). Ortadaki tahmin EstimatedSeconds; her parçanın
+        // veriden bilinen oynama payı ayrı ayrı en iyi / en kötü hâliyle toplanır (hepsi aynı anda en kötü olursa: üst sınır):
+        //   - karayolu adımı (otobüs, minibüs, dolmuş): süre × road(adım) katsayıları (trafiğin o saatteki en sakin / en yoğun günü)
+        //   - sefer aralığı bilinen raylı hatta bekleme (headway: hat → saniye): sefer saatleri aralıktan türetildiği için
+        //     trenin gerçek geçişi bilinmez; bekleme 0 ile aralık arası (aktarmada aktarma payı eklenir). İlk trene kadar
+        //     beklemek gibi aralıktan uzun bekleme sabittir.
+        //   - aralıklı bekleme (Marmaray 8–15 dk): aralığın ucu
+        //   - otobüs / vapur tarifesi, yürüme, bilinmeyen bekleme (minibüs 10 dk): sabit (veride aralık yok)
+        public (int Best, int Worst) Range(Func<int, (double Low, double High)> road, Func<string, int?> headway)
+        {
+            double best = 0, worst = 0;
+            bool rode = false;   // daha önce araca binildi mi (aktarma payı)
+            for (int i = 0; i < Steps.Count; i++)
+            {
+                var s = Steps[i];
+                int seconds = StepSeconds(i);
+                var (low, high) = IsRoad(s.Vehicle) ? road(i) : (1, 1);
+                best += seconds * low;
+                worst += seconds * high;
+
+                if (Boardings.TryGetValue(i, out var b))
+                {
+                    var (waitLow, waitHigh) = WaitRange(b, IsRail(s.Vehicle) ? headway(s.Line) : null, rode);
+                    best += waitLow;
+                    worst += waitHigh;
+                }
+                rode |= s.Line != "";
+            }
+            return ((int)Math.Round(best), (int)Math.Round(worst));
+        }
+
         // Art arda aynı hatla gidilen adımları tek parçada birleştirir (ekranda göstermek için)
         public List<RouteLeg> GetLegs()
         {
@@ -165,6 +197,17 @@ namespace CreateMyRoute.Models
                 }
             }
             return legs;
+        }
+
+        // Bir binişte beklemenin en iyi / en kötü hâli (Range'in kuralları)
+        private static (int Low, int High) WaitRange(Boarding b, int? headwaySec, bool transfer)
+        {
+            if (b.Kind == BoardingKind.Range)
+                return (b.MinSec, b.MaxSec);
+            int margin = transfer ? Boarding.TransferMarginSec : 0;
+            if (b.Kind == BoardingKind.Timed && headwaySec is int h and > 0 && b.WaitSec <= margin + h)
+                return (margin, margin + h);
+            return (b.WaitSec, b.WaitSec);
         }
     }
 }
