@@ -15,6 +15,33 @@ namespace CreateMyRoute.Tests
 {
     public class BusNetworkTests
     {
+        // Okunmuş veri diske yazılıp okununca aynı kalır (tarife günleri dahil: IReadOnlySet JSON'dan kendiliğinden okunmuyordu)
+        [Fact]
+        public void ParsedGtfs_RoundTripsThroughJson()
+        {
+            var weekday = new HashSet<ServiceDay> { ServiceDay.Weekday };
+            var data = new GtfsData(
+                new Dictionary<string, GtfsStop> { ["1"] = new("1", "100", "Kadıköy", 40.99, 29.02), ["2"] = new("2", "200", "Moda", null, null) },
+                new List<GtfsRoute> { new("R", "14Y", "Otobüs", new List<string> { "1", "2" }, 600, 2, weekday,
+                                          new List<GtfsTrip> { new(7 * 3600, 540, weekday), new(25 * 3600, 480, null) }) },
+                new DateTime(2026, 12, 11), new DateTime(2026, 12, 31));
+            var options = new System.Text.Json.JsonSerializerOptions { Converters = { new DaysConverter() } };
+
+            var back = System.Text.Json.JsonSerializer.Deserialize<ParsedGtfs>(
+                System.Text.Json.JsonSerializer.Serialize(new ParsedGtfs(1, new DateTime(2026, 12, 11, 0, 0, 0, DateTimeKind.Utc), data), options), options)!;
+
+            var route = back.Data.Routes.Single();
+            Assert.Equal(new DateTime(2026, 12, 11, 0, 0, 0, DateTimeKind.Utc), back.Source);
+            Assert.Equal(new[] { "1", "2" }, route.StopIds);
+            Assert.True(route.RunsOn(ServiceDay.Weekday));
+            Assert.False(route.RunsOn(ServiceDay.Sunday));
+            Assert.Equal((25 * 3600, 480), (route.Schedule![1].Start, route.Schedule[1].Seconds));
+            Assert.Null(route.Schedule[1].Days);
+            Assert.Null(back.Data.Stops["2"].Lat);
+            Assert.Equal("Kadıköy", back.Data.Stops["1"].Name);
+            Assert.Equal(new DateTime(2026, 12, 31), back.Data.ValidUntil);
+        }
+
         [Theory]
         [InlineData("410.191.700.005.564", 41.01917)]          // Excel'de bozulmuş
         [InlineData("41.010.675.000.555", 41.01068)]

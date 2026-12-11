@@ -111,7 +111,7 @@ namespace CreateMyRoute.Tests
 
     public class IettStatusTests
     {
-        private static IettStatusService Service(Graph g) => new(null!, g, NullLogger<IettStatusService>.Instance);
+        private static IettStatusService Service(Graph g) => new(null!, g, null!, NullLogger<IettStatusService>.Instance);
 
         // Gerçek duyuru (30 Ekim 2026, İstanbul Maratonu) — metrobüs hattımız 34'ün bir parçası kapanır
         private const string Marathon =

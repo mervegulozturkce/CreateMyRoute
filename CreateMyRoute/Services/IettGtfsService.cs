@@ -4,6 +4,7 @@
 //   - GtfsStop, GtfsRoute, GtfsData: duraklar ve hatlar (her hat yönü / çeşidi ayrı)
 //   - LoadAsync: dosyaları günde bir indirir, diskte saklar; indirilemezse son indirilen kullanılır
 //   - Parse: duraklar, hatlar, seferler ve sefer saatlerinden hat başına durak dizisi, ortalama sefer süresi ve tarife günleri
+//   - ReadParsed, SaveParsed: okunmuş veri diskte (okunmus.json); dosyalar değişmedikçe 6 milyon satır yeniden okunmaz
 //   - ReadCalendar: calendar.csv'den sefer grubunun günleri (hafta içi / cumartesi / pazar) ve tarifenin geçerlilik bitişi
 //   - Coordinate, FixMojibake, TitleCase, VehicleOf: verideki bozuklukları düzelten yardımcılar
 // ============================================================
@@ -51,6 +52,18 @@ namespace CreateMyRoute.Services
     // ValidUntil: tarifenin geçerlilik bitişi (calendar.csv end_date); bu tarihten sonra gün bilgisi eskimiş olur
     public record GtfsData(Dictionary<string, GtfsStop> Stops, List<GtfsRoute> Routes, DateTime DownloadedAt, DateTime? ValidUntil = null);
 
+    // Diskteki okunmuş veri: okuma kodunun sürümü, kaynak dosyaların en son değişme zamanı (UTC), veri
+    internal record ParsedGtfs(int Version, DateTime Source, GtfsData Data);
+
+    internal sealed class DaysConverter : System.Text.Json.Serialization.JsonConverter<IReadOnlySet<ServiceDay>>
+    {
+        public override IReadOnlySet<ServiceDay>? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            JsonSerializer.Deserialize<HashSet<ServiceDay>>(ref reader, options);
+
+        public override void Write(Utf8JsonWriter writer, IReadOnlySet<ServiceDay> value, JsonSerializerOptions options) =>
+            JsonSerializer.Serialize(writer, value.ToArray(), options);
+    }
+
     public class IettGtfsService(IHttpClientFactory httpClientFactory, IWebHostEnvironment env, ILogger<IettGtfsService> logger)
     {
         public const string HttpClientName = "IettGtfs";
@@ -81,7 +94,16 @@ namespace CreateMyRoute.Services
         // İETT tarifesinin geçerlilik bitişi (calendar.csv)
         public DateTime? ValidUntil { get; set; }
 
+        // Okunmuş verinin sürümü: Parse'ın sonucunu değiştiren bir düzeltme yapılınca bir artırılır, yoksa diskteki eski
+        // okuma kullanılmaya devam eder (dosyalar değişmediği sürece)
+        private const int ParsedVersion = 1;
+
+        // IReadOnlySet JSON'dan kendiliğinden okunamıyor: HashSet olarak okunur
+        private static readonly JsonSerializerOptions ParsedJson = new() { Converters = { new DaysConverter() } };
+
         private string CacheFolder => Path.Combine(env.ContentRootPath, "App_Data", "gtfs");
+
+        private string ParsedFile => Path.Combine(CacheFolder, "okunmus.json");
 
         // Güncel veri; indirilemezse diskteki son veri; o da yoksa null
         public async Task<GtfsData?> LoadAsync()
@@ -111,12 +133,49 @@ namespace CreateMyRoute.Services
 
             try
             {
-                return await Task.Run(() => Parse(CacheFolder, stamp!.Value));
+                // Dosyalar son okunduğundan beri değişmediyse okunmuş veri diskten (~1 sn; dosyaları okumak ~6 sn)
+                var source = Files.Max(f => File.GetLastWriteTimeUtc(Path.Combine(CacheFolder, f)));
+                if (ReadParsed(source) is GtfsData parsed)
+                    return parsed with { DownloadedAt = stamp!.Value };
+                var data = await Task.Run(() => Parse(CacheFolder, stamp!.Value));
+                SaveParsed(source, data);
+                return data;
             }
             catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or KeyNotFoundException or FormatException)
             {
                 logger.LogWarning("İETT GTFS dosyaları okunamadı (biçim değişmiş olabilir): {Reason}", e.Message);
                 return null;
+            }
+        }
+
+        // Diskteki okunmuş veri; sürümü ya da kaynak dosyaların tarihi tutmuyorsa, okunamıyorsa null
+        private GtfsData? ReadParsed(DateTime source)
+        {
+            try
+            {
+                if (!File.Exists(ParsedFile))
+                    return null;
+                using var stream = File.OpenRead(ParsedFile);
+                var parsed = JsonSerializer.Deserialize<ParsedGtfs>(stream, ParsedJson);
+                return parsed != null && parsed.Version == ParsedVersion && parsed.Source == source ? parsed.Data : null;
+            }
+            catch (Exception e) when (e is IOException or JsonException or NotSupportedException or UnauthorizedAccessException)
+            {
+                logger.LogWarning("Okunmuş İETT verisi diskten alınamadı, dosyalar yeniden okunacak: {Reason}", e.Message);
+                return null;
+            }
+        }
+
+        private void SaveParsed(DateTime source, GtfsData data)
+        {
+            try
+            {
+                using var stream = File.Create(ParsedFile);
+                JsonSerializer.Serialize(stream, new ParsedGtfs(ParsedVersion, source, data), ParsedJson);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning("Okunmuş İETT verisi diske yazılamadı: {Reason}", e.Message);
             }
         }
 

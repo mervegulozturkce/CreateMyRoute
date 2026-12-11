@@ -187,6 +187,10 @@ builder.Services.AddSingleton(sp =>
         log.LogInformation("{Vehicle}: {Fixed} bağlantı {Max} km/sa'ten hızlıydı; süresi {Average:0.0} km/sa ile verildi, ekranda tahmini",
             fix.Vehicle, fix.Fixed, fix.LimitKmh, fix.AverageKmh);
     sp.GetRequiredService<StopLocations>().All = locations;
+    // Her bağlantının bütün tarife günlerindeki en kısa sefer süresi: A* tahmini her aramada tarifeye sormasın
+    var tables = iettGtfs.Departures.Values.Concat(ferryTimetable.Departures.Values).Concat(metroLines.Departures.Values).ToList();
+    foreach (var c in graph.Stops.SelectMany(graph.GetNeighbors))
+        c.MinRideSec = tables.Select(t => t.MinRide(c.Line, c.From, c.To)).Where(r => r > 0).DefaultIfEmpty(0).Min();
     var bound = LowerBound.Build(graph, locations);
     log.LogInformation("A*: {Located}/{Stops} durağın konumu biliniyor; en yüksek hız {Speed:0} km/sa ({Line} {From} → {To})",
         locations.Count, graph.Stops.Count(), bound.MaxMetersPerSecond * 3.6, bound.Fastest?.Line, bound.Fastest?.From, bound.Fastest?.To);
@@ -354,8 +358,13 @@ Console.WriteLine(app.Services.GetRequiredService<AiStopMatcher>().IsEnabled
     ? "Yapay zekâ ile durak eşleştirme açık"
     : "Yapay zekâ kapalı (User Secrets'ta Gemini:ApiKey1 yok), sadece kendi listemiz kullanılıyor");
 
-// İETT'nin bütün duyuruları (300+) ilk seferde okunur; ilk arama beklemesin diye site açılırken arka planda başlatılır
+// Canlı veriler (İETT duyuruları, Metro İstanbul / Şehir Hatları durumu, trafik, tatiller) ilk arama beklemesin diye
+// site açılırken arka planda okunmaya başlar
 _ = app.Services.GetRequiredService<IettStatusService>().GetAsync();
+_ = app.Services.GetRequiredService<MetroStatusService>().GetAsync();
+_ = app.Services.GetRequiredService<FerryStatusService>().GetAsync();
+_ = app.Services.GetRequiredService<TrafficService>().GetAsync();
+_ = app.Services.GetRequiredService<HolidayService>().GetAsync();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

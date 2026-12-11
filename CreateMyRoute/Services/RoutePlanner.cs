@@ -47,8 +47,9 @@ namespace CreateMyRoute.Services
             // Sefer saati bilinen hatta süre binilen seferin kendisinden gelir: tahmin en kısa seferle kurulur.
             var at = locations?.All;
             Func<Connection, int> cheapFerry = c => c.Vehicle == "Vapur" ? c.DurationSec / 4 : c.DurationSec;
+            // En kısa sefer süresi açılışta bulunmuşsa (MinRideSec) o, yoksa tarifeden sorulur
             Func<Connection, int>? shortest = departures == null ? null
-                : c => Math.Min(c.DurationSec, c.SecondsFor(departures.MinRide(c)));
+                : c => Math.Min(c.DurationSec, c.SecondsFor(c.MinRideSec >= 0 ? c.MinRideSec : departures.MinRide(c)));
             var bound = at is { Count: > 0 } ? LowerBound.Build(g, at, shortest) : null;
             var ferryBound = at is { Count: > 0 } ? LowerBound.Build(g, at, cheapFerry) : null;
 

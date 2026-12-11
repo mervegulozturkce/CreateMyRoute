@@ -167,7 +167,8 @@ namespace CreateMyRoute.DataStructures
                         Line = c.Line,
                         DurationSec = (int)Math.Round(c.DurationSec * f),
                         Estimated = c.Estimated,
-                        TrafficFactor = c.TrafficFactor * f
+                        TrafficFactor = c.TrafficFactor * f,
+                        MinRideSec = c.MinRideSec
                     }
                     : c).ToList();
             copy.ConnectionCount = ConnectionCount;

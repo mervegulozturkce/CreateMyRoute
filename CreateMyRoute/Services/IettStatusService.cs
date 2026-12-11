@@ -5,6 +5,7 @@
 //   - FetchAsync, ReadList, ReadDetail: duyuru listesini ve sayfalarını okur (okunan duyuru bir daha indirilmez)
 //   - Evaluate, Listed: bugün geçerli duyurular (tarihli ya da bitişi duyurulmamış geçici); sadece İETT'nin listesindekiler
 //   - ReadPageAsync, Limited: liste sayfası okuma, aynı anda indirme sınırı
+//   - LoadCache, SaveCache: okunmuş duyurular diskte (App_Data/iett-duyurular.json): açılışta 300+ sayfa yeniden indirilmez
 //   - IsOngoing, Ends, LineCodes: geçici değişiklik ve onu bitiren "eski güzergâhına dönmüştür" duyuruları
 //   - Analyze: duyurudan kapanacak hatları, hat parçalarını ve uğranmayacak durakları çıkarır ("X yönünde" ise sadece o yön)
 //   - AnnouncedDays: bayram duyurularındaki "20 Mart Cuma | Cumartesi Tarifesi" satırları (tarih → tarife günü)
@@ -24,6 +25,7 @@
 //   - Duyurudaki hat kodu veya durak adı bizim grafımızda yoksa o kısım uygulanamaz (ekranda belirtilir).
 using System.Globalization;
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using CreateMyRoute.DataStructures;
 
@@ -61,7 +63,7 @@ namespace CreateMyRoute.Services
         List<(string Line, string Stop, string? Toward)> Stops,
         List<string> Applied);
 
-    public class IettStatusService(IHttpClientFactory httpClientFactory, Graph graph, ILogger<IettStatusService> logger)
+    public class IettStatusService(IHttpClientFactory httpClientFactory, Graph graph, IWebHostEnvironment env, ILogger<IettStatusService> logger)
     {
         public const string HttpClientName = "Iett";
 
@@ -146,6 +148,7 @@ namespace CreateMyRoute.Services
 
         private readonly SemaphoreSlim _lock = new(1, 1);
         private IettStatus _cached = IettStatus.Unknown;
+        private bool _cacheLoaded;
 
         // Okunmuş duyurular (numara → duyuru); duyuru metni değişmediği için bir kez indirilir
         private readonly Dictionary<int, Announcement> _announcements = new();
@@ -302,6 +305,11 @@ namespace CreateMyRoute.Services
         {
             try
             {
+                if (!_cacheLoaded)
+                {
+                    LoadCache();   // önceki açılışlarda okunmuş duyurular: sadece yeniler indirilir
+                    _cacheLoaded = true;
+                }
                 var client = httpClientFactory.CreateClient(HttpClientName);
                 using var gate = new SemaphoreSlim(ParallelDownloads);
 
@@ -348,6 +356,8 @@ namespace CreateMyRoute.Services
                 foreach (var a in downloads)
                     if (a != null)
                         _announcements[a.Id] = a;
+                if (downloads.Any(a => a != null))
+                    SaveCache();
 
                 return Evaluate(Listed(), DateTime.Now);
             }
@@ -358,6 +368,38 @@ namespace CreateMyRoute.Services
                 return _announcements.Count > 0
                     ? Evaluate(Listed(), DateTime.Now)
                     : IettStatus.Unknown with { CheckedAt = DateTime.Now };
+            }
+        }
+
+        private string CacheFile => Path.Combine(env.ContentRootPath, "App_Data", "iett-duyurular.json");
+
+        // Okunmuş duyurular diskten. Duyuru metni yayımlandıktan sonra değişmediği için yeniden indirilmez (eskiden her
+        // açılışta 300+ sayfa indiriliyordu, ilk arama ~5 sn bekliyordu). Dosya bozuksa yok sayılır, liste baştan okunur.
+        private void LoadCache()
+        {
+            try
+            {
+                if (!File.Exists(CacheFile))
+                    return;
+                foreach (var a in JsonSerializer.Deserialize<List<Announcement>>(File.ReadAllText(CacheFile)) ?? new List<Announcement>())
+                    _announcements[a.Id] = a;
+            }
+            catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+            {
+                logger.LogWarning("Kaydedilmiş İETT duyuruları okunamadı, baştan indirilecek: {Reason}", e.Message);
+            }
+        }
+
+        private void SaveCache()
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(CacheFile)!);
+                File.WriteAllText(CacheFile, JsonSerializer.Serialize(_announcements.Values.OrderBy(a => a.Id).ToList()));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning("İETT duyuruları diske yazılamadı: {Reason}", e.Message);
             }
         }
 

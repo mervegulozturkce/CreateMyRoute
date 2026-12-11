@@ -3,6 +3,7 @@
 // İçindekiler:
 //   - From, To, Vehicle (araç türü), Line (hat), DurationSec (süre, saniye), Estimated (süre tahmini mi)
 //   - TrafficFactor: anlık trafik katsayısı (Graph.WithTraffic); seferin kendi süresine de uygulanır
+//   - MinRideSec: bütün tarife günlerinde bu bağlantıdaki en kısa sefer süresi (A* tahmini; açılışta bir kez)
 //   - SecondsFor: binilen seferin süresinden bu bağlantının süresi
 //   - Seconds / Minutes: dakika ↔ saniye çevirme
 // ============================================================
@@ -24,6 +25,9 @@ namespace CreateMyRoute.Models
         public bool Estimated { get; set; }
         // DurationSec'e uygulanmış anlık trafik katsayısı (1: trafik yok / bilinmiyor)
         public double TrafficFactor { get; set; } = 1;
+        // Bütün tarife günlerinin seferlerinde bu bağlantının en kısa süresi (0: seferi bilinmiyor, -1: hesaplanmadı).
+        // A* tahmini her aramada bütün bağlantılara bakar; tarifeden aramak yerine açılışta bir kez bulunur (Program.cs)
+        public int MinRideSec { get; set; } = -1;
 
         // Seferin bu bağlantıdaki tarife süresi biliniyorsa (ride > 0) onun trafikle çarpımı, yoksa ortalama süre.
         // Süresi konumla tutmadığı için tahminle verilmiş bağlantıda (Estimated) seferin süresi kullanılmaz.

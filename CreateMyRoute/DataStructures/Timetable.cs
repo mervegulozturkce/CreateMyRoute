@@ -4,6 +4,7 @@
 //   - Add: bir aracın (hat, durak → sonraki durak) bağlantısına girdiği saat ve o seferin bağlantıdaki süresi
 //   - Next: verilen saatten sonra o bağlantıdan geçen ilk araç (ikili arama, O(log n))
 //   - Times / Rides: bağlantının sıralı geçiş saatleri ve aynı sıradaki sefer süreleri
+//   - MinRide: bağlantının en kısa sefer süresi (A* tahmini)
 //   - HasLine: bu hattın saatleri biliniyor mu
 // ============================================================
 // Saatler seferin tarife gününün gece yarısından itibaren saniye. Gece yarısını geçen seferlerde 86400'den büyük
@@ -22,6 +23,7 @@ namespace CreateMyRoute.DataStructures
         private readonly Dictionary<(string Line, string From, string To), List<long>> _raw = new();
         private readonly Dictionary<(string Line, string From, string To), List<int>> _times = new();
         private readonly Dictionary<(string Line, string From, string To), List<int>> _rides = new();
+        private readonly Dictionary<(string Line, string From, string To), int> _minRide = new();
         // Bağlantının kendi saati yoksa (ör. hattın dönüş yönü bu iki durağı başka sırayla geçiyor) hattın o duraktan
         // bütün geçişleri kullanılır
         private readonly Dictionary<(string Line, string Stop), List<int>> _byStop = new();
@@ -76,6 +78,15 @@ namespace CreateMyRoute.DataStructures
             return _rides.GetValueOrDefault((line, from, to));
         }
 
+        // Bağlantının seferlerindeki en kısa süre (saniye); bilinmiyorsa 0
+        public int MinRide(string line, string from, string to)
+        {
+            if (!_lines.Contains(line))
+                return 0;
+            Sort();
+            return _minRide.GetValueOrDefault((line, from, to));
+        }
+
         // Bağlantının ya da durağın saati var mı (yoksa bekleme bilinmez)
         public bool Knows(string line, string from, string to) =>
             _raw.ContainsKey((line, from, to)) || _byStop.ContainsKey((line, from));
@@ -101,6 +112,7 @@ namespace CreateMyRoute.DataStructures
                     raw.Sort();
                     _times[key] = raw.Select(x => (int)(x >> 24)).ToList();
                     _rides[key] = raw.Select(x => (int)(x & ((1 << 24) - 1))).ToList();
+                    _minRide[key] = _rides[key].Where(r => r > 0).DefaultIfEmpty(0).Min();
                 }
                 foreach (var list in _byStop.Values)
                     list.Sort();
