@@ -3,6 +3,7 @@
 // İçindekiler:
 //   - Profiller: Walking (yaya yolları: aktarma yürüyüşü), Driving (araç: minibüs / dolmuş, resmî süresi yok)
 //   - OrsTime: iki nokta arası süre ve mesafe (ORS'nin cevabı), sorulduğu tarih
+//   - Preload: önbelleği arka planda okumaya başlar (açılışta, graf kurulurken)
 //   - GetAsync: önbellekte olmayan çiftler ve en eski birkaç bin kayıt (yenileme günlere yayılır) ORS'ye sorulur
 //   - Batches: soruların ORS'nin sorgu başına 3500 süre sınırına göre gruplanması
 // ============================================================
@@ -67,12 +68,18 @@ namespace CreateMyRoute.Services
 
         public bool HasKey => !string.IsNullOrWhiteSpace(configuration["OpenRouteService:ApiKey"]);
 
+        // Arka planda okunmaya başlanmış önbellekler (Preload): GetAsync okumayı beklemek yerine bunu alır
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task<Dictionary<string, OrsTime>>> _preloaded = new();
+
+        // Önbelleği arka planda okumaya başlar (açılışta graf kurulurken; yürüme önbelleği büyük)
+        public void Preload(string profile) => _preloaded.GetOrAdd(profile, p => Task.Run(() => LoadCache(p)));
+
         // pairs: (başlangıç, varış) konumları. Dönen sözlükte önbellekte / ORS'de cevabı olan her çift var;
         // kota biter ya da servis cevap vermezse eksik çiftler eksik kalır (bir sonraki açılışta sorulur).
         public async Task<Dictionary<(StationPoint From, StationPoint To), OrsTime>> GetAsync(string profile,
             IReadOnlyCollection<(StationPoint From, StationPoint To)> pairs)
         {
-            var cache = LoadCache(profile);
+            var cache = _preloaded.TryRemove(profile, out var loading) ? await loading : LoadCache(profile);
             var missing = ToAsk(pairs, cache, DateTime.Now);
 
             if (missing.Count > 0 && !HasKey)

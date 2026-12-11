@@ -3,7 +3,7 @@
 // İçindekiler:
 //   - BusUpdate: eklenen hat / durak sayısı, otobüs ortalaması, bağlantısı kalmayan eski duraklar, durak konumları,
 //     tarife gününe göre çalışmayan bağlantılar, bağlantılardan geçiş saatleri (durakta bekleme)
-//   - AddPasses: seferlerin bir bağlantıya giriş saatleri (GtfsTrip.PassAt)
+//   - AddPasses: seferlerin bağlantılara giriş saatleri (GtfsTrip.PassAt), bir tarife gününün tablosuna
 //   - Apply: eski (elle yazılmış) otobüs / metrobüs hatları silinir, İETT'ninkiler eklenir; sefer süresi
 //     duraklar arasına mesafeyle orantılı bölünür (DistanceShare, Gaps)
 //   - Places: aynı adlı duraklar birbirine yakınsa tek durak (yolun iki yakası, aynı meydan)
@@ -53,6 +53,7 @@ namespace CreateMyRoute.Services
             // null: günü bilinmeyen bir çeşit de geçiyor, her gün çalışıyor sayılır.
             var linkDays = new Dictionary<(string, string, string), HashSet<ServiceDay>?>();
             var departures = Enum.GetValues<ServiceDay>().ToDictionary(day => day, _ => new Timetable());
+            var links = new List<PassLink>();   // geçiş saatleri sonra, tarife günleri paralel doldurulur
             int lines = 0;
             foreach (var route in data.Routes.OrderByDescending(r => r.Trips))
             {
@@ -69,7 +70,7 @@ namespace CreateMyRoute.Services
                     if (stops[i] == stops[i + 1])
                         continue;
                     AddDays(linkDays, (route.Line, stops[i], stops[i + 1]), route.Days);
-                    AddPasses(departures, route, stops[i], stops[i + 1], share[at[i].K], share[at[i + 1].K]);
+                    links.Add(new PassLink(route, stops[i], stops[i + 1], share[at[i].K], share[at[i + 1].K]));
                     if (added.Add((stops[i], stops[i + 1], route.Line)) && added.Add((stops[i + 1], stops[i], route.Line)))
                     {
                         foreach (var stop in new[] { stops[i], stops[i + 1] })
@@ -86,6 +87,9 @@ namespace CreateMyRoute.Services
                 if (any)
                     lines++;
             }
+
+            // Her tarife gününün tablosu ayrı: günler paralel doldurulur (her tabloya ekleme sırası sırayla doldurmakla aynı)
+            Parallel.ForEach(departures, d => AddPasses(d.Value, d.Key, links));
 
             // Bütün otobüs hatlarının durak arası ortalaması (durak arası sayısıyla ağırlıklı)
             var bus = data.Routes.Where(r => r.Vehicle == "Otobüs").ToList();
@@ -105,17 +109,26 @@ namespace CreateMyRoute.Services
 
         // Hattın bütün seferlerinin bu bağlantıya giriş saatleri ve bağlantıdaki süreleri (fromShare / toShare: iki durağa
         // kadarki pay), seferin tarife günlerinin tablolarına. Süre seferin kendisinden: sabah ve akşam seferi farklı.
-        private static void AddPasses(Dictionary<ServiceDay, Timetable> departures, GtfsRoute route, string from, string to,
-                                      double fromShare, double toShare)
+        // Bir tarife gününün (day) tablosuna, o gün çalışan seferler; bağlantının geçişleri tabloya toplu eklenir
+        private static void AddPasses(Timetable table, ServiceDay day, List<PassLink> links)
         {
-            foreach (var trip in route.Schedule ?? Enumerable.Empty<GtfsTrip>())
+            var passes = new List<(int, int)>();
+            foreach (var link in links)
             {
-                int pass = trip.PassAt(fromShare);
-                int ride = trip.PassAt(toShare) - pass;
-                foreach (var day in (IEnumerable<ServiceDay>?)trip.Days ?? departures.Keys)
-                    departures[day].Add(route.Line, from, to, pass, ride);
+                passes.Clear();
+                foreach (var trip in link.Route.Schedule ?? Enumerable.Empty<GtfsTrip>())
+                {
+                    if (trip.Days != null && !trip.Days.Contains(day))
+                        continue;
+                    int pass = trip.PassAt(link.FromShare);
+                    passes.Add((pass, trip.PassAt(link.ToShare) - pass));
+                }
+                table.AddRange(link.Route.Line, link.From, link.To, passes);
             }
         }
+
+        // Geçiş saatleri yazılacak bağlantı: hat çeşidi, iki durak ve iki durağa kadarki pay
+        private sealed record PassLink(GtfsRoute Route, string From, string To, double FromShare, double ToShare);
 
         // Ardışık İETT durakları arası kuş uçuşu mesafe; durak ya da konumu yoksa null (DistanceShare eşit böler)
         private static List<double?> Gaps(List<string> stopIds, Dictionary<string, GtfsStop> stops)

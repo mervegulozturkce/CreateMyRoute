@@ -304,12 +304,18 @@ Her ölçüm önce ısınma için çalıştırılır, kısa işlemler en az 50 m
 
 | Ölçüm | Süre |
 |---|---|
-| Açılış (çalıştırmadan "Now listening" yazısına; veriler diskte, canlı veriler arka planda) | ~10,5 sn (2 ölçüm: 10,1 / 10,8 sn) |
+| Açılış (çalıştırmadan "Now listening" yazısına; veriler diskte, canlı veriler arka planda) | ~5,9 sn (6 ölçüm: 5,4–7,6 sn; hızlandırmadan önce ~10,5 sn) |
 | Arama, sayfanın tamamı (sefer saatleri, bekleme, trafik, A*, 8 strateji + alternatifler; `?At=…T10:00`): Kadıköy → Beşiktaş | 1,0 sn (açılıştan sonraki ilk arama 2,3 sn) |
 | Taksim → Bakırköy | 0,6–0,8 sn |
 | Pendik → Sarıyer (uzun yolculuk, en yavaş örnek) | 3,7–3,8 sn |
 
-Açılışı kısaltan diskteki önbellekler (`App_Data`, git'e gönderilmez):
+Açılışta grafın kurulması adım adım log'a yazılır (`Graf ... ms'de kuruldu: CSV ..., raylı indirme ..., İETT uygulama ...`; `StartupTimer`). Açılışı kısaltan işler:
+
+- **Birlikte okuma:** Birbirini beklemeyen okumalar (raylı hatlar ve istasyonlar internetten, iskeleler, vapur tarifesi, tatiller, İETT, minibüs, OpenRouteService önbellekleri) en başta birlikte başlar; graf yine aynı sırayla kurulur, sonuç sırayla okumakla aynı.
+- **İETT geçiş saatleri:** Önce bağlantılar çıkarılır, sonra hafta içi / cumartesi / pazar tabloları paralel doldurulur; bağlantının geçişleri tabloya toplu eklenir (`Timetable.AddRange`, 6 milyon geçiş). Bu adım ~1,95 sn'den ~1 sn'ye indi.
+- **Tabloların hazırlanması:** Sefer tabloları açılışta paralel sıralanır (`Timetable.Prepare`), en kısa sefer süreleri bağlantılar için paralel hesaplanır.
+
+Diskteki önbellekler (`App_Data`, git'e gönderilmez):
 
 - **Okunmuş İETT verisi** (`gtfs/okunmus.json`): İETT'nin GTFS dosyaları her açılışta yeniden okunmaz; dosyalar değişmediyse ve okuma kodunun sürümü aynıysa okunmuş hâli yüklenir.
 - **İETT duyuruları** (`iett-duyurular.json`): okunmuş duyurular saklanır; açılışta 300'e yakın sayfa yerine yalnızca yeni duyurular indirilir.

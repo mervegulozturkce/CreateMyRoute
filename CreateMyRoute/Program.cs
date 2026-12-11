@@ -31,11 +31,25 @@ builder.Services.AddSession();
 builder.Services.AddSingleton(sp =>
 {
     var env = sp.GetRequiredService<IWebHostEnvironment>();
-    var graph = CsvLoader.LoadGraph(Path.Combine(env.ContentRootPath, "Data"));
+    var timer = new StartupTimer();   // açılışın adım adım süresi (log'a tek satır)
 
+    // Birbirini beklemeyen okumalar (internet ve disk) en başta birlikte başlar; graf yine aşağıdaki sırayla kurulur,
+    // sonuç sırayla okumakla aynı. Her adım kendi verisini kullanmadan önce bekler.
     var lines = sp.GetRequiredService<MetroLinesService>().LoadAsync();
     var points = sp.GetRequiredService<RailStationsService>().LoadAsync();
+    var piersLoading = sp.GetRequiredService<PierService>().LoadAsync();
+    var timetableLoading = sp.GetRequiredService<FerryTimetableService>().LoadAsync();
+    var holidaysLoading = sp.GetRequiredService<HolidayService>().GetAsync();
+    var gtfsLoading = sp.GetRequiredService<IettGtfsService>().LoadAsync();
+    var minibusLoading = sp.GetRequiredService<MinibusService>().LoadAsync();
+    var ors = sp.GetRequiredService<OrsMatrixService>();
+    ors.Preload(OrsMatrixService.Walking);   // 50 MB'ı aşan yürüme önbelleği
+    ors.Preload(OrsMatrixService.Driving);
+
+    var graph = CsvLoader.LoadGraph(Path.Combine(env.ContentRootPath, "Data"));
+    timer.Mark("CSV");
     Task.WaitAll(lines, points);   // Trie ve StopIndex bu graftan kurulduğu için hatlar önce uygulanmalı
+    timer.Mark("raylı indirme");
     // M11: istasyonlar İBB'den, süreler bakanlığın açıkladığı bölüm sürelerinden (TCDD verisi canlı okunamıyor)
     var railLines = lines.Result.Select(StatedTripTimes.WithStatedService).ToList();   // F4: saat ve sıklık Metro İstanbul duyurusundan
     var m11 = StatedTripTimes.M11(points.Result);
@@ -45,6 +59,7 @@ builder.Services.AddSingleton(sp =>
         sp.GetRequiredService<ILoggerFactory>().CreateLogger("Graf")
             .LogWarning("İBB'deki M11 istasyonları listemizle tutmuyor (yeni istasyon açılmış olabilir); M11 CSV'den");
     var rail = RailNetworkBuilder.Apply(graph, railLines, points.Result);
+    timer.Mark("raylı uygulama");
     StatedTripTimes.Apply(graph, rail.Locations);   // Marmaray: bakanlığın açıkladığı 108 dk, durak aralarına mesafeyle orantılı (canlı kaynağı yok)
 
     var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Graf");
@@ -68,9 +83,10 @@ builder.Services.AddSingleton(sp =>
 
     // Vapur: Şehir Hatları'nın resmî tarifesi (günde bir). Tarifede süresi olmayan eski hatlar eski süresiyle kalır
     // (ekranda "doğrulanmadı"); aynı adlı raylı istasyondan uzak iskele "X İskelesi" adını alır.
-    var pierPoints = sp.GetRequiredService<PierService>().LoadAsync().GetAwaiter().GetResult();
+    var pierPoints = piersLoading.GetAwaiter().GetResult();
     var ferryTimetable = sp.GetRequiredService<FerryTimetableService>();
-    var timetable = ferryTimetable.LoadAsync().GetAwaiter().GetResult();
+    var timetable = timetableLoading.GetAwaiter().GetResult();
+    timer.Mark("vapur okuma");
     var ferry = timetable == null ? FerryUpdate.None : FerryNetworkBuilder.Apply(graph, timetable, pierPoints, rail.Locations);
     ferryTimetable.Unverified = ferry.Kept.ToHashSet();
     ferryTimetable.Departures = ferry.Departures;
@@ -85,7 +101,7 @@ builder.Services.AddSingleton(sp =>
         if (ferry.Renamed.Count > 0)
             log.LogInformation("Aynı adlı istasyondan uzak olduğu için ayrı durak olan iskeleler: {Piers}", string.Join(", ", ferry.Renamed));
         // Bugünün tarife günü: tam gün resmî tatil pazar sayılır (Diyanet'in resmî tatil listesi)
-        var holidays = sp.GetRequiredService<HolidayService>().GetAsync().GetAwaiter().GetResult();
+        var holidays = holidaysLoading.GetAwaiter().GetResult();
         var ferryDay = ServiceCalendar.Ferry(DateTime.Today, holidays);
         var notToday = timetable!.NotRunningOn(ferryDay.Day);
         if (notToday.Count > 0)
@@ -93,6 +109,7 @@ builder.Services.AddSingleton(sp =>
                 ferryDay.Holiday ?? ferryDay.Day.ToString(), string.Join(", ", notToday));
     }
 
+    timer.Mark("vapur uygulama");
     // İskeleler: konumları İBB'den (Şehir Hatları iskeleleri). Raylı istasyonla aynı adlıysa istasyonun konumu kalır.
     // Otobüs / minibüs durağı iskeleyle ada göre değil konuma göre birleşsin diye otobüslerden önce bilinmeli.
     var piers = PierService.Locate(graph, pierPoints);
@@ -106,7 +123,8 @@ builder.Services.AddSingleton(sp =>
         unlocatedPiers.Count > 0 ? $"; listede olmayan (konumsuz): {string.Join(", ", unlocatedPiers)}" : "");
 
     // Otobüs ve metrobüs: İETT GTFS (günde bir indirilir, diskte saklanır)
-    var gtfs = sp.GetRequiredService<IettGtfsService>().LoadAsync().GetAwaiter().GetResult();
+    var gtfs = gtfsLoading.GetAwaiter().GetResult();
+    timer.Mark("İETT okuma");
     var bus = gtfs == null ? BusUpdate.None : BusNetworkBuilder.Apply(graph, gtfs, stationsAndPiers);
     if (bus.Lines == 0)
         log.LogWarning("İETT hatları okunamadı; CSV'deki otobüs hatları kullanılıyor");
@@ -123,6 +141,7 @@ builder.Services.AddSingleton(sp =>
             log.LogWarning("İETT tarifesinin geçerliliği {Date:dd.MM.yyyy} tarihinde bitmiş; İETT yenisini yayımlayana kadar hatların günleri eski tarifeden",
                 gtfs.ValidUntil);
     }
+    timer.Mark("İETT uygulama");
     var iettGtfs = sp.GetRequiredService<IettGtfsService>();
     iettGtfs.NotRunning = bus.NotRunning;
     iettGtfs.Departures = bus.Departures;
@@ -138,18 +157,19 @@ builder.Services.AddSingleton(sp =>
         log.LogInformation("İETT'de olmayan {Count} eski durak silindi", removed);
 
     // Konumu bilinen duraklar (graftaki adıyla): raylı istasyonlar ve İETT durakları
-    var ors = sp.GetRequiredService<OrsMatrixService>();
     var known = stationsAndPiers.Select(kv => kv.Value with { Name = kv.Key, Line = "" })
         .Concat(bus.Locations.Values)
         .GroupBy(p => p.Name).ToDictionary(g => g.Key, g => g.First());
 
     // Minibüs ve taksi dolmuş: hatlar ve duraklar İBB'den (günde bir); resmî süre yok, süre OpenRouteService'in araç süresi
     // (kullanıcının kararı). Eski, elle yazılmış minibüs / dolmuş bağlantıları her durumda kaldırılır (süreleri yanlıştı).
-    var minibusData = sp.GetRequiredService<MinibusService>().LoadAsync().GetAwaiter().GetResult();
+    var minibusData = minibusLoading.GetAwaiter().GetResult();
+    timer.Mark("minibüs okuma");
     var minibusPlan = minibusData == null ? MinibusPlan.None : MinibusNetworkBuilder.Plan(graph, minibusData, known);
     var driveTimes = ors.GetAsync(OrsMatrixService.Driving, minibusPlan.Segments.Select(s => (s.From, s.To)).Distinct().ToList())
         .GetAwaiter().GetResult();
     var minibus = MinibusNetworkBuilder.Apply(graph, minibusPlan, driveTimes);
+    timer.Mark("minibüs uygulama");
     log.LogInformation("Minibüs / dolmuş: {Lines} hat, {Links} durak arası bağlantı (İBB güzergâhı, ORS araç süresi); süresi alınamayan {Missing} parça; ORS süresi gerçekçi olmadığı için (≤ 2 sn) eklenmeyen {Implausible} parça",
         minibus.Lines, minibus.Links, minibus.Missing, minibus.Implausible);
     if (minibusPlan.Empty.Count > 0)
@@ -161,8 +181,11 @@ builder.Services.AddSingleton(sp =>
     // Sonuçlar diskte saklanır; ilk açılışta birkaç dakika sürer, sonra sadece yeni / eskimiş çiftler sorulur.
     var stopLocations = known.Where(kv => graph.HasStop(kv.Key)).ToDictionary();
     var candidates = WalkingNetworkBuilder.Candidates(stopLocations);
+    timer.Mark("yürüme adayları");
     var walkTimes = ors.GetAsync(OrsMatrixService.Walking, candidates).GetAwaiter().GetResult();
+    timer.Mark("yürüme süreleri");
     var walk = WalkingNetworkBuilder.Apply(graph, walkTimes);
+    timer.Mark("yürüme uygulama");
     log.LogInformation("Yürüme bağlantıları: {Links} (en fazla {Max} dk; {Known}/{Candidates} durak çiftinin süresi biliniyor; ORS süresi gerçekçi olmadığı için (≤ 2 sn) eklenmeyen {Implausible})",
         walk.Links, WalkingNetworkBuilder.MaxWalkSeconds / 60, walkTimes.Count, candidates.Count, walk.Implausible);
     if (walk.Removed.Count > 0)
@@ -186,11 +209,15 @@ builder.Services.AddSingleton(sp =>
     foreach (var fix in SpeedLimits.Apply(graph, locations))
         log.LogInformation("{Vehicle}: {Fixed} bağlantı {Max} km/sa'ten hızlıydı; süresi {Average:0.0} km/sa ile verildi, ekranda tahmini",
             fix.Vehicle, fix.Fixed, fix.LimitKmh, fix.AverageKmh);
+    timer.Mark("silme + hız sınırları");
     sp.GetRequiredService<StopLocations>().All = locations;
     // Her bağlantının bütün tarife günlerindeki en kısa sefer süresi: A* tahmini her aramada tarifeye sormasın
+    // (tablolar ve bağlantılar birbirinden bağımsız: paralel; her bağlantıya yalnızca kendi değeri yazılır)
     var tables = iettGtfs.Departures.Values.Concat(ferryTimetable.Departures.Values).Concat(metroLines.Departures.Values).ToList();
-    foreach (var c in graph.Stops.SelectMany(graph.GetNeighbors))
-        c.MinRideSec = tables.Select(t => t.MinRide(c.Line, c.From, c.To)).Where(r => r > 0).DefaultIfEmpty(0).Min();
+    Parallel.ForEach(tables, t => t.Prepare());
+    Parallel.ForEach(graph.Stops.SelectMany(graph.GetNeighbors).ToList(), c =>
+        c.MinRideSec = tables.Select(t => t.MinRide(c.Line, c.From, c.To)).Where(r => r > 0).DefaultIfEmpty(0).Min());
+    timer.Mark("en kısa seferler");
     var bound = LowerBound.Build(graph, locations);
     log.LogInformation("A*: {Located}/{Stops} durağın konumu biliniyor; en yüksek hız {Speed:0} km/sa ({Line} {From} → {To})",
         locations.Count, graph.Stops.Count(), bound.MaxMetersPerSecond * 3.6, bound.Fastest?.Line, bound.Fastest?.From, bound.Fastest?.To);
@@ -204,6 +231,8 @@ builder.Services.AddSingleton(sp =>
     {
         log.LogWarning("Grafın kopyası diske yazılamadı: {Reason}", e.Message);
     }
+    timer.Mark("A* + diske yazma");
+    log.LogInformation("Graf {Total} ms'de kuruldu: {Steps}", timer.TotalMs, timer.Summary);
     return graph;
 });
 

@@ -5,6 +5,8 @@
 //   - Next: verilen saatten sonra o bağlantıdan geçen ilk araç (ikili arama, O(log n))
 //   - Times / Rides: bağlantının sıralı geçiş saatleri ve aynı sıradaki sefer süreleri
 //   - MinRide: bağlantının en kısa sefer süresi (A* tahmini)
+//   - AddRange: bir bağlantının birden çok geçişi tek seferde (açılışta İETT'nin milyonlarca geçişi)
+//   - Prepare: saatleri şimdi sıralar (açılışta tablolar paralel hazırlansın, ilk arama beklemesin)
 //   - HasLine: bu hattın saatleri biliniyor mu
 // ============================================================
 // Saatler seferin tarife gününün gece yarısından itibaren saniye. Gece yarısını geçen seferlerde 86400'den büyük
@@ -34,18 +36,32 @@ namespace CreateMyRoute.DataStructures
         public int Count { get; private set; }
 
         // ride: bu seferin bağlantıdaki süresi (saniye), 0 = bilinmiyor
-        public void Add(string line, string from, string to, int seconds, int ride = 0)
+        public void Add(string line, string from, string to, int seconds, int ride = 0) =>
+            AddRange(line, from, to, new[] { (seconds, ride) });
+
+        // Add'in toplu hâli: bağlantının listeleri bir kez aranır (her geçişte değil). passes: (saat, süre)
+        public void AddRange(string line, string from, string to, IReadOnlyCollection<(int Seconds, int Ride)> passes)
         {
+            if (passes.Count == 0)
+                return;
             if (!_raw.TryGetValue((line, from, to), out var raw))
                 _raw[(line, from, to)] = raw = new List<long>();
-            raw.Add(((long)seconds << 24) | (uint)Math.Clamp(ride, 0, (1 << 24) - 1));
-            Append(_byStop, (line, from), seconds);
+            if (!_byStop.TryGetValue((line, from), out var byStop))
+                _byStop[(line, from)] = byStop = new List<int>();
+            foreach (var (seconds, ride) in passes)
+            {
+                raw.Add(((long)seconds << 24) | (uint)Math.Clamp(ride, 0, (1 << 24) - 1));
+                byStop.Add(seconds);
+            }
             _lines.Add(line);
             _sorted = false;
-            Count++;
+            Count += passes.Count;
         }
 
         public bool HasLine(string line) => _lines.Contains(line);
+
+        // Saatleri şimdi sıralar; yapılmazsa ilk soruda yapılır (sonuç aynı)
+        public void Prepare() => Sort();
 
         // clock'tan (dahil) sonra bu bağlantıdan geçen ilk aracın saati; o saatten sonra araç yoksa null.
         // Bağlantının da durağın da saati yoksa null (HasLine ile ayırt edilir).
@@ -90,13 +106,6 @@ namespace CreateMyRoute.DataStructures
         // Bağlantının ya da durağın saati var mı (yoksa bekleme bilinmez)
         public bool Knows(string line, string from, string to) =>
             _raw.ContainsKey((line, from, to)) || _byStop.ContainsKey((line, from));
-
-        private static void Append<TKey>(Dictionary<TKey, List<int>> map, TKey key, int seconds) where TKey : notnull
-        {
-            if (!map.TryGetValue(key, out var list))
-                map[key] = list = new List<int>();
-            list.Add(seconds);
-        }
 
         // Saatler eklenirken sırasız gelir; ilk aramadan önce bir kez sıralanır (aynı anda birden çok arama olabilir)
         private void Sort()
