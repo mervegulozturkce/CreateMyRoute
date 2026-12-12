@@ -5,7 +5,7 @@
      - Canlı bilgiler: İBB trafik puanı, Metro İstanbul, Şehir Hatları ve İETT duyuruları
      - Yol üstünde gezilecek yerler ve gezi rotası (açılış saati uyarısıyla)
      - Rota kartları (alternatifler dahil), favorilere ekleme
-     - Arabayla: OpenRouteService yolu, trafikle süre
+     - Arabayla / taksiyle: OpenRouteService yolu, trafikle süre, İBB tarifesiyle taksi ücreti
      - Haritada göster: rota ve gezi rotası (Leaflet + OpenStreetMap, wwwroot/js/route-map.js)
    ============================================================ *@
 @*sonuc sayfası*@
@@ -36,6 +36,9 @@
     }
 
     // Gezi yerinin açılış saati notu: varış anında kapalı görünüyorsa uyarı, açıksa saatler, okunamıyorsa saatler + "kontrol ediniz"
+    // Taksi ücreti aralığı: "450–520 TL", ikisi aynıysa "450 TL"
+    string TaxiRange(int low, int high) => low == high ? $"{low} TL" : $"{low}–{high} TL";
+
     void OpeningNote(Place place, DateTime at)
     {
         if (place.OpeningHours == null)
@@ -499,12 +502,29 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
     <div class="card mb-3">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
-                <strong>🚗 Arabayla</strong>
+                <strong>🚗 Arabayla / 🚕 Taksiyle</strong>
                 <span class="text-muted ms-2">~@Duration.Format(Model.CarMinutes)</span>
                 <span class="text-muted small">(@((car.Meters / 1000).ToString("0.#")) km@(Model.Traffic.Index != null ? $"; trafiksiz ~{Duration.Format(Model.CarFreeFlowMinutes)}" : ""))</span>
             </div>
         </div>
         <div class="card-body">
+            @{ var (taxiLow, taxiHigh) = Model.TaxiFareOf(TaxiFare.Tariffs[0]); }
+            <div class="mb-2">
+                🚕 <strong>Taksiyle ~@TaxiRange(taxiLow, taxiHigh)</strong> <span class="text-muted small">(sarı taksi; süre ve yol arabayla aynı)</span>
+                <div class="small text-muted">
+                    @for (int t = 1; t < TaxiFare.Tariffs.Count; t++)
+                    {
+                        var tariff = TaxiFare.Tariffs[t];
+                        var (low, high) = Model.TaxiFareOf(tariff);
+                        <span class="me-3">@tariff.Name: ~@TaxiRange(low, high)</span>
+                    }
+                </div>
+                <div class="small text-muted">
+                    ⓘ Taksi ücreti tahmini: İBB taksi tarifesinden (20.07.2026'dan geçerli) hesaplandı. Taksimetre 12,5 km/sa'in altında
+                    dakikaya göre işler; trafikte ne kadar yavaş gidileceği bilinmediği için alt ucu hiç yavaşlamadan, üst ucu trafiğin eklediği
+                    süre hep yavaş geçerse. Köprü / otoyol ücreti dahil değil.
+                </div>
+            </div>
             <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#map-car"
                     aria-expanded="false" aria-controls="map-car">🗺 Haritada göster</button>
             <div class="collapse" id="map-car">

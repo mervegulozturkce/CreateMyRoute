@@ -8,6 +8,7 @@
 //   - PrepareAsync: başlangıç / varışı durağa ya da adres / koordinat noktasına çevirir, aramanın grafını kurar
 //   - Network: bugünün tarifesi, kapanışlar ve trafik uygulanmış graf
 //   - AddPointsAsync: adres / koordinat noktası ve yakın duraklara yürüme bağlantıları (graf kopyasına)
+//   - TaxiFareOf: taksiyle gidilirse ücret aralığı
 //   - MapJson / TourMapJson / CarMapJson: rotayı, geziyi ve arabayla yolu haritada çizmek için veri (durak ve adres konumlarıyla)
 //   - LoadHistory / SaveHistory: arama geçmişini oturumda saklar
 // ============================================================
@@ -74,6 +75,9 @@ namespace CreateMyRoute.Pages
         public bool Points => _points != null;
         // Arabayla süre: ORS'nin trafiksiz süresi × İBB trafik katsayısı (minibüsle aynı)
         public int CarMinutes => Car == null ? 0 : Connection.Minutes((int)Math.Round(Car.Seconds * Traffic.FreeFlowFactor));
+        // Taksiyle aynı yoldan gidilirse ücret aralığı (TL; İBB tarifesi, Services/TaxiFare.cs)
+        public (int Low, int High) TaxiFareOf(TaxiTariff tariff) =>
+            Car == null ? (0, 0) : TaxiFare.Estimate(tariff, Car.Meters, Car.Seconds, Car.Seconds * Traffic.FreeFlowFactor);
         public int CarFreeFlowMinutes => Car == null ? 0 : Connection.Minutes((int)Math.Round(Car.Seconds));
         public string? TourError { get; private set; }
         public string? Error { get; private set; }
