@@ -401,6 +401,14 @@ builder.Services.AddHttpClient(TrafficService.HttpClientName, c =>
 });
 builder.Services.AddSingleton<TrafficService>();
 
+// Hava durumu (Open-Meteo, anahtarsız)
+builder.Services.AddHttpClient(WeatherService.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(5);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0 (ders projesi)");
+});
+builder.Services.AddSingleton<WeatherService>();
+
 // Listede olmayan yer adı için en yakın durağı AI'a sorar (key yoksa devre dışı)
 builder.Services.AddHttpClient(AiStopMatcher.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddSingleton<AiStopMatcher>();

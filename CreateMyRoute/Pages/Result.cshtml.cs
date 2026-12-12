@@ -38,7 +38,8 @@ namespace CreateMyRoute.Pages
         TrafficService trafficService,
         PointAccessService pointAccess,
         StopLocations stopLocations,
-        CarRouteService carRoutes) : PageModel
+        CarRouteService carRoutes,
+        WeatherService weather) : PageModel
     {
         private const string HistoryKey = "SearchHistory";
 
@@ -88,6 +89,8 @@ namespace CreateMyRoute.Pages
         public int CarFreeFlowMinutes => Car == null ? 0 : Connection.Minutes((int)Math.Round(Car.Seconds));
         public string? TourError { get; private set; }
         // Rota bulunamadı ama sabah 08:00'de var: o saatin araması
+        // Yola çıkış saatinde başlangıç noktasının hava durumu (Open-Meteo); alınamazsa null
+        public WeatherHour? Weather { get; private set; }
         public string? MorningLink { get; private set; }
         public string MorningText { get; private set; } = "Sabah 08:00 için rotaları göster";
         public string? Error { get; private set; }
@@ -208,6 +211,10 @@ namespace CreateMyRoute.Pages
             CanUndo = history.CanUndo;
             CanRedo = history.CanRedo;
 
+            // Hava durumu: başlangıcın konumu (bilinmiyorsa İstanbul'un ortası), yola çıkış saati
+            var (weatherLat, weatherLon) = Locate(from) ?? (41.01, 28.98);
+            var weatherTask = weather.GetAsync(weatherLat, weatherLon, DepartAt);
+
             // Araba yolu ORS'den gelirken rotalar hesaplanır
             var car = Locate(from) is { } carFrom && Locate(to) is { } carTo ? carRoutes.GetAsync(carFrom, carTo) : Task.FromResult<CarRoute?>(null);
 
@@ -227,6 +234,7 @@ namespace CreateMyRoute.Pages
             if (Routes.Count == 0)
                 Error = NoRouteReason(from, to);
             Car = await car;
+            Weather = await weatherTask;
 
             return Page();
         }

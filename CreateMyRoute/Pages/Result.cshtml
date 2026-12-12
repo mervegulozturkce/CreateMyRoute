@@ -2,7 +2,7 @@
    Result.cshtml — Sonuç sayfası (görünüm)
    İçindekiler:
      - Geri al / yinele / yeni arama düğmeleri
-     - Canlı bilgiler: İBB trafik puanı, Metro İstanbul, Şehir Hatları ve İETT duyuruları
+     - Canlı bilgiler: hava durumu (Open-Meteo), İBB trafik puanı, Metro İstanbul, Şehir Hatları ve İETT duyuruları
      - Yol üstünde gezilecek yerler ve gezi rotası (açılış saati uyarısıyla)
      - Rota kartları (alternatifler dahil), favorilere ekleme
      - Arabayla / taksiyle: OpenRouteService yolu, trafikle süre, İBB tarifesiyle taksi ücreti
@@ -269,6 +269,30 @@
         @if (Model.TrafficProfile != null)
         {
             <span>· Yolculuk sonraki saatlere taşarsa o saatlerdeki karayolu adımlarına o saatin olağan trafiği (İBB, son 28 gün) uygulandı.</span>
+        }
+    </div>
+}
+
+@if (Model.Weather is { } w)
+{
+    var (icon, text) = w.Description;
+    <div class="alert alert-light border py-2 small">
+        <strong>@icon Hava (@w.Time.ToString("HH:00"), başlangıç noktası): @w.Temperature.ToString("0")°C, @text</strong>
+        <span class="text-muted">
+            · yağış olasılığı %@(w.RainChance?.ToString() ?? "?") · rüzgâr @w.Wind.ToString("0") km/sa (hamle @w.Gusts.ToString("0"))
+            · tahmin: Open-Meteo (CC BY 4.0)
+        </span>
+        @if (w.Rainy)
+        {
+            <div>☔ Yağış bekleniyor: yürüme adımlarında ıslanabilirsin, şemsiye al; karayolunda trafik daha yoğun olabilir.</div>
+        }
+        @if (w.Snowy)
+        {
+            <div>❄️ Kar bekleniyor: yollarda ve seferlerde gecikme olabilir, süreler bunu hesaba katmıyor.</div>
+        }
+        @if (w.Windy)
+        {
+            <div>💨 Sert rüzgâr (hamle @WeatherService.WindyGustKmh km/sa üstü; eşik resmî değil): vapur ve teleferik seferleri iptal olabilir, yukarıdaki duyurulara bak.</div>
         }
     </div>
 }
