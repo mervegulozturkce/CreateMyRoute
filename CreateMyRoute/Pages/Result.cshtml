@@ -535,6 +535,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                 <strong>🚗 Arabayla / 🚕 Taksiyle</strong>
                 <span class="text-muted ms-2">~@Duration.Format(Model.CarMinutes)</span>
                 <span class="text-muted small">(@((car.Meters / 1000).ToString("0.#")) km@(Model.Traffic.Index != null ? $"; trafiksiz ~{Duration.Format(Model.CarFreeFlowMinutes)}" : ""))</span>
+                <span class="info" title="@($"Yol ve trafiksiz süre OpenRouteService'ten (OpenStreetMap yolları); {(Model.Traffic.Index != null ? $"süre İBB trafik indeksiyle ({Model.Traffic.Index}) uzatıldı ({(Model.Traffic.Usual ? "seçilen saatin olağan trafiği" : "şu anki trafik")})" : "trafik bilinmediği için trafiksiz süre yazıldı")}; park yeri arama, köprü / otoyol ücreti ve trafiğin yolculuk boyunca değişmesi dahil değil.{(Model.Points ? "" : " Durak adıyla aramada başlangıç ve varış, durakların konumudur.")}")">ⓘ</span>
             </div>
         </div>
         <div class="card-body">
@@ -557,19 +558,6 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
             <div class="collapse" id="map-car">
                 <div class="route-map mt-2" data-map="@Model.CarMapJson()"></div>
             </div>
-            <p class="small text-muted mb-0 mt-2">
-                Yol ve trafiksiz süre OpenRouteService'ten (OpenStreetMap yolları);
-                @if (Model.Traffic.Index != null)
-                {
-                    <text>süre İBB trafik indeksiyle (@Model.Traffic.Index) uzatıldı (@(Model.Traffic.Usual ? "seçilen saatin olağan trafiği" : "şu anki trafik")), </text>
-                }
-                else
-                {
-                    <text>trafik bilinmediği için trafiksiz süre yazıldı, </text>
-                }
-                park yeri arama, köprü / otoyol ücreti ve trafiğin yolculuk boyunca değişmesi dahil değil.
-                @(Model.Points ? "" : "Durak adıyla aramada başlangıç ve varış, durakların konumudur.")
-            </p>
         </div>
     </div>
 }
