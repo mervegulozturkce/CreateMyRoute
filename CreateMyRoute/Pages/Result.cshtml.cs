@@ -8,6 +8,7 @@
 //   - PrepareAsync: başlangıç / varışı durağa ya da adres / koordinat noktasına çevirir, aramanın grafını kurar
 //   - Network: bugünün tarifesi, kapanışlar ve trafik uygulanmış graf
 //   - AddPointsAsync: adres / koordinat noktası ve yakın duraklara yürüme bağlantıları (graf kopyasına)
+//   - FareOf / TourFareOf: toplu taşımayla kaç TL (İstanbulkart tam)
 //   - TaxiFareOf / TourTaxiFareOf: taksiyle gidilirse ücret aralığı (gezide her yer arası ayrı taksi)
 //   - MapJson / TourMapJson / CarMapJson: rotayı, geziyi ve arabayla yolu haritada çizmek için veri (durak ve adres konumlarıyla)
 //   - LoadHistory / SaveHistory: arama geçmişini oturumda saklar
@@ -151,6 +152,23 @@ namespace CreateMyRoute.Pages
 
         // Rotanın en iyi ve en kötü durumdaki süresi (saniye)
         public (int Best, int Worst) RangeOf(RouteResult route) => route.Range(step => RoadSpread(route, step), HeadwayOf);
+
+        // Toplu taşımayla ücret (İstanbulkart tam; Services/TransitFare.cs)
+        public FareResult FareOf(RouteResult route) => TransitFare.Compute(TransitFare.LegsOf(route, Locate));
+
+        // Gezinin ücreti: bacaklar tek sıra binişler (aktarma süresi gezi aralarında da sürer; bacak, önceki bacakların
+        // yol + gezi süresi kadar sonra başlar)
+        public FareResult TourFareOf(TourResult tour)
+        {
+            var legs = new List<FareLeg>();
+            int offset = 0;
+            foreach (var leg in tour.Legs)
+            {
+                legs.AddRange(TransitFare.LegsOf(leg.Route, Locate, offset));
+                offset += leg.Route.EstimatedMinutes + (leg.Visit?.VisitMinutes ?? 0);
+            }
+            return TransitFare.Compute(legs);
+        }
 
         // Haritada çizmek için rotanın / gezinin JSON verisi (Services/RouteMap.cs)
         public string MapJson(RouteResult route) => RouteMap.ToJson(RouteMap.For(route, Locate));

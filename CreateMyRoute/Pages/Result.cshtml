@@ -36,6 +36,18 @@
     }
 
     // Gezi yerinin açılış saati notu: varış anında kapalı görünüyorsa uyarı, açıksa saatler, okunamıyorsa saatler + "kontrol ediniz"
+    // Toplu taşıma ücreti: "~92 TL" ya da "~92–138 TL"; ücreti bilinmeyen biniş varsa "+ bilinmeyen" ve hangileri
+    void FareText(FareResult fare)
+    {
+        <span class="badge text-bg-light border" title="İstanbulkart tam bilet (İBB tarifesi, 20.07.2026); ayrıntı sayfanın altında">
+            💳 ~@(fare.HasRange ? $"{FareResult.Round(fare.Low)}–{FareResult.Round(fare.High)}" : FareResult.Round(fare.Low).ToString()) TL@(fare.Unknown.Count > 0 ? " + bilinmeyen" : "")
+        </span>
+        @if (fare.Unknown.Count > 0)
+        {
+            <span class="small text-muted">(ücreti tarifede bulunamadı: @string.Join(", ", fare.Unknown))</span>
+        }
+    }
+
     // Taksi ücreti aralığı: "450–520 TL", ikisi aynıysa "450 TL"
     string TaxiRange(int low, int high) => low == high ? $"{low} TL" : $"{low}–{high} TL";
 
@@ -453,6 +465,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
             <span class="text-muted">
                 ~@Duration.Format(tour.TravelMinutes) yol + ~@Duration.Format(tour.VisitMinutes) gezi (tahmini) =
                 <strong>~@Duration.Format(tour.TotalMinutes)</strong>
+                @{ FareText(Model.TourFareOf(tour)); }
             </span>
         </div>
         <div class="card-body">
@@ -576,6 +589,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
             <div>
                 <strong>@(i + 1). @route.Label</strong>
                 <span class="text-muted ms-2">~@Duration.Format(route.EstimatedMinutes)</span>
+                @{ FareText(Model.FareOf(route)); }
                 @{
                     var (best, worst) = Model.RangeOf(route);
                     int bestMinutes = Connection.Minutes(best), worstMinutes = Connection.Minutes(worst);
@@ -637,6 +651,14 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
     Süredeki "en iyi–en kötü" aralığı verideki oynama paylarının toplamıdır: seçilen saatte karayolu adımlarında İBB'nin son 28 günde o gün türü ve saatte ölçtüğü en sakin / en yoğun trafik,
     raylı hatlarda trenin tam geçiş saati bilinmediği için 0 ile sefer aralığı arası bekleme, Marmaray'da 8–15 dk bekleme. Hepsinin aynı anda en kötü olduğu durum üst sınırdır.
     Otobüs ve vapur tarifesi, yürüme ve minibüs / dolmuşun tahmini beklemesi için veride aralık olmadığından bunlar aralığa sabit girer; canlı trafikle aramada trafik payı yoktur (anlık ölçüm kullanılır).
+</p>
+<p class="text-muted small">
+    💳 Ücret: İBB'nin İstanbulkart, minibüs ve taksi dolmuş tarifeleri (17.07.2026 tarih ve 813 sayılı Meclis Kararı, 20.07.2026'dan geçerli), <strong>tam bilet</strong> (öğrenci, indirimli, abonman farklıdır).
+    Otobüs, metro, tramvay, füniküler ve teleferikte ilk biniş @TransitFare.Compute(new[] { new FareLeg("Otobüs", "", "", "", 1, 0) }).Low.ToString("0.00") TL, ilk binişten sonraki @TransitFare.TransferWindowMinutes dk içindeki binişler aktarma ücretiyle;
+    metrobüs, Marmaray ve M11 durak sayısına göre (aktarma indirimi yok; M11'de tarife indirim yazıyor ama nasıl uygulandığını yazmadığı için tam ücret); vapurda iskele çiftinin ücreti, aktarmayla binişte deniz aktarma ücreti, Adalar sabit.
+    Ekspres ve köprü geçişli otobüs hatlarında hattın kendi ücreti; tarife değişme noktası olan hatlarda nereden binildiğine göre değiştiği için aralık yazılır.
+    Minibüs ve dolmuş nakit: minibüste km'ye göre (mesafe duraklar arası kuş uçuşu toplamı, gerçek yol biraz uzun olabilir), dolmuşta hattın ücreti.
+    Hesaba katılmayanlar: gece 00:30–05:30 çift tarife, kişiselleştirilmiş kartla denize / denizden aktarmada %50 indirim, bazı hatlar arasındaki ücretsiz aktarmalar. Tarifede ücreti olmayan vapur iskele çiftleri "bilinmeyen" yazılır.
 </p>
 
 @section Scripts {
