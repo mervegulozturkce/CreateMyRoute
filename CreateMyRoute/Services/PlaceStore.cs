@@ -28,7 +28,8 @@ namespace CreateMyRoute.Services
                     Category = p[1].Trim(),
                     Stop = p[2].Trim(),
                     VisitMinutes = int.Parse(p[3].Trim()),
-                    Chain = p.Length > 4 && !string.IsNullOrWhiteSpace(p[4]) ? p[4].Trim() : null   // isteğe bağlı 5. sütun
+                    Chain = p.Length > 4 && !string.IsNullOrWhiteSpace(p[4]) ? p[4].Trim() : null,   // isteğe bağlı 5. sütun
+                    District = p.Length > 5 && !string.IsNullOrWhiteSpace(p[5]) ? p[5].Trim() : null   // isteğe bağlı 6. sütun
                 };
                 _byName[place.Name] = place;
 

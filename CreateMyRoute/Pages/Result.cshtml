@@ -415,7 +415,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                                 <input class="form-check-input" type="checkbox" name="Places" value="@c.Place.Name" id="@id"
                                        checked="@Model.Places.Contains(c.Place.Name)" />
                                 <label class="form-check-label" for="@id">
-                                    @c.Place.Name
+                                    @c.Place.Label
                                     <span class="text-muted small">(@c.Place.Stop · +@Duration.Format(c.DetourMinutes) yol · ~@Duration.Format(c.Place.VisitMinutes) gezi, tahmini)</span>
                                     @{ OpeningNote(c.Place, Model.DepartAt.AddMinutes(c.ArriveMinutes)); }
                                 </label>
@@ -472,7 +472,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                 {
                     <div class="mb-2">
                         <span class="badge text-bg-success">Gez</span>
-                        <strong>@leg.Visit.Name</strong>
+                        <strong>@leg.Visit.Label</strong>
                         <span class="text-muted small">(@leg.Visit.Category · @leg.Visit.Stop durağı · ~@Duration.Format(leg.Visit.VisitMinutes) gezi)</span>
                         <br /><span class="text-muted small">ⓘ Gezi süresi tahmini: resmî bir kaynak yok, elle yazılmış</span>
                         @{ OpeningNote(leg.Visit, Model.DepartAt.AddMinutes(clock)); }
