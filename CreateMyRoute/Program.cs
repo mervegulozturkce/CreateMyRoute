@@ -353,7 +353,8 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddSingleton(sp =>
 {
     var env = sp.GetRequiredService<IWebHostEnvironment>();
-    return new PlaceStore(Path.Combine(env.ContentRootPath, "Data", "yerler.csv"));
+    return new PlaceStore(Path.Combine(env.ContentRootPath, "Data", "yerler.csv"),
+                          Path.Combine(env.ContentRootPath, "Data", "acilis-saatleri.tsv"));
 });
 
 // İlçe / semt / mahalle adları → en yakın durak (Data/semtler.csv)

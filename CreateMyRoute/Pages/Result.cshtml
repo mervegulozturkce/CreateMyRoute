@@ -3,7 +3,7 @@
    İçindekiler:
      - Geri al / yinele / yeni arama düğmeleri
      - Canlı bilgiler: İBB trafik puanı, Metro İstanbul, Şehir Hatları ve İETT duyuruları
-     - Yol üstünde gezilecek yerler ve gezi rotası
+     - Yol üstünde gezilecek yerler ve gezi rotası (açılış saati uyarısıyla)
      - Rota kartları (alternatifler dahil), favorilere ekleme
    ============================================================ *@
 @*sonuc sayfası*@
@@ -30,6 +30,22 @@
             {
                 <input type="hidden" name="Places" value="@place" />
             }
+        }
+    }
+
+    // Gezi yerinin açılış saati notu: varış anında kapalı görünüyorsa uyarı, açıksa saatler, okunamıyorsa saatler + "kontrol ediniz"
+    void OpeningNote(Place place, DateTime at)
+    {
+        if (place.OpeningHours == null)
+            return;
+        var open = OpeningHours.IsOpen(place.OpeningHours, at);
+        if (open == false)
+        {
+            <br /><span class="small text-danger">⚠ Varış saatinde (@at.ToString("ddd HH:mm")) kapalı görünüyor (açılış saati: @place.OpeningHours, OpenStreetMap); gitmeden kontrol ediniz</span>
+        }
+        else
+        {
+            <br /><span class="small text-muted">🕘 Açılış saati: @place.OpeningHours (OpenStreetMap@(open == null ? "; okunamadı, kontrol ediniz" : ""))</span>
         }
     }
 
@@ -379,6 +395,10 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
             <p class="small text-muted">
                 Yolunu en fazla @TourPlanner.MaxDetourMinutes dk uzatan yerler, yola ekledikleri süreye göre sıralandı. En fazla @TourPlanner.MaxPlaces yer seçebilirsin;
             </p>
+            <p class="small text-muted">
+                🕘 Yerlerin açılış saatlerini gitmeden kontrol ediniz: bazı yerler bazı günler kapalıdır (ör. müzelerin çoğu pazartesi).
+                Açılış saati yalnızca bazı yerlerde biliniyor (OpenStreetMap; eksik ya da eski olabilir); oraya varacağın saatte kapalı görünen yerin yanında uyarı yazar.
+            </p>
             <div class="row">
                 @foreach (var (category, candidates) in Model.Candidates)
                 {
@@ -397,6 +417,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                                 <label class="form-check-label" for="@id">
                                     @c.Place.Name
                                     <span class="text-muted small">(@c.Place.Stop · +@Duration.Format(c.DetourMinutes) yol · ~@Duration.Format(c.Place.VisitMinutes) gezi, tahmini)</span>
+                                    @{ OpeningNote(c.Place, Model.DepartAt.AddMinutes(c.ArriveMinutes)); }
                                 </label>
                             </div>
                         }
@@ -431,8 +452,11 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
         </div>
         <div class="card-body">
             <div class="mb-2"><span class="badge text-bg-dark">Başlangıç</span> @Model.FromName</div>
+            <p class="small text-muted">🕘 Gezeceğin yerlerin açılış saatlerini gitmeden kontrol ediniz; varış saatinde kapalı görünen yerin yanında uyarı yazar.</p>
+            @{ var clock = 0; }   @* yola çıkıştan bu adıma kadar geçen dakika (yol + gezi) *@
             @foreach (var leg in tour.Legs)
             {
+                clock += leg.Route.EstimatedMinutes;
                 <div class="ms-3 ps-3 border-start mb-2">
                     @if (leg.Route.Steps.Count == 0)
                     {
@@ -451,7 +475,9 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                         <strong>@leg.Visit.Name</strong>
                         <span class="text-muted small">(@leg.Visit.Category · @leg.Visit.Stop durağı · ~@Duration.Format(leg.Visit.VisitMinutes) gezi)</span>
                         <br /><span class="text-muted small">ⓘ Gezi süresi tahmini: resmî bir kaynak yok, elle yazılmış</span>
+                        @{ OpeningNote(leg.Visit, Model.DepartAt.AddMinutes(clock)); }
                     </div>
+                    clock += leg.Visit.VisitMinutes;
                 }
                 else
                 {

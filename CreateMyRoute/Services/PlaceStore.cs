@@ -1,5 +1,5 @@
 // ============================================================
-// PlaceStore.cs — yerler.csv'yi okur (gezilecek yerler ve kategoriler)
+// PlaceStore.cs — yerler.csv'yi ve açılış saatlerini (acilis-saatleri.tsv) okur (gezilecek yerler ve kategoriler)
 // İçindekiler:
 //   - All, Categories, Find
 // ============================================================
@@ -13,7 +13,8 @@ namespace CreateMyRoute.Services
     {
         private readonly Dictionary<string, Place> _byName = new();
 
-        public PlaceStore(string csvPath)
+        // hoursPath: isteğe bağlı açılış saatleri dosyası (Ad<TAB>AcilisSaati; saatlerde virgül olduğu için ayrı dosya)
+        public PlaceStore(string csvPath, string? hoursPath = null)
         {
             foreach (var line in File.ReadLines(csvPath).Skip(1))   // ilk satır başlık
             {
@@ -34,6 +35,14 @@ namespace CreateMyRoute.Services
                 if (!Categories.Contains(place.Category))
                     Categories.Add(place.Category);   // CSV'deki sırayla
             }
+
+            if (hoursPath != null && File.Exists(hoursPath))
+                foreach (var line in File.ReadLines(hoursPath).Skip(1))
+                {
+                    var p = line.Split('\t');
+                    if (p.Length == 2 && _byName.TryGetValue(p[0].Trim(), out var place))
+                        place.OpeningHours = p[1].Trim();
+                }
         }
 
         public List<string> Categories { get; } = new();

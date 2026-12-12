@@ -51,7 +51,7 @@ namespace CreateMyRoute.Services
                     if (detour > MaxDetourMinutes)
                         continue;   // yoldan çok sapıyor, önerme
 
-                    candidates.Add(new PlaceCandidate(place, detour));
+                    candidates.Add(new PlaceCandidate(place, detour, a));
                 }
 
                 var sorted = Sorting.MergeSort(candidates, (x, y) => x.DetourMinutes.CompareTo(y.DetourMinutes));
