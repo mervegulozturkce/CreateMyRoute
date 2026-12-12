@@ -180,7 +180,7 @@ builder.Services.AddSingleton(sp =>
     var minibusPlan = minibusData == null ? MinibusPlan.None : MinibusNetworkBuilder.Plan(graph, minibusData, known);
     var driveTimes = ors.GetAsync(OrsMatrixService.Driving, minibusPlan.Segments.Select(s => (s.From, s.To)).Distinct().ToList())
         .GetAwaiter().GetResult();
-    var minibus = MinibusNetworkBuilder.Apply(graph, minibusPlan, driveTimes, known);
+    var minibus = MinibusNetworkBuilder.Apply(graph, minibusPlan, driveTimes);
     timer.Mark("minibüs uygulama");
     log.LogInformation("Minibüs / dolmuş: {Lines} hat, {Links} durak arası bağlantı (İBB güzergâhı, ORS araç süresi); süresi alınamayan {Missing} parça; ORS süresi gerçekçi olmadığı için (≤ 2 sn) eklenmeyen {Implausible} parça",
         minibus.Lines, minibus.Links, minibus.Missing, minibus.Implausible);

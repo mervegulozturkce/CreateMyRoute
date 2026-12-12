@@ -2,6 +2,7 @@
 // MinibusNetworkBuilder.cs — İBB'nin minibüs ve taksi dolmuş hatlarını grafa uygular
 // İçindekiler:
 //   - Plan: her hattın durakları güzergâh boyunca sıralanır, ardışık durak çiftleri (ORS'ye sorulacak parçalar) çıkarılır
+//   - PartJoins: çizgisi birden çok parça olan hatta, uç uca değen parçaların sınır durakları birbirine bağlanır
 //   - Apply: eski (elle yazılmış) minibüs / dolmuş bağlantıları silinir, ORS araç süresi olan parçalar eklenir
 //   - OnRoute: güzergâh çizgisinin üstündeki duraklar ve çizgi boyunca konumları
 // ============================================================
@@ -35,8 +36,7 @@ namespace CreateMyRoute.Services
         public const double OnRouteMeters = 20;
 
         // ORS'un ≤ 2 sn dediği araç parçalarının hepsinde iki durak 39 m içinde (Aralık 2026, 253 çift): İBB aynı yeri iki
-        // adla kaydetmiş (B34 "Kulaksız" ↔ "Yeni Çeşme", 0,3 m). Graftaki iki durak da bu kadar yakınsa parça eklenir,
-        // yoksa hat orada kopardı.
+        // adla kaydetmiş (B34 "Kulaksız" ↔ "Yeni Çeşme", 0,3 m). Bu parçalar eklenir, yoksa hat orada kopardı.
         public const double SameStopMeters = 40;
 
         private const double MetersPerDegree = 111_320;
@@ -49,31 +49,39 @@ namespace CreateMyRoute.Services
 
             // Hat parçası → güzergâh boyunca sıralı duraklar
             var sequences = new List<(MinibusLine Line, List<GtfsStop> Stops)>();
+            var joins = new List<(MinibusLine Line, GtfsStop A, GtfsStop B)>();
             foreach (var line in data.Lines)
+            {
+                var parts = new List<(List<GeoPoint> Part, List<GtfsStop> Stops)>();
                 foreach (var part in line.Parts)
                 {
                     var on = line.Vehicle == "Dolmuş"
                         ? stops.Where((_, i) => data.Stops[i].Line == line.Code)
                                .Select(s => (Stop: s, Along: Project(part, s).Along)).ToList()
                         : OnRoute(part, grid);
-                    sequences.Add((line, on.OrderBy(x => x.Along).Select(x => x.Stop).ToList()));
+                    var sequence = on.OrderBy(x => x.Along).Select(x => x.Stop).ToList();
+                    sequences.Add((line, sequence));
+                    parts.Add((part, sequence));
                 }
+                // Dolmuşta her parça hattın bütün duraklarını alır (durak hat koduyla bulunur), parça sınırı yoktur
+                if (line.Vehicle != "Dolmuş" && parts.Count > 1)
+                    joins.AddRange(PartJoins(parts).Select(j => (line, j.A, j.B)));
+            }
 
             var used = sequences.SelectMany(s => s.Stops).Distinct().ToList();
             var names = BusNetworkBuilder.StopNames(BusNetworkBuilder.Places(used, sequences.Select(s => (IReadOnlyList<GtfsStop>)s.Stops)), graph, locations);
 
             var segments = new List<MinibusSegment>();
             var seen = new HashSet<(string, string, string)>();
-            foreach (var (line, sequence) in sequences)
-                for (int i = 0; i + 1 < sequence.Count; i++)
-                {
-                    var (a, b) = (sequence[i], sequence[i + 1]);
-                    if (names[a.Id] == names[b.Id])
-                        continue;   // aynı durağın iki yakası
-                    foreach (var (from, to) in new[] { (a, b), (b, a) })
-                        if (seen.Add((names[from.Id], names[to.Id], line.Code)))
-                            segments.Add(new MinibusSegment(line.Code, line.Vehicle, names[from.Id], names[to.Id], Point(from), Point(to)));
-                }
+            var pairs = sequences.SelectMany(x => x.Stops.Zip(x.Stops.Skip(1), (a, b) => (x.Line, A: a, B: b))).Concat(joins);
+            foreach (var (line, a, b) in pairs)   // parça birleşimleri sonda: önceki parçalar (ORS önbelleği) değişmesin
+            {
+                if (names[a.Id] == names[b.Id])
+                    continue;   // aynı durağın iki yakası
+                foreach (var (from, to) in new[] { (a, b), (b, a) })
+                    if (seen.Add((names[from.Id], names[to.Id], line.Code)))
+                        segments.Add(new MinibusSegment(line.Code, line.Vehicle, names[from.Id], names[to.Id], Point(from), Point(to)));
+            }
 
             var served = segments.Select(s => s.Line).ToHashSet();
             var empty = data.Lines.Select(l => l.Code).Distinct().Where(code => !served.Contains(code)).Order().ToList();
@@ -84,12 +92,8 @@ namespace CreateMyRoute.Services
 
         // times: ORS araç süreleri (OrsMatrixService.GetAsync, Driving). Eski minibüs / dolmuş bağlantıları her durumda silinir:
         // süreleri İETT ortalamasıydı ve parçalar gerçek durak aralığı değildi.
-        // locations: graftaki durakların konumu (aynı yerdeki iki adın graf düğümleri de yakın mı diye bakılır)
-        public static MinibusUpdate Apply(Graph graph, MinibusPlan plan, IReadOnlyDictionary<(StationPoint From, StationPoint To), OrsTime> times,
-                                          IReadOnlyDictionary<string, StationPoint>? locations = null)
+        public static MinibusUpdate Apply(Graph graph, MinibusPlan plan, IReadOnlyDictionary<(StationPoint From, StationPoint To), OrsTime> times)
         {
-            StationPoint? At(string name) => locations?.GetValueOrDefault(name) ?? plan.Locations.GetValueOrDefault(name);
-
             foreach (var vehicle in Vehicles)
                 graph.RemoveVehicle(vehicle);
 
@@ -102,11 +106,13 @@ namespace CreateMyRoute.Services
                     missing++;
                     continue;
                 }
-                // ORS ≤ 2 sn: İBB'de aynı yerde iki ayrı adla kayıtlı durak (SameStopMeters). Graftaki aynı adlı duraklar
-                // birbirine uzak olabildiği için (420 m) iki adın graf konumları da yakın değilse 1 sn'lik sahte bağlantı
-                // olurdu: eklenmez. Yakınsa eklenir (hat aynı durakta kopmasın); süre ORS'unki.
-                bool sameStop = sec <= OrsTime.ImplausibleSeconds && s.From.MetersTo(s.To) <= SameStopMeters
-                                && At(s.FromName) is { } p && At(s.ToName) is { } q && p.MetersTo(q) <= SameStopMeters;
+                // ORS ≤ 2 sn: İBB'de aynı yerde iki ayrı adla kayıtlı durak (SameStopMeters); eklenir, süre ORS'unki.
+                // Graftaki durak konumu birleştirilen aynı adlı durakların ortası olduğu için iki ad grafta yüzlerce metre
+                // uzak görünebilir; o zaman SpeedLimits süreyi o mesafe ÷ 15 km/sa yapar ve "tahmini" işaretler (sahte hız kalmaz).
+                // Yolu kuş uçuşundan kısa çıkan ORS cevabı (yol eşleştirme hatası) yine eklenmez.
+                double straight = s.From.MetersTo(s.To);
+                bool roadShorter = time.Meters is double road && road + OrsTime.SamePlaceMeters < straight;
+                bool sameStop = sec <= OrsTime.ImplausibleSeconds && straight <= SameStopMeters && !roadShorter;
                 if (!sameStop && (time.IsImplausible(s.From, s.To) || sec <= OrsTime.ImplausibleSeconds))
                 {
                     implausible++;
@@ -123,6 +129,35 @@ namespace CreateMyRoute.Services
                 lines.Add(s.Line);
             }
             return new MinibusUpdate(lines.Count, links, missing, implausible);
+        }
+
+        // İBB bazı hatların çizgisini parça parça veriyor (ARN7: 10 parça, uçtaki 210 m'lik dönüş halkası ayrı parça). Duraklar
+        // parça içinde sıralandığı için parça sınırında hat kopardı. Uçları OnRouteMeters'tan yakın parçalar aynı kavşakta
+        // birleşir; durağı olmayan kısa parça iki ucunu birleştirir (üstünden geçilir). Her kavşakta, oraya değen parçaların
+        // o uçtaki durakları (baştaysa ilk, sondaysa son durak) birbirine bağlanır.
+        internal static List<(GtfsStop A, GtfsStop B)> PartJoins(List<(List<GeoPoint> Part, List<GtfsStop> Stops)> parts)
+        {
+            var ends = parts.SelectMany(p => new[] { p.Part[0], p.Part[^1] }).ToList();   // parça i: 2i baş, 2i+1 son
+            var root = Enumerable.Range(0, ends.Count).ToArray();
+            int Find(int x) => root[x] == x ? x : root[x] = Find(root[x]);
+            void Union(int x, int y) => root[Find(x)] = Find(y);
+            for (int x = 0; x < ends.Count; x++)
+                for (int y = x + 1; y < ends.Count; y++)
+                    if (new StationPoint("", "", ends[x].Lat, ends[x].Lon).MetersTo(new StationPoint("", "", ends[y].Lat, ends[y].Lon)) <= OnRouteMeters)
+                        Union(x, y);
+            for (int i = 0; i < parts.Count; i++)
+                if (parts[i].Stops.Count == 0)
+                    Union(2 * i, 2 * i + 1);
+
+            var result = new List<(GtfsStop, GtfsStop)>();
+            foreach (var junction in Enumerable.Range(0, ends.Count).Where(e => parts[e / 2].Stops.Count > 0).GroupBy(Find))
+            {
+                var boundary = junction.Select(e => e % 2 == 0 ? parts[e / 2].Stops[0] : parts[e / 2].Stops[^1]).Distinct().ToList();
+                for (int x = 0; x < boundary.Count; x++)
+                    for (int y = x + 1; y < boundary.Count; y++)
+                        result.Add((boundary[x], boundary[y]));
+            }
+            return result;
         }
 
         // Güzergâh çizgisinden OnRouteMeters'tan yakın duraklar ve çizgi boyunca konumları (metre). Izgarayla: O(çizgi · yakın durak)

@@ -3,8 +3,9 @@
 // İçindekiler:
 //   - Parse: GeoJSON'dan hat ve durak; büyük harfli ad, dolmuş durağında hat kodu, kapasite notu ve depolama alanı
 //   - OnRoute: güzergâh çizgisinin üstündeki duraklar sırayla, uzaktakiler alınmaz
+//   - PartJoins: uç uca değen çizgi parçalarının sınır durakları bağlanır (durağı olmayan parçanın üstünden de)
 //   - Plan / Apply: ardışık duraklar iki yönde, eski minibüs silinir, ORS süresi olmayan parça eklenmez;
-//     aynı yerde iki adla kayıtlı durak (≤ 2 sn) yalnızca graftaki konumları da yakınsa bağlanır
+//     aynı yerde iki adla kayıtlı durak (≤ 2 sn) bağlanır, graf konumları uzaksa süreyi hız sınırı verir
 //   - Trafik: minibüse trafiksiz süre katsayısı, otobüse tarife katsayısı
 //   - SpeedLimits: minibüs / dolmuş / otobüs en fazla 15, yürüme 4 km/sa; metrobüs 100'ü aşarsa ortalama hız; rotada tahmini
 // ============================================================
@@ -70,6 +71,27 @@ namespace CreateMyRoute.Tests
         }
 
         [Fact]
+        public void PartJoins_TouchingPartsLinkTheirBoundaryStops_ThroughStoplessPart()
+        {
+            // ARN7 gibi: J kavşağında uçtaki dönüş halkası ve ana yol; J'den K'ye durağı olmayan kısa parça, K'den devam
+            GeoPoint J = new(41.0, 29.0), K = new(41.0, 29.002), far = new(41.0, 29.02);
+            GtfsStop S(string n) => new(n, n, n, 41.0, 29.0);
+            var loop = (new List<GeoPoint> { J, new(41.001, 29.0), J }, new List<GtfsStop> { S("Halka 1"), S("Halka 2") });
+            var main = (new List<GeoPoint> { new(41.0, 28.98), J }, new List<GtfsStop> { S("Yol 1"), S("Yol 2") });
+            var bridge = (new List<GeoPoint> { J, K }, new List<GtfsStop>());
+            var rest = (new List<GeoPoint> { K, far }, new List<GtfsStop> { S("Devam 1"), S("Devam 2") });
+            var other = (new List<GeoPoint> { new(41.1, 29.1), new(41.1, 29.2) }, new List<GtfsStop> { S("Uzak 1") });
+
+            var joins = MinibusNetworkBuilder.PartJoins(new() { loop, main, bridge, rest, other })
+                .Select(j => string.Join("|", new[] { j.A.Name, j.B.Name }.Order())).ToHashSet();
+
+            Assert.Contains("Halka 1|Yol 2", joins);     // halkanın başı ana yolun son durağına
+            Assert.Contains("Halka 2|Yol 2", joins);     // halkanın sonu da
+            Assert.Contains("Devam 1|Yol 2", joins);     // durağı olmayan parçanın üstünden
+            Assert.DoesNotContain(joins, j => j.Contains("Yol 1") || j.Contains("Devam 2") || j.Contains("Uzak"));
+        }
+
+        [Fact]
         public void PlanAndApply_LinksConsecutiveStopsBothWaysWithOrsTimes()
         {
             var g = new Graph();
@@ -93,7 +115,7 @@ namespace CreateMyRoute.Tests
         }
 
         [Fact]
-        public void Apply_SamePlaceTwoNames_LinkedOnlyWhenGraphStopsAreClose()
+        public void Apply_SamePlaceTwoNames_LinkedAndSpeedLimitedWhenGraphStopsAreFar()
         {
             // "Orta Yanı" Orta'dan ~17 m doğuda (İBB aynı yeri iki adla kaydetmiş gibi); ORS aralarına 1 sn diyor
             var stops = Stops.Replace("""{"DURAK_ADI":"Uzak"}""",
@@ -108,12 +130,13 @@ namespace CreateMyRoute.Tests
             Assert.Equal(1, g.GetNeighbors("Orta").Single(c => c.To == "Orta Yanı" && c.Line == "A37").DurationSec);
             Assert.Equal(0, update.Implausible);
 
-            // Graftaki "Orta Yanı" 420 m uzakta: 1 sn'lik bağlantı sahte olurdu, eklenmez
-            var far = new Dictionary<string, StationPoint> { ["Orta Yanı"] = new("Orta Yanı", "", 41.0, 29.010) };
-            var g2 = new Graph();
-            var update2 = MinibusNetworkBuilder.Apply(g2, plan, times, far);
-            Assert.DoesNotContain(g2.GetNeighbors("Orta"), c => c.To == "Orta Yanı");
-            Assert.Equal(2, update2.Implausible);
+            // Graftaki "Orta Yanı" (aynı adlı durakların ortası) 420 m uzakta görünse de bağlantı kalır; 1 sn'lik sahte hız
+            // kalmasın diye SpeedLimits süreyi 420 m ÷ 15 km/sa yapar ve tahmini işaretler
+            var at = new Dictionary<string, (double Lat, double Lon)> { ["Batı"] = (41.0001, 29.001), ["Orta"] = (41.0, 29.005), ["Orta Yanı"] = (41.0, 29.010) };   // Batı–Orta: 336 m / 100 sn, normal
+            SpeedLimits.Apply(g, at);
+            var link = g.GetNeighbors("Orta").Single(c => c.To == "Orta Yanı");
+            Assert.True(link.Estimated);
+            Assert.InRange(link.DurationSec, 95, 105);   // 420 m ÷ (15 km/sa = 4,17 m/sn) ≈ 101 sn
         }
 
         [Fact]
