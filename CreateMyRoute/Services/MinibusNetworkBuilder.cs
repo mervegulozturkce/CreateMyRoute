@@ -34,6 +34,11 @@ namespace CreateMyRoute.Services
         // Durağın güzergâh çizgisine uzaklığı: duraklar çizginin üstünde ya da yolun kenarında (%88'i 10 m içinde)
         public const double OnRouteMeters = 20;
 
+        // ORS'un ≤ 2 sn dediği araç parçalarının hepsinde iki durak 39 m içinde (Aralık 2026, 253 çift): İBB aynı yeri iki
+        // adla kaydetmiş (B34 "Kulaksız" ↔ "Yeni Çeşme", 0,3 m). Graftaki iki durak da bu kadar yakınsa parça eklenir,
+        // yoksa hat orada kopardı.
+        public const double SameStopMeters = 40;
+
         private const double MetersPerDegree = 111_320;
 
         public static MinibusPlan Plan(Graph graph, MinibusData data, IReadOnlyDictionary<string, StationPoint> locations)
@@ -79,8 +84,12 @@ namespace CreateMyRoute.Services
 
         // times: ORS araç süreleri (OrsMatrixService.GetAsync, Driving). Eski minibüs / dolmuş bağlantıları her durumda silinir:
         // süreleri İETT ortalamasıydı ve parçalar gerçek durak aralığı değildi.
-        public static MinibusUpdate Apply(Graph graph, MinibusPlan plan, IReadOnlyDictionary<(StationPoint From, StationPoint To), OrsTime> times)
+        // locations: graftaki durakların konumu (aynı yerdeki iki adın graf düğümleri de yakın mı diye bakılır)
+        public static MinibusUpdate Apply(Graph graph, MinibusPlan plan, IReadOnlyDictionary<(StationPoint From, StationPoint To), OrsTime> times,
+                                          IReadOnlyDictionary<string, StationPoint>? locations = null)
         {
+            StationPoint? At(string name) => locations?.GetValueOrDefault(name) ?? plan.Locations.GetValueOrDefault(name);
+
             foreach (var vehicle in Vehicles)
                 graph.RemoveVehicle(vehicle);
 
@@ -93,10 +102,12 @@ namespace CreateMyRoute.Services
                     missing++;
                     continue;
                 }
-                // ORS ≤ 2 sn: ya yol eşleştirme hatası (OrsTime.IsImplausible) ya da İBB'de aynı yerde iki ayrı adla kayıtlı
-                // durak (B34 "Kulaksız" ↔ "Yeni Çeşme", 0,3 m). İkincisi de yolculuk değildir; graftaki aynı adlı duraklar
-                // birbirine uzak olabildiği için (420 m) 1 sn'lik sahte bağlantı olur. İkisi de eklenmez.
-                if (time.IsImplausible(s.From, s.To) || sec <= OrsTime.ImplausibleSeconds)
+                // ORS ≤ 2 sn: İBB'de aynı yerde iki ayrı adla kayıtlı durak (SameStopMeters). Graftaki aynı adlı duraklar
+                // birbirine uzak olabildiği için (420 m) iki adın graf konumları da yakın değilse 1 sn'lik sahte bağlantı
+                // olurdu: eklenmez. Yakınsa eklenir (hat aynı durakta kopmasın); süre ORS'unki.
+                bool sameStop = sec <= OrsTime.ImplausibleSeconds && s.From.MetersTo(s.To) <= SameStopMeters
+                                && At(s.FromName) is { } p && At(s.ToName) is { } q && p.MetersTo(q) <= SameStopMeters;
+                if (!sameStop && (time.IsImplausible(s.From, s.To) || sec <= OrsTime.ImplausibleSeconds))
                 {
                     implausible++;
                     continue;

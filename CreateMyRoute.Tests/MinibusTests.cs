@@ -3,7 +3,8 @@
 // İçindekiler:
 //   - Parse: GeoJSON'dan hat ve durak; büyük harfli ad, dolmuş durağında hat kodu, kapasite notu ve depolama alanı
 //   - OnRoute: güzergâh çizgisinin üstündeki duraklar sırayla, uzaktakiler alınmaz
-//   - Plan / Apply: ardışık duraklar iki yönde, eski minibüs silinir, ORS süresi olmayan parça eklenmez
+//   - Plan / Apply: ardışık duraklar iki yönde, eski minibüs silinir, ORS süresi olmayan parça eklenmez;
+//     aynı yerde iki adla kayıtlı durak (≤ 2 sn) yalnızca graftaki konumları da yakınsa bağlanır
 //   - Trafik: minibüse trafiksiz süre katsayısı, otobüse tarife katsayısı
 //   - SpeedLimits: minibüs / dolmuş / otobüs en fazla 15, yürüme 4 km/sa; metrobüs 100'ü aşarsa ortalama hız; rotada tahmini
 // ============================================================
@@ -89,6 +90,30 @@ namespace CreateMyRoute.Tests
             Assert.DoesNotContain(g.GetNeighbors("Orta"), c => c.To == "Doğu");
             Assert.Contains(g.GetNeighbors("Rıhtım Cad."), c => c.To == "Bağdat Cad. Bostancı" && c.Vehicle == "Dolmuş");
             Assert.Equal((2, 5, 1), (update.Lines, update.Links, update.Missing));
+        }
+
+        [Fact]
+        public void Apply_SamePlaceTwoNames_LinkedOnlyWhenGraphStopsAreClose()
+        {
+            // "Orta Yanı" Orta'dan ~17 m doğuda (İBB aynı yeri iki adla kaydetmiş gibi); ORS aralarına 1 sn diyor
+            var stops = Stops.Replace("""{"DURAK_ADI":"Uzak"}""",
+                """{"DURAK_ADI":"Orta Yanı"},"geometry":{"type":"Point","coordinates":[29.0052,41.0000]}},{"type":"Feature","properties":{"DURAK_ADI":"Uzak"}""");
+            var data = MinibusService.Parse(Lines, stops, DolmusLines, DolmusStops, DateTime.Now);
+            var plan = MinibusNetworkBuilder.Plan(new Graph(), data, new Dictionary<string, StationPoint>());
+            var times = plan.Segments.ToDictionary(s => (s.From, s.To),
+                s => new OrsTime(s.From.MetersTo(s.To) <= 40 ? 1 : 100, s.From.MetersTo(s.To) * 1.3, DateTime.Now));
+
+            var g = new Graph();
+            var update = MinibusNetworkBuilder.Apply(g, plan, times);
+            Assert.Equal(1, g.GetNeighbors("Orta").Single(c => c.To == "Orta Yanı" && c.Line == "A37").DurationSec);
+            Assert.Equal(0, update.Implausible);
+
+            // Graftaki "Orta Yanı" 420 m uzakta: 1 sn'lik bağlantı sahte olurdu, eklenmez
+            var far = new Dictionary<string, StationPoint> { ["Orta Yanı"] = new("Orta Yanı", "", 41.0, 29.010) };
+            var g2 = new Graph();
+            var update2 = MinibusNetworkBuilder.Apply(g2, plan, times, far);
+            Assert.DoesNotContain(g2.GetNeighbors("Orta"), c => c.To == "Orta Yanı");
+            Assert.Equal(2, update2.Implausible);
         }
 
         [Fact]
