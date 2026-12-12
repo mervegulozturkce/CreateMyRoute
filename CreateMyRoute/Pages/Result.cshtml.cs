@@ -87,6 +87,9 @@ namespace CreateMyRoute.Pages
             TourTaxi == null ? (0, 0) : TaxiFare.EstimateRides(tariff, TourTaxi.Select(r => (r.Meters, r.Seconds, r.Seconds * Traffic.FreeFlowFactor)));
         public int CarFreeFlowMinutes => Car == null ? 0 : Connection.Minutes((int)Math.Round(Car.Seconds));
         public string? TourError { get; private set; }
+        // Rota bulunamadı ama sabah 08:00'de var: o saatin araması
+        public string? MorningLink { get; private set; }
+        public string MorningText { get; private set; } = "Sabah 08:00 için rotaları göster";
         public string? Error { get; private set; }
 
         // Ekranda gösterilen başlangıç / varış: durak adı ya da "📍 adres" (From / To adreste taşınan yazıdır)
@@ -222,9 +225,7 @@ namespace CreateMyRoute.Pages
 
             Routes = planner.Plan(from, to, Criterion, network, _departures, StartClock, _points);
             if (Routes.Count == 0)
-                Error = HasClosures
-                    ? "Kapalı yollar yüzünden bu iki durak arasında rota bulunamadı."
-                    : "Bu iki durak arasında rota bulunamadı.";
+                Error = NoRouteReason(from, to);
             Car = await car;
 
             return Page();
@@ -355,12 +356,46 @@ namespace CreateMyRoute.Pages
             return copy;
         }
 
+        // Rota bulunamadıysa sebebi: rota yeniden denenir (1) kapanmalar uygulanmadan, (2) bugün sabah 08:00'de yola çıkılırsa,
+        // (3) bugünün tarifesi uygulanmadan (seferi olmayan hatlar çıkarılmadan, sefer saati olmadan). İlk rota bulan
+        // sebeptir; hiçbiri bulamazsa bu iki durak verideki hatlarla bağlanmıyor. Adres / koordinat noktasıyla aramada
+        // (1) ve (3) yapılmaz (noktaların yürüme bağlantıları yeniden kurulmak zorunda kalırdı).
+        private string NoRouteReason(string from, string to)
+        {
+            if (HasClosures && _points == null
+                && planner.Plan(from, to, Criterion, Network(closures: false), _departures, StartClock, _points).Count > 0)
+                return "Kapalı yollar yüzünden bu iki durak arasında rota bulunamadı: yukarıdaki duyurulardaki kapalı hat / duraklar olmasa rota vardı.";
+
+            const int Morning = 8 * 3600;
+            if (planner.Plan(from, to, Criterion, Network(), _departures, Morning, _points).Count > 0)
+            {
+                var morning = DepartAt.Date.AddDays(DepartAt.Hour < 8 ? 0 : 1).AddHours(8);
+                MorningLink = ResultLinks.For(Query) + "&At=" + morning.ToString("yyyy-MM-ddTHH:mm");
+                return $"Saat {DepartAt:HH:mm}'de bu iki durak arasında çalışan araç yok: bu saatte seferler bitmiş ya da başlamamış "
+                       + $"(minibüs ve dolmuş {DepartureBoard.NightFrom / 3600}:00–0{DepartureBoard.NightUntil / 3600}:00 arası rotalara alınmıyor). "
+                       + "Aynı yolculuk sabah 08:00'de yapılırsa rota var.";
+            }
+            if (_points == null && planner.Plan(from, to, Criterion, graph, DepartureBoard.Empty, StartClock, _points).Count > 0)
+            {
+                MorningLink = ResultLinks.For(Query) + "&At=" + DepartAt.Date.AddDays(1).AddHours(8).ToString("yyyy-MM-ddTHH:mm");
+                MorningText = "Yarın sabah 08:00 için rotaları göster";
+                return $"{DepartAt.ToString("d MMMM dddd", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))} günü bu iki durak arasında çalışan araç yok: "
+                       + "yoldaki hatların bugünün tarifesinde seferi yok (ör. hafta sonu ya da bayramda çalışmayan otobüs hatları). Başka bir gün rota var.";
+            }
+
+            return _points == null
+                ? "Bu iki durak arasında rota bulunamadı: saatten, günden ve kapalı yollardan bağımsız olarak verideki hatlarla bu iki durak birbirine bağlanmıyor."
+                : "Bu iki nokta arasında rota bulunamadı (bugünün tarifesinde, sabah da dahil).";
+        }
+
         // Bu aramanın grafı: bugünün tarifesinde seferi olmayan otobüs bağlantıları çıkarılmış, bildirilen kapanışlar
         // uygulanmış kopya (hiçbiri yoksa asıl graf)
-        private Graph Network() =>
+        // closures: false → duyurulardaki kapanmalar uygulanmaz (rota bulunamayınca sebebini anlamak için)
+        private Graph Network(bool closures = true) =>
             graph.WithoutLinks(iettGtfs.NotRunning.GetValueOrDefault(BusDay.Day) ?? new HashSet<(string, string, string)>())
-                 .WithClosures(Metro.ClosedLines.Concat(Ferry.ClosedLines).Concat(FerryNotToday).Concat(Iett.ClosedLines).ToList(), Metro.ClosedStops)
-                 .WithLineClosures(Iett.ClosedSegments, Iett.SkippedStops)
+                 .WithClosures(closures ? Metro.ClosedLines.Concat(Ferry.ClosedLines).Concat(FerryNotToday).Concat(Iett.ClosedLines).ToList() : new List<string>(),
+                               closures ? Metro.ClosedStops : new List<string>())
+                 .WithLineClosures(closures ? Iett.ClosedSegments : new(), closures ? Iett.SkippedStops : new())
                  .WithTraffic(vehicle => MinibusNetworkBuilder.Vehicles.Contains(vehicle) ? Traffic.FreeFlowFactor   // ORS: trafiksiz süre
                                        : RouteResult.IsRoad(vehicle) ? Traffic.Factor                                // İETT tarifesi: ortalama trafik (gün boyu aynı)
                                        : 1);
