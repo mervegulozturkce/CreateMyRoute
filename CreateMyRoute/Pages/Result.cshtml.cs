@@ -8,7 +8,7 @@
 //   - PrepareAsync: başlangıç / varışı durağa ya da adres / koordinat noktasına çevirir, aramanın grafını kurar
 //   - Network: bugünün tarifesi, kapanışlar ve trafik uygulanmış graf
 //   - AddPointsAsync: adres / koordinat noktası ve yakın duraklara yürüme bağlantıları (graf kopyasına)
-//   - TaxiFareOf: taksiyle gidilirse ücret aralığı
+//   - TaxiFareOf / TourTaxiFareOf: taksiyle gidilirse ücret aralığı (gezide her yer arası ayrı taksi)
 //   - MapJson / TourMapJson / CarMapJson: rotayı, geziyi ve arabayla yolu haritada çizmek için veri (durak ve adres konumlarıyla)
 //   - LoadHistory / SaveHistory: arama geçmişini oturumda saklar
 // ============================================================
@@ -78,6 +78,12 @@ namespace CreateMyRoute.Pages
         // Taksiyle aynı yoldan gidilirse ücret aralığı (TL; İBB tarifesi, Services/TaxiFare.cs)
         public (int Low, int High) TaxiFareOf(TaxiTariff tariff) =>
             Car == null ? (0, 0) : TaxiFare.Estimate(tariff, Car.Meters, Car.Seconds, Car.Seconds * Traffic.FreeFlowFactor);
+        // Gezide her yer arası ayrı taksi: sırayla yolculuklar (başlangıç → 1. yer → ... → varış; yerler durağının
+        // konumunda). Biri bulunamazsa (konum yok, ORS cevap vermedi) null
+        public List<CarRoute>? TourTaxi { get; private set; }
+        public int TourTaxiMinutes => TourTaxi == null ? 0 : Connection.Minutes((int)Math.Round(TourTaxi.Sum(r => r.Seconds) * Traffic.FreeFlowFactor));
+        public (int Low, int High) TourTaxiFareOf(TaxiTariff tariff) =>
+            TourTaxi == null ? (0, 0) : TaxiFare.EstimateRides(tariff, TourTaxi.Select(r => (r.Meters, r.Seconds, r.Seconds * Traffic.FreeFlowFactor)));
         public int CarFreeFlowMinutes => Car == null ? 0 : Connection.Minutes((int)Math.Round(Car.Seconds));
         public string? TourError { get; private set; }
         public string? Error { get; private set; }
@@ -192,6 +198,8 @@ namespace CreateMyRoute.Pages
                 Tour = tourPlanner.PlanTour(from, to, selected, network, _departures, StartClock);
                 if (Tour == null)
                     TourError = "Seçilen yerlerle bir gezi rotası oluşturulamadı.";
+                else
+                    TourTaxi = await TourTaxiAsync(from, to, Tour);
             }
 
             Routes = planner.Plan(from, to, Criterion, network, _departures, StartClock, _points);
@@ -338,6 +346,25 @@ namespace CreateMyRoute.Pages
                  .WithTraffic(vehicle => MinibusNetworkBuilder.Vehicles.Contains(vehicle) ? Traffic.FreeFlowFactor   // ORS: trafiksiz süre
                                        : RouteResult.IsRoad(vehicle) ? Traffic.Factor                                // İETT tarifesi: ortalama trafik (gün boyu aynı)
                                        : 1);
+
+        // Gezinin taksiyle yolculukları: başlangıç → gezilecek yerlerin durakları → varış, her biri ayrı taksi.
+        // Aynı durakta art arda iki yer varsa aradaki yolculuk yoktur (yürünür).
+        private async Task<List<CarRoute>?> TourTaxiAsync(string from, string to, TourResult tour)
+        {
+            var stops = new List<string> { from };
+            stops.AddRange(tour.Legs.Where(l => l.Visit != null).Select(l => l.Visit!.Stop));
+            stops.Add(to);
+            var rides = new List<CarRoute>();
+            for (int i = 1; i < stops.Count; i++)
+            {
+                if (stops[i] == stops[i - 1])
+                    continue;
+                if (Locate(stops[i - 1]) is not { } a || Locate(stops[i]) is not { } b || await carRoutes.GetAsync(a, b) is not { } ride)
+                    return null;
+                rides.Add(ride);
+            }
+            return rides;
+        }
 
         // Durağın ya da bu aramadaki adres noktasının konumu; bilinmiyorsa null
         private (double Lat, double Lon)? Locate(string stop) =>

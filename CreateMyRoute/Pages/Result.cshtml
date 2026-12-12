@@ -457,6 +457,19 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
         </div>
         <div class="card-body">
             <div class="mb-2"><span class="badge text-bg-dark">Başlangıç</span> @Model.FromName</div>
+            @if (Model.TourTaxi is { Count: > 0 } rides)
+            {
+                var (tourLow, tourHigh) = Model.TourTaxiFareOf(TaxiFare.Tariffs[0]);
+                <div class="mb-2">
+                    🚕 <strong>Taksiyle gezersen:</strong> ~@Duration.Format(Model.TourTaxiMinutes) yol + ~@Duration.Format(tour.VisitMinutes) gezi =
+                    <strong>~@Duration.Format(Model.TourTaxiMinutes + tour.VisitMinutes)</strong>, sarı taksi <strong>~@TaxiRange(tourLow, tourHigh)</strong>
+                    <div class="small text-muted">
+                        ⓘ @rides.Count ayrı taksi (her yerde inip yenisine binersin): her binişte açılış ücreti ve en az @TaxiFare.Tariffs[0].Minimum.ToString("0") TL yeniden ödenir.
+                        Ücret tahmini (İBB taksi tarifesi; trafikte ne kadar yavaş gidileceği bilinmediği için aralık), köprü / otoyol ücreti dahil değil;
+                        her yere yerin bağlı olduğu durağın konumuna gidilir sayılır.
+                    </div>
+                </div>
+            }
             <p class="small text-muted">🕘 Gezeceğin yerlerin açılış saatlerini gitmeden kontrol ediniz; varış saatinde kapalı görünen yerin yanında uyarı yazar.</p>
             @{ var clock = 0; }   @* yola çıkıştan bu adıma kadar geçen dakika (yol + gezi) *@
             @foreach (var leg in tour.Legs)
