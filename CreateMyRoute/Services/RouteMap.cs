@@ -1,0 +1,105 @@
+// ============================================================
+// RouteMap.cs — rotayı haritada çizmek için veri (wwwroot/js/route-map.js çizer)
+// İçindekiler:
+//   - MapLeg / MapMarker / MapData: hat hat çizgiler (durak konumlarıyla) ve işaretler
+//   - For: bir rotanın haritası (başlangıç, varış, aktarma durakları)
+//   - ForTour: gezi rotasının haritası (bacaklar + gezilecek yerlerin durakları)
+//   - ToJson: sayfaya gömülen JSON
+// ============================================================
+// Çizgiler duraktan durağa düz çizilir: elimizde hatların gerçek yol şekli (GTFS shapes) yok. Konumu bilinmeyen
+// durak atlanır ve sayılır (ekranda not).
+
+using System.Text.Json;
+using CreateMyRoute.Models;
+
+namespace CreateMyRoute.Services
+{
+    // Aynı hatla gidilen parça: sırayla durakların konumu ([enlem, boylam])
+    public class MapLeg(string vehicle, string line, string from)
+    {
+        public string Vehicle { get; } = vehicle;
+        public string Line { get; } = line;
+        public string From { get; } = from;
+        public string To { get; set; } = from;
+        public List<double[]> Points { get; } = new();
+    }
+
+    // İşaret: Kind = "start" | "end" | "transfer" | "place"
+    public record MapMarker(string Kind, string Name, double[] Point);
+
+    public class MapData
+    {
+        public List<MapLeg> Legs { get; } = new();
+        public List<MapMarker> Markers { get; } = new();
+        // Konumu bilinmediği için haritada atlanan duraklar
+        public SortedSet<string> MissingStops { get; } = new();
+    }
+
+    public static class RouteMap
+    {
+        private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+        // Bir rotanın haritası
+        public static MapData For(RouteResult route, Func<string, (double Lat, double Lon)?> locate)
+        {
+            var map = new MapData();
+            AddLegs(map, route, locate);
+            AddMarker(map, "start", route.Steps.FirstOrDefault()?.From, locate);
+            AddMarker(map, "end", route.Steps.LastOrDefault()?.To, locate);
+            return map;
+        }
+
+        // Gezi rotasının haritası: bütün bacaklar, gezilecek yerler (yerin bağlı olduğu durakta), başlangıç ve varış
+        public static MapData ForTour(TourResult tour, Func<string, (double Lat, double Lon)?> locate)
+        {
+            var map = new MapData();
+            foreach (var leg in tour.Legs)
+            {
+                AddLegs(map, leg.Route, locate);
+                if (leg.Visit != null)
+                    AddMarker(map, "place", leg.Visit.Stop, locate, leg.Visit.Label);
+            }
+            AddMarker(map, "start", tour.Legs.SelectMany(l => l.Route.Steps).FirstOrDefault()?.From, locate);
+            AddMarker(map, "end", tour.Legs.SelectMany(l => l.Route.Steps).LastOrDefault()?.To, locate);
+            return map;
+        }
+
+        public static string ToJson(MapData map) =>
+            JsonSerializer.Serialize(new { map.Legs, map.Markers, MissingStops = map.MissingStops.Count }, Json);
+
+        // Rotayı ekrandaki gibi hat hat parçalara böler (RouteResult.GetLegs ile aynı kural: hat ya da araç değişince
+        // ya da aynı hatta yeniden binilince yeni parça); ilk parça dışındaki her parçanın başı aktarma durağıdır
+        private static void AddLegs(MapData map, RouteResult route, Func<string, (double Lat, double Lon)?> locate)
+        {
+            MapLeg? current = null;
+            for (int i = 0; i < route.Steps.Count; i++)
+            {
+                var s = route.Steps[i];
+                if (current == null || current.Line != s.Line || current.Vehicle != s.Vehicle || route.Boardings.ContainsKey(i))
+                {
+                    if (current != null && s.Vehicle != WalkingNetworkBuilder.Vehicle)
+                        AddMarker(map, "transfer", s.From, locate, $"{s.From}: {s.Line} ({s.Vehicle})");
+                    current = new MapLeg(s.Vehicle, s.Line, s.From);
+                    map.Legs.Add(current);
+                    AddPoint(map, current, s.From, locate);
+                }
+                current.To = s.To;
+                AddPoint(map, current, s.To, locate);
+            }
+        }
+
+        private static void AddPoint(MapData map, MapLeg leg, string stop, Func<string, (double Lat, double Lon)?> locate)
+        {
+            if (locate(stop) is { } p)
+                leg.Points.Add(new[] { p.Lat, p.Lon });
+            else
+                map.MissingStops.Add(stop);
+        }
+
+        private static void AddMarker(MapData map, string kind, string? stop, Func<string, (double Lat, double Lon)?> locate, string? name = null)
+        {
+            if (stop != null && locate(stop) is { } p)
+                map.Markers.Add(new MapMarker(kind, name ?? stop, new[] { p.Lat, p.Lon }));
+        }
+    }
+}

@@ -5,6 +5,7 @@
      - Canlı bilgiler: İBB trafik puanı, Metro İstanbul, Şehir Hatları ve İETT duyuruları
      - Yol üstünde gezilecek yerler ve gezi rotası (açılış saati uyarısıyla)
      - Rota kartları (alternatifler dahil), favorilere ekleme
+     - Haritada göster: rota ve gezi rotası (Leaflet + OpenStreetMap, wwwroot/js/route-map.js)
    ============================================================ *@
 @*sonuc sayfası*@
 @page
@@ -484,6 +485,8 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                     <div><span class="badge text-bg-dark">Varış</span> @Model.ToName</div>
                 }
             }
+            <div class="route-map mt-3" data-map="@Model.TourMapJson(tour)"></div>
+            <p class="small text-muted mb-0 mt-1">Sarı işaretler gezilecek yerlerin durağıdır. Çizgiler duraktan durağa düz çizilir, aracın tam yolu değildir (hatların yol şekli veride yok). Harita: OpenStreetMap.</p>
         </div>
     </div>
 }
@@ -542,6 +545,12 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                 <span class="badge text-bg-light">@Duration.Format(route.FerryMinutes) vapur</span>
             </div>
             @{ RouteLegs(route); }
+            <button class="btn btn-sm btn-outline-secondary mt-2" type="button" data-bs-toggle="collapse" data-bs-target="#map-@i"
+                    aria-expanded="@(i == 0 && Model.Tour == null ? "true" : "false")" aria-controls="map-@i">🗺 Haritada göster</button>
+            <div class="collapse @(i == 0 && Model.Tour == null ? "show" : "")" id="map-@i">
+                <div class="route-map mt-2" data-map="@Model.MapJson(route)"></div>
+                <p class="small text-muted mb-0 mt-1">Çizgiler duraktan durağa düz çizilir, aracın tam yolu değildir (hatların yol şekli veride yok). Harita: OpenStreetMap.</p>
+            </div>
         </div>
     </div>
 }
@@ -560,3 +569,9 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
     raylı hatlarda trenin tam geçiş saati bilinmediği için 0 ile sefer aralığı arası bekleme, Marmaray'da 8–15 dk bekleme. Hepsinin aynı anda en kötü olduğu durum üst sınırdır.
     Otobüs ve vapur tarifesi, yürüme ve minibüs / dolmuşun tahmini beklemesi için veride aralık olmadığından bunlar aralığa sabit girer; canlı trafikle aramada trafik payı yoktur (anlık ölçüm kullanılır).
 </p>
+
+@section Scripts {
+    <link rel="stylesheet" href="~/lib/leaflet/dist/leaflet.css" />
+    <script src="~/lib/leaflet/dist/leaflet.js"></script>
+    <script src="~/js/route-map.js" asp-append-version="true"></script>
+}

@@ -8,6 +8,7 @@
 //   - PrepareAsync: başlangıç / varışı durağa ya da adres / koordinat noktasına çevirir, aramanın grafını kurar
 //   - Network: bugünün tarifesi, kapanışlar ve trafik uygulanmış graf
 //   - AddPointsAsync: adres / koordinat noktası ve yakın duraklara yürüme bağlantıları (graf kopyasına)
+//   - MapJson / TourMapJson: rotayı haritada çizmek için veri (durak ve adres konumlarıyla)
 //   - LoadHistory / SaveHistory: arama geçmişini oturumda saklar
 // ============================================================
 using CreateMyRoute.DataStructures;
@@ -33,7 +34,8 @@ namespace CreateMyRoute.Pages
         MetroLinesService metroLines,
         HolidayService holidayService,
         TrafficService trafficService,
-        PointAccessService pointAccess) : PageModel
+        PointAccessService pointAccess,
+        StopLocations stopLocations) : PageModel
     {
         private const string HistoryKey = "SearchHistory";
 
@@ -130,6 +132,10 @@ namespace CreateMyRoute.Pages
 
         // Rotanın en iyi ve en kötü durumdaki süresi (saniye)
         public (int Best, int Worst) RangeOf(RouteResult route) => route.Range(step => RoadSpread(route, step), HeadwayOf);
+
+        // Haritada çizmek için rotanın / gezinin JSON verisi (Services/RouteMap.cs)
+        public string MapJson(RouteResult route) => RouteMap.ToJson(RouteMap.For(route, Locate));
+        public string TourMapJson(TourResult tour) => RouteMap.ToJson(RouteMap.ForTour(tour, Locate));
 
         public async Task<IActionResult> OnGetAsync()
         {
@@ -314,6 +320,11 @@ namespace CreateMyRoute.Pages
                  .WithTraffic(vehicle => MinibusNetworkBuilder.Vehicles.Contains(vehicle) ? Traffic.FreeFlowFactor   // ORS: trafiksiz süre
                                        : RouteResult.IsRoad(vehicle) ? Traffic.Factor                                // İETT tarifesi: ortalama trafik (gün boyu aynı)
                                        : 1);
+
+        // Durağın ya da bu aramadaki adres noktasının konumu; bilinmiyorsa null
+        private (double Lat, double Lon)? Locate(string stop) =>
+            _points != null && _points.TryGetValue(stop, out var point) ? point
+            : stopLocations.All.TryGetValue(stop, out var location) ? location : null;
 
         private SearchHistory LoadHistory() => SearchHistory.FromJson(HttpContext.Session.GetString(HistoryKey));
 
