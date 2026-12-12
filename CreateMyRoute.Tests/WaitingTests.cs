@@ -282,6 +282,27 @@ namespace CreateMyRoute.Tests
             Assert.Equal(At(8, 30), legs[2].Boarding!.Value.At);
             Assert.Equal(2, legs[2].StopCount);
             Assert.Equal(16 * 60, legs[1].StartSec);   // yürüme 08:16'da başlar (gece uyarısı bu saate bakar)
+            Assert.Equal(0, route.FirstWaitSeconds);   // ilk biniş (metro) tahmini 10 dk: yola geç çık denmez
+        }
+
+        [Fact]
+        public void FirstWait_IsTheTimedFirstBoardingsWait()
+        {
+            // S → T otobüs K, 08:12'de geçiyor; 08:00'de yola çıkan 12 dk bekler: en geç 08:12'de çıkılabilir
+            var g = new Graph();
+            g.AddStop("S");
+            g.AddStop("T");
+            TestData.Add(g, "S", "T", "Otobüs", "K", 10);
+            var t = new Timetable();
+            t.Add("K", "S", "T", At(8, 12));
+            var board = new DepartureBoard(new[] { t });
+
+            var route = Dijkstra.FindFastest(g, "S", "T", departures: board, startClock: At(8, 0))!;
+            route.Schedule(board, At(8, 0));
+
+            Assert.Equal(12 * 60, route.FirstWaitSeconds);
+            Assert.Equal(22, route.EstimatedMinutes);
+            Assert.Equal(10 * 60, route.EstimatedSeconds - route.FirstWaitSeconds);
         }
 
         [Fact]

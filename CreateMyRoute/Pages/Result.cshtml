@@ -492,6 +492,13 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                 {
                     <span class="text-muted small">(@Duration.Format(route.WaitMinutes) durakta bekleme dahil)</span>
                 }
+                @if (route.FirstWaitSeconds >= 60)
+                {
+                    <div class="small text-muted" title="İlk aracın geliş saati tahmini: birkaç dakika erken çıkmak iyi olur">
+                        🚶 Yola en geç şu saatte çık: <strong>@Clock(Model.StartClock + route.FirstWaitSeconds)</strong>, ilk durakta beklemezsin;
+                        yolculuk <strong>~@Duration.Format(Connection.Minutes(route.EstimatedSeconds - route.FirstWaitSeconds))</strong> (ilk durakta bekleme hariç)
+                    </div>
+                }
             </div>
             <form method="post" asp-page-handler="Save" asp-route-index="@i">
                 @{ HiddenQuery(); }

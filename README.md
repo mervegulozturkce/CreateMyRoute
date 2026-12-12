@@ -37,6 +37,7 @@
 - **Durakta bekleme:** Araca her binişte (yola çıkarken, aktarmada, yürüdükten sonra, aynı hatta ters yöne dönerken) durağa varış saatinden sonra o durağa gelen ilk aracın saatine kadar beklenir. Saati bilinen bir araca aktarmada gelen araç en az 3 dk sonra olmalı (tahmini aktarma payı). Aktarmada ekranda "X dk yürüme + Y dk bekleme = Z dk aktarma" yazar. Dijkstra en hızlı rotayı bu beklemelerle seçer; o saatten sonra seferi kalmayan hat kullanılmaz (ayrıntı: *Süreler nereden geliyor?*).
 - **Yola çıkış saati:** Normalde arama anıdır. Adrese `?At=2026-12-14T10:00` eklenirse o saate göre hesaplanır; canlı trafik yerine o gün türünün (hafta içi / cumartesi / pazar) o saatteki olağan trafiği uygulanır: İBB'nin son 28 günlük saatlik indeksinin o saatteki ortalaması (ekranda en sakin ve en yoğun günle birlikte yazılı).
 - **Saate göre trafik:** Yola çıkılan saatte canlı (ya da seçilen saatin olağan) trafik, yolculuk sonraki saatlere taşarsa o saatlerdeki otobüs / minibüs / dolmuş adımlarında o gün türü ve saatin olağan trafiği uygulanır (İBB, son 28 gün; ör. 17:30'da çıkılan yolculuğun 18:00'den sonraki otobüsü 18:00 trafiğiyle). Arama da (Dijkstra) aynı kuralla seçer. Canlı ölçüm yalnızca ölçüldüğü saat için bilindiği için geçişte ayrıca bir süre seçilmedi: saat değişince değişir. A* tahmini, trafiğin en hafif saatine göre kurulur ki tahmin gerçek süreyi aşmasın.
+- **En geç çıkış saati:** İlk aracın saati biliniyorsa (tarife ya da sefer sıklığı) her rotada "Yola en geç şu saatte çık: 08:35" ve ilk durakta bekleme hariç yolculuk süresi yazar (Google Haritalar'ın gösterdiği süreyle aynı ölçü). Toplam süre ve sıralama değişmez: yola çıkış saatinden varışa kadar, ilk bekleme dahil. İlk binişte bekleme tahminiyse (minibüs 10 dk, Marmaray 8–15 dk) yazılmaz.
 - **Süre aralığı:** Her rotada ortadaki tahminin yanında verideki en iyi ve en kötü durum yazar ("~44 dk (en iyi–en kötü: 42–45 dk)"). Parçaların veriden bilinen oynama payları toplanır: seçilen saatte karayolu adımlarında İBB'nin son 28 günde o gün türü ve saatte ölçtüğü en sakin / en yoğun trafik (adımın başladığı saate göre); raylı hatlarda trenin tam geçiş saati bilinmediği için 0 ile sefer aralığı arası bekleme (aktarma payı korunur; ilk trene kadar beklemek gibi aralıktan uzun bekleme sabit); Marmaray'da 8–15 dk bekleme. Otobüs / vapur tarifesi, yürüme ve minibüs / dolmuşun tahmini 10 dk beklemesi için veride aralık yok, sabit girer. Canlı trafikle (şimdi) aramada yola çıkılan saatte trafik payı yoktur (anlık ölçüm kullanılır), sonraki saatlerdeki adımlarda vardır. İETT seferlerinin saatler arası farkı ayrıca eklenmez: o fark da trafikten geldiği için iki kez sayılırdı.
 - **Gece kuralı:** Minibüs ve dolmuşun çalışma saatleri yayımlanmıyor; 23:00–06:00 arası bunlara binen rota önerilmez (kullanıcının kararı; 23:00'ten önce binilmişse yolculuk sürer).
 - **Gezi planı:** Güzergâha yakın müze, park vb. önerilir; seçilen yerlere en kısa sırayla uğranır. Yerlerdeki gezi süreleri resmî bir kaynaktan değil, elle yazılmış (`yerler.csv`, `ZiyaretDk`); ekranda "tahmini" notuyla gösterilir.
@@ -101,7 +102,7 @@ Eşit süreli rotalar: Dijkstra aynı sürede önce daha az aktarmalı, sonra da
 | `Data/` | Başlangıç grafı (`duraklar.csv`, `baglantilar.csv`; açılışta resmî verilerle güncellenir), `yerler.csv`, `semtler.csv` |
 | `App_Data/` | İndirilen veriler ve OpenRouteService önbelleği (git'e gönderilmez) |
 | `tools/CreateMyRoute.DataGen/` | Başlangıç CSV'lerini üreten program |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 275 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 276 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -264,7 +265,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **275 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **276 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests

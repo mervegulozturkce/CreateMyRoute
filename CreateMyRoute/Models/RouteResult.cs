@@ -4,6 +4,7 @@
 //   - Steps: rotanın bağlantıları; süre, aktarma, durak, yürüme, vapur, raylı yüzde hesapları
 //   - IsRail / IsRoad: raylı sistem mi, trafiğe takılan araç mı
 //   - Schedule: her binişte durakta beklenen süre ve binilen seferin kendi süresi (sefer saatlerinden)
+//   - FirstWaitSeconds: ilk durakta bekleme (yola o kadar geç çıkılabilir; ekranda "en geç şu saatte çık")
 //   - StepSeconds / StepStart: adımın süresi ve yola çıkıştan kaç saniye sonra başladığı
 //   - Boards: bir bağlantıda araca binilir mi
 //   - Range: en iyi ve en kötü durumdaki süre (trafiğin o saatteki en sakin / en yoğun günü, sefer aralığı, Marmaray bekleme aralığı)
@@ -51,6 +52,12 @@ namespace CreateMyRoute.Models
 
         // Yol + bekleme: gerçeğe yakın toplam (Dijkstra'nın en küçüklediği değer)
         public int EstimatedSeconds => TotalSeconds + WaitSeconds + StationWalkSeconds;
+
+        // İlk binişte durakta beklenen süre: yola bu kadar geç çıkılırsa aynı araca beklemeden binilir (Google Haritalar'ın
+        // gösterdiği gibi). Yalnızca aracın saati biliniyorsa (tarife / sefer sıklığı); tahmini 10 dk ya da Marmaray'ın
+        // 8–15 dk beklemesinde 0. Schedule'dan sonra anlamlı.
+        public int FirstWaitSeconds =>
+            Boardings.Count > 0 && Boardings.MinBy(b => b.Key).Value is { Kind: BoardingKind.Timed } first ? first.WaitSec : 0;
         public int EstimatedMinutes => Connection.Minutes(EstimatedSeconds);
 
         // Aktarma = araçtan inip farklı hatta bir araca binmek. Yürüme hat sayılmaz
