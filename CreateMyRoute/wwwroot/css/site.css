@@ -64,3 +64,12 @@ body {
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+
+/* Rota adımlarında kısa "ⓘ tahmini" işareti: açıklaması üstüne gelince (title) görünür */
+.info {
+  color: #6c757d;
+  font-size: 0.8rem;
+  cursor: help;
+  border-bottom: 1px dotted #adb5bd;
+  margin-left: 0.25rem;
+}
