@@ -141,8 +141,28 @@ namespace CreateMyRoute.Services
                     days.UnionWith(tableDays);
 
                 var piers = rows.FirstOrDefault(r => r.Class.Contains("table-head-text")).Cells?.Select(Pier).ToList();
+                if (piers is { Count: 1 })
+                {
+                    // İki iskeleli hat ("Kadıköy-Beşiktaş"): her tablo bir iskeleden kalkış saatleri, varış saati yok
+                    // (süre okunamaz). Varış iskelesi hat adındaki öbür iskele.
+                    var ends = name.Split('-').Select(Pier).ToList();
+                    if (ends.Count != 2 || !ends.Contains(piers[0]))
+                        continue;
+                    string to = ends.First(e => e != piers[0]);
+                    int last = 0;
+                    foreach (var (_, cells) in rows.Where(r => r.Cells.Count == 1))
+                        if (Time(cells[0]) is TimeSpan at)
+                        {
+                            int m = (int)at.TotalMinutes;
+                            if (m < last)
+                                m += 24 * 60;   // gece yarısını geçen sefer
+                            last = m;
+                            departures.Add((piers[0], to, tableDays, m * 60));
+                        }
+                    continue;
+                }
                 if (piers == null || piers.Count < 2)
-                    continue;   // iki iskeleli hat: sadece kalkış saatleri, süre yok
+                    continue;
                 int lastStart = 0;   // önceki seferin ilk kalkışı (dakika): gece yarısından sonraki seferler tablonun sonunda
                 foreach (var (_, cells) in rows.Where(r => r.Cells.Count == piers.Count))
                 {

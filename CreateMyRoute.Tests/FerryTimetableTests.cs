@@ -101,6 +101,39 @@ namespace CreateMyRoute.Tests
             Assert.Equal("Kadıköy-Kabataş", line.Name);
             Assert.Empty(line.Segments);
             Assert.Equal(new[] { ServiceDay.Saturday }, line.Days);
+            // Kalkış saatleri okunur; varış iskelesi hat adındaki öbür iskele (süre yok)
+            Assert.Equal(new[] { 7 * 3600 + 40 * 60, 8 * 3600 + 10 * 60 }, line.Departures!.Select(d => d.Seconds));
+            Assert.All(line.Departures!, d => Assert.Equal(("Kadıköy", "Kabataş"), (d.From, d.To)));
+        }
+
+        [Fact]
+        public void Apply_TwoPierLineGetsOfficialDeparturesWithOldDuration()
+        {
+            var g = new Graph();
+            foreach (var s in new[] { "Kadıköy", "Beşiktaş", "Karaköy", "Üsküdar", "Aşiyan" })
+                g.AddStop(s);
+            g.AddConnection(new Connection { From = "Kadıköy", To = "Beşiktaş", Vehicle = "Vapur", Line = "Kadıköy-Beşiktaş", DurationSec = 1200 });
+            var all = Enum.GetValues<ServiceDay>().ToHashSet();
+            var timetable = new FerryTimetable(new List<FerryLine>
+            {
+                // Kadıköy ve Beşiktaş'a birlikte uğrayan resmî hat var: eski kural tek başına bu hattı silerdi
+                new("Kadıköy-Karaköy-Beşiktaş", all, new() { new("Kadıköy", "Karaköy", 1200, 5), new("Karaköy", "Beşiktaş", 900, 5) }),
+                new("Kadıköy-Beşiktaş", all, new(), new()
+                {
+                    new("Kadıköy", "Beşiktaş", all, 10 * 3600 + 15 * 60), new("Beşiktaş", "Kadıköy", all, 10 * 3600 + 45 * 60)
+                }),
+                new("Üsküdar-Aşiyan", all, new(), new() { new("Üsküdar", "Aşiyan", all, 9 * 3600) })   // eski süresi yok
+            }, DateTime.Now);
+
+            var update = FerryNetworkBuilder.Apply(g, timetable, new List<StationPoint>(), new Dictionary<string, StationPoint>());
+
+            var ferries = g.Stops.SelectMany(g.GetNeighbors).Where(c => c.Line == "Kadıköy-Beşiktaş").ToList();
+            Assert.Equal(1200, ferries.Single(c => c.From == "Kadıköy").DurationSec);   // eski (elle yazılmış) süre
+            Assert.Equal(1200, ferries.Single(c => c.From == "Beşiktaş").DurationSec);
+            Assert.Contains("Kadıköy-Beşiktaş", update.Kept);                           // ekranda "doğrulanmadı"
+            Assert.Equal(new[] { "Üsküdar-Aşiyan" }, update.NoDuration);
+            Assert.Equal(10 * 3600 + 15 * 60, update.Departures[ServiceDay.Weekday].Next("Kadıköy-Beşiktaş", "Kadıköy", "Beşiktaş", 10 * 3600));
+            Assert.DoesNotContain(g.Stops.SelectMany(g.GetNeighbors), c => c.Line == "Üsküdar-Aşiyan");
         }
 
         [Fact]

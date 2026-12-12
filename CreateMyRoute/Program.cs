@@ -98,6 +98,9 @@ builder.Services.AddSingleton(sp =>
             ferry.Lines, ferry.Links, ferry.NewPiers.Count > 0 ? string.Join(", ", ferry.NewPiers) : "yok");
         if (ferry.Kept.Count > 0)
             log.LogInformation("Tarifede süresi olmayan, eski süresiyle bırakılan vapur hatları: {Lines}", string.Join(", ", ferry.Kept));
+        if (ferry.NoDuration is { Count: > 0 })
+            log.LogInformation("Kalkış saatleri olan ama süresi hiç bilinmediği için eklenmeyen iki iskeleli vapur hatları: {Lines}",
+                string.Join(", ", ferry.NoDuration));
         if (ferry.Renamed.Count > 0)
             log.LogInformation("Aynı adlı istasyondan uzak olduğu için ayrı durak olan iskeleler: {Piers}", string.Join(", ", ferry.Renamed));
         // Bugünün tarife günü: tam gün resmî tatil pazar sayılır (Diyanet'in resmî tatil listesi)

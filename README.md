@@ -51,7 +51,7 @@
 | Marmaray, M11 | Ulaştırma Bakanlığı'nın açıkladığı süreler (Marmaray Halkalı–Gebze 108 dk; M11 bölüm bölüm: Halkalı'dan Havalimanı 30, Göktürk 43, Kağıthane 54, Gayrettepe 57 dk), durak aralarına İBB konumlarından kuş uçuşu mesafeyle orantılı bölünür (konum yoksa eşit). TCDD'nin sefer sistemi giriş istediği için canlı okunamıyor; ekranda "canlı değil" notu var | Etkilenmez |
 | Otobüs, metrobüs | İETT'nin resmî sefer verisi (GTFS): binilen seferin kendi süresi (sabah / akşam farklı), duraklar arasına kuş uçuşu mesafeyle orantılı bölünür (resmî veride ara durak saati yok) | Süre × (1 + indeks/100) ÷ (1 + son 28 günün ortalaması/100); indeks şimdi aranıyorsa canlı ölçüm, ileri saatte o gün türü ve saatin olağan değeri. İETT GTFS'teki sefer süresi gün boyu aynı (2.687 güzergâhın hepsinde 08:00 ve 18:00 seferi 12:00'dekiyle aynı süre), yani ortalama trafiği temsil ediyor; bu yüzden sadece ortalamadan sapma eklenir. 28 günlük geçmiş alınamazsa son 24 saatin ortalaması |
 | Minibüs, dolmuş | Resmî süre yok: İBB'nin resmî güzergâh ve duraklarında OpenRouteService'in trafiksiz araç süresi, en fazla 15 km/sa hızla (bkz. *Hız sınırları*). Ekranda "tahmini" notuyla | Süre × (1 + indeks/100) (indeks, trafiksiz süreye göre yüzde kaç uzun sürdüğünü gösterir; şimdi canlı, ileri saatte olağan değer) |
-| Vapur | Şehir Hatları'nın resmî sefer tarifesi: her iskele arası, o hattın seferlerindeki saat farklarının ortancası (iskelede bekleme dahil). Bugün tarifeye göre çalışmayan hat (ör. sadece hafta sonu olan) rotalarda kullanılmaz. Tarifede süresi yayımlanmayan hatlar (Kartal–Adalar) eski elle yazılmış süreyle kalır; ekranda "doğrulanmadı" notu var | Etkilenmez |
+| Vapur | Şehir Hatları'nın resmî sefer tarifesi: her iskele arası, o hattın seferlerindeki saat farklarının ortancası (iskelede bekleme dahil). Bugün tarifeye göre çalışmayan hat (ör. sadece hafta sonu olan) rotalarda kullanılmaz. Tarifede süresi yayımlanmayan hatlar (Kartal–Adalar; iki iskeleli Kadıköy–Beşiktaş ve Kadıköy–Kabataş, bunların kalkış saatleri resmî) eski elle yazılmış süreyle kalır; ekranda "doğrulanmadı" notu var. Eski süresi de olmayan iki iskeleli hatlar (Üsküdar–Aşiyan, Beykoz–Sarıyer, Küçüksu–İstinye, İstinye–Çubuklu) rotalarda yok | Etkilenmez |
 | Yürüme | OpenRouteService yaya yolu mesafesi (OpenStreetMap) ÷ 4 km/sa, yukarı yuvarlanır; en fazla 10 dk | Etkilenmez |
 
 **Durakta bekleme** = durağa gelen ilk aracın saati − durağa varış saati (`Timetable`, `DepartureBoard`):
@@ -83,7 +83,7 @@ Tarife günlerinde bilinen sınırlar:
 - Şehir Hatları'nın bayram duyuruları okunmaz; vapurda yalnızca "tam gün resmî tatil = pazar tarifesi" kuralı uygulanır.
 - İETT'nin GTFS verisindeki tarife günleri (calendar) 16 Mart – 31 Aralık 2026 için geçerli. İETT yenisini yayımlayınca program günlük indirmede alır; yayımlanmazsa açılışta uyarı yazılır ve eski günler kullanılır.
 
-Vapur tarifesinde bilinen sınırlar: gece seferleri (tarifedeki "GECELER" tabloları) rotalara alınmaz; iki iskeleli hatların tarifesinde yalnızca kalkış saatleri olduğu için yolculuk süresi okunamaz. Özel işletmelerin vapurları (Dentur Avrasya, Turyol; ör. Üsküdar–Beşiktaş) grafta yok: Dentur'un sitesinde saatler yalnızca bilet kutusunda tarayıcıda yükleniyor, aracı sitelerin saatleri birbirini tutmuyor. Sonuç sayfasında not olarak yazar.
+Vapur tarifesinde bilinen sınırlar: gece seferleri (tarifedeki "GECELER" tabloları) rotalara alınmaz; iki iskeleli hatların tarifesinde yalnızca kalkış saatleri olduğu için yolculuk süresi okunamaz (kalkış saatleri okunur; süre eski elle yazılmış süre, yoksa hat eklenmez); sefer saatinin yanındaki yıldızlı dipnotlar ("* Cumartesi, pazar yapılmaz") okunmaz, o seferler tablonun bütün günlerinde sayılır. Özel işletmelerin vapurları (Dentur Avrasya, Turyol; ör. Üsküdar–Beşiktaş) grafta yok: Dentur'un sitesinde saatler yalnızca bilet kutusunda tarayıcıda yükleniyor, aracı sitelerin saatleri birbirini tutmuyor. Sonuç sayfasında not olarak yazar.
 
 İstasyon içi aktarma: aynı istasyonda iki hattın İBB noktası 10 m'den uzaksa aralarındaki yaya yolu OpenRouteService'ten alınır ve aktarmaya eklenir (3 dk aktarma payını kapsar). ORS istasyonun içini bilmediği için yolu kuş uçuşunun 3 katından uzunsa (rayın etrafından dolaşmış; eşik bizim, resmî değil) süre kullanılmaz, ekranda "istasyon içi yürüme bilinmiyor" yazar (Ayrılık Çeşmesi, İkitelli Sanayi, Kirazlı, Yenibosna, Boğaziçi Ü.-Hisarüstü).
 
@@ -101,7 +101,7 @@ Eşit süreli rotalar: Dijkstra aynı sürede önce daha az aktarmalı, sonra da
 | `Data/` | Başlangıç grafı (`duraklar.csv`, `baglantilar.csv`; açılışta resmî verilerle güncellenir), `yerler.csv`, `semtler.csv` |
 | `App_Data/` | İndirilen veriler ve OpenRouteService önbelleği (git'e gönderilmez) |
 | `tools/CreateMyRoute.DataGen/` | Başlangıç CSV'lerini üreten program |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 274 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 275 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -264,7 +264,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **274 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **275 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests
@@ -287,7 +287,7 @@ dotnet test CreateMyRoute.Tests
 | `PierTests.cs` | İBB GeoJSON'undan iskele noktaları (işletme adının atılması, Şehir Hatları iskelesinin seçilmesi, arabalı vapur iskelelerinin alınmaması, "Eyüp" → "Eyüpsultan"), graftaki iskelelerle eşleşme |
 | `ServiceDayTests.cs` | Diyanet tablosundan resmî tatiller (yarım gün arefe, 1,5 günlük Cumhuriyet Bayramı); gerçek İETT bayram duyurularından tarih → tarife (bayram dışındaki günler dahil, gün adı tutmayan satır alınmaz, Ocak günü sonraki yıl); duyuru yoksa haftanın günü; vapurda tatil = pazar; İETT calendar dosyasından hattın günleri; o gün seferi olmayan bağlantıların grafdan çıkarılması |
 | `WaitingTests.cs` | `LowerBound`; sonraki sefer, yön ayrımı (karşı yöne giden araç sayılmaz); ara durağa geliş seferin kendi süresiyle (sabah / akşam farklı); bilinmeyen hat, seferi kalmamış hat, gece yarısını geçen sefer (dünün tarifesi), yalnızca aralığı bilinen hat (Marmaray: ortası), Marmaray'ın istasyona göre ilk / son tren saati, gece dolmuş / minibüse binilmemesi, F4 / M11 saatleri, 3 dk aktarma payı, aynı hatta geri dönüşün yeni biniş sayılması, binilen seferin kendi yolculuk süresi, mesafeyle orantılı bölme; beklemenin Dijkstra'nın seçimini değiştirmesi; aktarmada yürüdükten sonra gelen ilk otobüs, aynı hatta devam edenin beklememesi; İETT seferlerinden ve vapur tarifesinden (gece yarısını geçen satır dahil) geçiş saatleri; Metro İstanbul sayfasından sefer sıklığı ve işletme saatleri (sitedeki farklı yazımlar, güne özel saatler, M5 gece metrosu, yaz / kış), trenlerin iki yönde açılıştan itibaren geçiş saatleri |
-| `FerryTimetableTests.cs` | Şehir Hatları tarife sayfasından iskele arası süre (ortanca, uğranmayan iskele, parantezli saat, gece seferleri alınmaz); tablo başlığından günler; bugün çalışmayan hatlar; vapur bağlantılarının grafa uygulanması (tarifede olmayan hattın kalması, istasyondan uzak iskelenin ayrı durak olması, eski hatların silinmesi) |
+| `FerryTimetableTests.cs` | İki iskeleli hatta kalkış saatleri ve eski süreyle eklenmesi (süresi olmayanın eklenmemesi); Şehir Hatları tarife sayfasından iskele arası süre (ortanca, uğranmayan iskele, parantezli saat, gece seferleri alınmaz); tablo başlığından günler; bugün çalışmayan hatlar; vapur bağlantılarının grafa uygulanması (tarifede olmayan hattın kalması, istasyondan uzak iskelenin ayrı durak olması, eski hatların silinmesi) |
 | `StationWalkTests.cs` | İstasyon içi aktarma: aynı istasyonda ayrı yerdeki hat noktası çiftleri (iki yön, aynı yerdekiler sorulmaz); uzun peron yürüyüşü treni kaçırtır, kısası 3 dk aktarma payının içinde kalır, süresi bilinmeyen çiftte yürüme 0 |
 | `TieTests.cs` | Eşit süreli rotalarda aynı otobüse aktarmasız binen yol ve yakın durakta bekleyen yol seçilir |
 | `PointTests.cs` | Koordinat yazımları (virgül / boşluk / noktalı virgül, sonda adres), İstanbul dışı ve biçimsiz yazının reddi; Nominatim adresinden il / bölge / posta kodu / ülkenin atılması; evden ilk durağa ve son duraktan varışa yürümenin rotaya girmesi |
