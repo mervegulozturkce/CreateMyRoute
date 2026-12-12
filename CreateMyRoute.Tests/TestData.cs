@@ -3,6 +3,7 @@
 // İçindekiler:
 //   - Folder: projenin gerçek Data klasörü (duraklar.csv, baglantilar.csv...)
 //   - RealGraph / RealStops: gerçek İstanbul grafı ve durak dizini (bir kez yüklenir)
+//   - Fares: projedeki İBB tarife PDF'lerinden (Data/tarife) okunan ücret tabloları (bir kez okunur)
 //   - SmallGraph: elle kurulmuş, sonucu kâğıt üzerinde bilinen küçük graf
 //   - TransferGraph: en hızlı rotanın aktarmalı, en az aktarmalı rotanın yavaş olduğu graf
 //   - AssertValidRoute: bir rotanın kopuksuz ve graftaki bağlantılardan oluştuğunu kontrol eder
@@ -19,6 +20,13 @@ namespace CreateMyRoute.Tests
         private static readonly Lazy<StopIndex> _realStops = new(() =>
             new StopIndex(RealGraph, new PlaceStore(Path.Combine(Folder, "yerler.csv")), new AreaStore(Path.Combine(Folder, "semtler.csv"))));
 
+        private static readonly Lazy<FareTables> _fares = new(() =>
+        {
+            string Text(string file) => TariffParser.Text(File.ReadAllBytes(Path.Combine(Folder, "tarife", file + ".pdf")));
+            return new FareTables(TariffParser.Taxi(Text("taksi"))!, TariffParser.Card(Text("istanbulkart"))!,
+                TariffParser.Minibus(Text("minibus"))!, TariffParser.Dolmus(Text("dolmus"))!);
+        });
+
         // Test programı bin klasöründen çalışır; çözüm dosyasını (CreateMyRoute.slnx) bulana kadar yukarı çıkılır
         public static string Folder
         {
@@ -34,6 +42,7 @@ namespace CreateMyRoute.Tests
 
         public static Graph RealGraph => _realGraph.Value;
         public static StopIndex RealStops => _realStops.Value;
+        public static FareTables Fares => _fares.Value;
 
         // A ─M1(2)─ B ─M1(2)─ C ─M1(2)─ D      metro: 3 durak, 6 dk
         // A ─X(5)── E ─X(5)── D                otobüs: 2 durak, 10 dk

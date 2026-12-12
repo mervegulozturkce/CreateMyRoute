@@ -10,6 +10,7 @@
 //   - AddPointsAsync: adres / koordinat noktası ve yakın duraklara yürüme bağlantıları (graf kopyasına)
 //   - FareOf / TourFareOf: toplu taşımayla kaç TL (İstanbulkart tam)
 //   - TaxiFareOf / TourTaxiFareOf: taksiyle gidilirse ücret aralığı (gezide her yer arası ayrı taksi)
+//   - Fares / TariffDocs / TariffProblems: İBB'den okunan ücret tarifeleri, geçerlilik tarihleri, okunamayanlar
 //   - MapJson / TourMapJson / CarMapJson: rotayı, geziyi ve arabayla yolu haritada çizmek için veri (durak ve adres konumlarıyla)
 //   - LoadHistory / SaveHistory: arama geçmişini oturumda saklar
 // ============================================================
@@ -39,7 +40,8 @@ namespace CreateMyRoute.Pages
         PointAccessService pointAccess,
         StopLocations stopLocations,
         CarRouteService carRoutes,
-        WeatherService weather) : PageModel
+        WeatherService weather,
+        TariffService tariffs) : PageModel
     {
         private const string HistoryKey = "SearchHistory";
 
@@ -77,6 +79,11 @@ namespace CreateMyRoute.Pages
         public bool Points => _points != null;
         // Arabayla süre: ORS'nin trafiksiz süresi × İBB trafik katsayısı (minibüsle aynı)
         public int CarMinutes => Car == null ? 0 : Connection.Minutes((int)Math.Round(Car.Seconds * Traffic.FreeFlowFactor));
+        // Ücret tarifeleri (İBB PDF'lerinden okunur, günde bir kez güncellenir; Services/TariffService.cs)
+        public FareTables Fares => tariffs.Current;
+        public IReadOnlyList<TariffDocument> TariffDocs => tariffs.Docs;
+        public IReadOnlyList<string> TariffProblems => tariffs.Problems;
+
         // Taksiyle aynı yoldan gidilirse ücret aralığı (TL; İBB tarifesi, Services/TaxiFare.cs)
         public (int Low, int High) TaxiFareOf(TaxiTariff tariff) =>
             Car == null ? (0, 0) : TaxiFare.Estimate(tariff, Car.Meters, Car.Seconds, Car.Seconds * Traffic.FreeFlowFactor);
@@ -160,7 +167,7 @@ namespace CreateMyRoute.Pages
         public (int Best, int Worst) RangeOf(RouteResult route) => route.Range(step => RoadSpread(route, step), HeadwayOf);
 
         // Toplu taşımayla ücret (İstanbulkart tam; Services/TransitFare.cs)
-        public FareResult FareOf(RouteResult route) => TransitFare.Compute(TransitFare.LegsOf(route, Locate));
+        public FareResult FareOf(RouteResult route) => TransitFare.Compute(TransitFare.LegsOf(route, Locate), Fares);
 
         // Gezinin ücreti: bacaklar tek sıra binişler (aktarma süresi gezi aralarında da sürer; bacak, önceki bacakların
         // yol + gezi süresi kadar sonra başlar)
@@ -173,7 +180,7 @@ namespace CreateMyRoute.Pages
                 legs.AddRange(TransitFare.LegsOf(leg.Route, Locate, offset));
                 offset += leg.Route.EstimatedMinutes + (leg.Visit?.VisitMinutes ?? 0);
             }
-            return TransitFare.Compute(legs);
+            return TransitFare.Compute(legs, Fares);
         }
 
         // Haritada çizmek için rotanın / gezinin JSON verisi (Services/RouteMap.cs)

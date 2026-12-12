@@ -39,7 +39,7 @@ namespace CreateMyRoute.Services
                 return BusUpdate.None;
 
             // Eski otobüs / metrobüs hatları ve onlara bağlı duraklar
-            var oldLines = graph.GetLines().Where(l => l.Vehicle is "Otobüs" or "Metrobüs").Select(l => l.Line).Distinct().ToList();
+            var oldLines = graph.GetLines().Where(l => l.Vehicle is "Otobüs" or "Metrobüs").Select(l => l.Line).ToHashSet();
             var oldStops = graph.Stops.Where(s => graph.GetNeighbors(s).Any(c => oldLines.Contains(c.Line))).ToList();
             foreach (var line in oldLines)
                 graph.RemoveLine(line);

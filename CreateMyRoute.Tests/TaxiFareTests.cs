@@ -12,7 +12,7 @@ namespace CreateMyRoute.Tests
 {
     public class TaxiFareTests
     {
-        private static readonly TaxiTariff Yellow = TaxiFare.Tariffs[0];
+        private static readonly TaxiTariff Yellow = TestData.Fares.Taxi[0];
 
         [Fact]
         public void NoTraffic_OpeningPlusDistanceUnits()
@@ -45,7 +45,7 @@ namespace CreateMyRoute.Tests
         [Fact]
         public void BlackTaxi_UsesItsOwnTariff()
         {
-            var black = TaxiFare.Tariffs.Single(t => t.Name == "Siyah taksi");
+            var black = TestData.Fares.Taxi.Single(t => t.Name == "Siyah taksi");
             // 122,30 + 100 × 8,15 = 937,30
             Assert.Equal((937, 937), TaxiFare.Estimate(black, 10_000, 1200, 1200));
         }

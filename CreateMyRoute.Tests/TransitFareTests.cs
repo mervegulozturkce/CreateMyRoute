@@ -17,7 +17,7 @@ namespace CreateMyRoute.Tests
         private static FareLeg Leg(string vehicle, string line, int start = 0, int hops = 1, string from = "A", string to = "B", double? km = null) =>
             new(vehicle, line, from, to, hops, start, km);
 
-        private static decimal Total(params FareLeg[] legs) => TransitFare.Compute(legs).Low;
+        private static decimal Total(params FareLeg[] legs) => TransitFare.Compute(legs, TestData.Fares).Low;
 
         [Fact]
         public void Transfers_GetCheaper()
@@ -45,7 +45,7 @@ namespace CreateMyRoute.Tests
             Assert.Equal(46.20m + 41.43m, Total(Leg("Metro", "M4"), Leg("Vapur", "x", 10, from: "Üsküdar", to: "Karaköy")));
             Assert.Equal(151.23m, Total(Leg("Vapur", "x", from: "Kabataş", to: "Büyükada")));
 
-            var unknown = TransitFare.Compute(new[] { Leg("Vapur", "x", from: "Üsküdar", to: "Karaköy") });
+            var unknown = TransitFare.Compute(new[] { Leg("Vapur", "x", from: "Üsküdar", to: "Karaköy") }, TestData.Fares);
             Assert.Equal(0m, unknown.Low);
             Assert.Single(unknown.Unknown);
         }
@@ -54,7 +54,7 @@ namespace CreateMyRoute.Tests
         public void SpecialBus_OwnFare_AndRangeWhenFareChangesOnTheWay()
         {
             Assert.Equal(46.20m + 92.40m, Total(Leg("Metro", "M2"), Leg("Otobüs", "25G", 10)));
-            var r = TransitFare.Compute(new[] { Leg("Otobüs", "76D") });
+            var r = TransitFare.Compute(new[] { Leg("Otobüs", "76D") }, TestData.Fares);
             Assert.Equal((46.20m, 79.28m), (r.Low, r.High));
             Assert.True(r.HasRange);
         }
@@ -67,7 +67,7 @@ namespace CreateMyRoute.Tests
             Assert.Equal(130m, Total(Leg("Dolmuş", "D31")));
             // minibüsten sonra otobüs yine ilk biniş
             Assert.Equal(43m + 46.20m, Total(Leg("Minibüs", "x", km: 2), Leg("Otobüs", "500", 10)));
-            Assert.Single(TransitFare.Compute(new[] { Leg("Dolmuş", "BŞK3") }).Unknown);
+            Assert.Single(TransitFare.Compute(new[] { Leg("Dolmuş", "BŞK3") }, TestData.Fares).Unknown);
         }
 
         [Fact]
@@ -82,7 +82,7 @@ namespace CreateMyRoute.Tests
 
             Assert.Equal(2, legs.Count);
             Assert.Equal(("Metrobüs", 2, "A", "C"), (legs[0].Vehicle, legs[0].Hops, legs[0].From, legs[0].To));
-            Assert.Equal(39.57m + 34.40m, TransitFare.Compute(legs).Low);
+            Assert.Equal(39.57m + 34.40m, TransitFare.Compute(legs, TestData.Fares).Low);
         }
     }
 }

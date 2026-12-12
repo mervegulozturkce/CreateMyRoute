@@ -2,13 +2,12 @@
 // TaxiFare.cs — taksiyle gidilirse ücret (İBB taksi ücret tarifesi)
 // İçindekiler:
 //   - TaxiTariff: bir taksi türünün açılış, 100 m, dakika ve en az ücreti
-//   - Tariffs: sarı, turkuaz, 8 kişilik sarı, siyah taksi (20.07.2026'dan geçerli tarife)
 //   - Estimate: bir taksi yolculuğunun ücreti (taksimetre gibi 100 m / 1 dk birimleriyle), en az / en çok
 //   - EstimateRides: art arda ayrı taksilerle gidilirse toplam (gezi: her yer arası ayrı biniş)
 // ============================================================
 // Kaynak: İBB Toplu Ulaşım Hizmetleri Müdürlüğü, "Taksi Taşımacılığı Segmentleri ve Ücret Tarifesi"
-// (https://tuhim.ibb.gov.tr/ucret-tarifeler/), 17.07.2026 tarih ve 813 sayılı İBB Meclis Kararı, 20.07.2026'dan geçerli.
-// Tarife değişince buradaki rakamlar elle güncellenir (PDF; okunabilir bir servisi yok).
+// (https://tuhim.ibb.gov.tr/ucret-tarifeler/). Rakamlar PDF'ten okunur (TariffParser.Taxi, TariffService günde bir kez
+// İBB'den yenisini indirir): sarı, turkuaz, 8 kişilik sarı, siyah taksi.
 //
 // Taksimetre gibi birimle sayılır: her tamamlanan 100 m'de "birim mesafe ücreti" (sarıda 4,80 TL), hız dönüşüm
 // hızının (12,5 km/sa) altındayken her tamamlanan dakikada "birim zaman ücreti" (sarıda 9,98 TL). Yolculukta ne kadar
@@ -25,15 +24,6 @@ namespace CreateMyRoute.Services
 
     public static class TaxiFare
     {
-        public static readonly IReadOnlyList<TaxiTariff> Tariffs = new[]
-        {
-            // Açılış, birim mesafe (100 m), birim zaman (1 dk), yolculuk başına en az ücret
-            new TaxiTariff("Sarı taksi", 71.94m, 4.80m, 9.98m, 230.00m),
-            new TaxiTariff("Turkuaz taksi", 82.73m, 5.51m, 11.47m, 265.00m),
-            new TaxiTariff("8 kişilik sarı taksi", 93.52m, 6.23m, 12.97m, 300.00m),
-            new TaxiTariff("Siyah taksi", 122.30m, 8.15m, 16.96m, 400.00m)
-        };
-
         // meters: yol mesafesi, freeFlowSeconds: trafiksiz süre, trafficSeconds: trafikle süre. TL, tam sayıya yuvarlı
         public static (int Low, int High) Estimate(TaxiTariff tariff, double meters, double freeFlowSeconds, double trafficSeconds)
         {

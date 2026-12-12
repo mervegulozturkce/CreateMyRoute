@@ -2,7 +2,7 @@
 // Program.cs — uygulamanın başlangıcı
 // İçindekiler:
 //   - Servislerin kaydı: graf, Trie, StopIndex, planlayıcılar, favoriler, gezi yerleri, semtler
-//   - Canlı veri servisleri: Metro İstanbul (hatlar ve sefer durumu), İBB istasyon konumları, Şehir Hatları, İETT, İBB trafik,
+//   - Canlı veri servisleri: Metro İstanbul (hatlar ve sefer durumu), İBB istasyon konumları, Şehir Hatları, İETT, İBB trafik, İBB ücret tarifeleri,
 //     Şehir Hatları tarifesi, Diyanet resmî tatilleri, İBB iskele konumları, İBB minibüs / taksi dolmuş hatları, OpenRouteService (yürüme ve minibüs / dolmuş süreleri), yapay zekâ
 //   - Açılışta grafın yüklenmesi, İETT duyurularının arka planda okunması ve web uygulamasının ayarları
 // ============================================================
@@ -33,15 +33,16 @@ builder.Services.AddSingleton(sp =>
     var env = sp.GetRequiredService<IWebHostEnvironment>();
     var timer = new StartupTimer();   // açılışın adım adım süresi (log'a tek satır)
 
-    // Birbirini beklemeyen okumalar (internet ve disk) en başta birlikte başlar; graf yine aşağıdaki sırayla kurulur,
+    // Birbirini beklemeyen okumalar (internet ve disk) en başta birlikte başlar (diskten okuyanlar Task.Run ile: okumanın
+    // senkron başı açılışı bekletmesin); graf yine aşağıdaki sırayla kurulur,
     // sonuç sırayla okumakla aynı. Her adım kendi verisini kullanmadan önce bekler.
     var lines = sp.GetRequiredService<MetroLinesService>().LoadAsync();
     var points = sp.GetRequiredService<RailStationsService>().LoadAsync();
     var piersLoading = sp.GetRequiredService<PierService>().LoadAsync();
-    var timetableLoading = sp.GetRequiredService<FerryTimetableService>().LoadAsync();
+    var timetableLoading = Task.Run(() => sp.GetRequiredService<FerryTimetableService>().LoadAsync());
     var holidaysLoading = sp.GetRequiredService<HolidayService>().GetAsync();
-    var gtfsLoading = sp.GetRequiredService<IettGtfsService>().LoadAsync();
-    var minibusLoading = sp.GetRequiredService<MinibusService>().LoadAsync();
+    var gtfsLoading = Task.Run(() => sp.GetRequiredService<IettGtfsService>().LoadAsync());
+    var minibusLoading = Task.Run(() => sp.GetRequiredService<MinibusService>().LoadAsync());
     var ors = sp.GetRequiredService<OrsMatrixService>();
     ors.Preload(OrsMatrixService.Walking);   // 50 MB'ı aşan yürüme önbelleği
     ors.Preload(OrsMatrixService.Driving);
@@ -408,6 +409,15 @@ builder.Services.AddHttpClient(WeatherService.HttpClientName, c =>
     c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0 (ders projesi)");
 });
 builder.Services.AddSingleton<WeatherService>();
+
+// Ücret tarifeleri (İBB PDF'leri): açılışta diskteki son tarife, arka planda günde bir kez İBB'den yenisi
+builder.Services.AddHttpClient(TariffService.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(60);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("CreateMyRoute/1.0 (ders projesi)");
+});
+builder.Services.AddSingleton<TariffService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<TariffService>());
 
 // Listede olmayan yer adı için en yakın durağı AI'a sorar (key yoksa devre dışı)
 builder.Services.AddHttpClient(AiStopMatcher.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(20));

@@ -39,7 +39,7 @@
     // Toplu taşıma ücreti: "~92 TL" ya da "~92–138 TL"; ücreti bilinmeyen biniş varsa "+ bilinmeyen" ve hangileri
     void FareText(FareResult fare)
     {
-        <span class="badge text-bg-light border" title="İstanbulkart tam bilet (İBB tarifesi, 20.07.2026); ayrıntı sayfanın altında">
+        <span class="badge text-bg-light border" title="İstanbulkart tam bilet (İBB tarifesi, @ValidFrom("İstanbulkart")); ayrıntı sayfanın altında">
             💳 ~@(fare.HasRange ? $"{FareResult.Round(fare.Low)}–{FareResult.Round(fare.High)}" : FareResult.Round(fare.Low).ToString()) TL@(fare.Unknown.Count > 0 ? " + bilinmeyen" : "")
         </span>
         @if (fare.Unknown.Count > 0)
@@ -47,6 +47,9 @@
             <span class="small text-muted">(ücreti tarifede bulunamadı: @string.Join(", ", fare.Unknown))</span>
         }
     }
+
+    // Tarifenin PDF'teki geçerlilik tarihi: "20.07.2026'dan geçerli" (okunamadıysa boş)
+    string ValidFrom(string name) => Model.TariffDocs.FirstOrDefault(x => x.Name == name)?.ValidFrom is DateOnly d ? $"{d:dd.MM.yyyy}'dan geçerli" : "";
 
     // Taksi ücreti aralığı: "450–520 TL", ikisi aynıysa "450 TL"
     string TaxiRange(int low, int high) => low == high ? $"{low} TL" : $"{low}–{high} TL";
@@ -492,12 +495,12 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
             <div class="mb-2"><span class="badge text-bg-dark">Başlangıç</span> @Model.FromName</div>
             @if (Model.TourTaxi is { Count: > 0 } rides)
             {
-                var (tourLow, tourHigh) = Model.TourTaxiFareOf(TaxiFare.Tariffs[0]);
+                var (tourLow, tourHigh) = Model.TourTaxiFareOf(Model.Fares.Taxi[0]);
                 <div class="mb-2">
                     🚕 <strong>Taksiyle gezersen:</strong> ~@Duration.Format(Model.TourTaxiMinutes) yol + ~@Duration.Format(tour.VisitMinutes) gezi =
                     <strong>~@Duration.Format(Model.TourTaxiMinutes + tour.VisitMinutes)</strong>, sarı taksi <strong>~@TaxiRange(tourLow, tourHigh)</strong>
                     <div class="small text-muted">
-                        ⓘ @rides.Count ayrı taksi (her yerde inip yenisine binersin): her binişte açılış ücreti ve en az @TaxiFare.Tariffs[0].Minimum.ToString("0") TL yeniden ödenir.
+                        ⓘ @rides.Count ayrı taksi (her yerde inip yenisine binersin): her binişte açılış ücreti ve en az @Model.Fares.Taxi[0].Minimum.ToString("0") TL yeniden ödenir.
                         Ücret tahmini (İBB taksi tarifesi; trafikte ne kadar yavaş gidileceği bilinmediği için aralık), köprü / otoyol ücreti dahil değil;
                         her yere yerin bağlı olduğu durağın konumuna gidilir sayılır.
                     </div>
@@ -554,19 +557,19 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
             </div>
         </div>
         <div class="card-body">
-            @{ var (taxiLow, taxiHigh) = Model.TaxiFareOf(TaxiFare.Tariffs[0]); }
+            @{ var (taxiLow, taxiHigh) = Model.TaxiFareOf(Model.Fares.Taxi[0]); }
             <div class="mb-2">
                 🚕 <strong>Taksiyle ~@TaxiRange(taxiLow, taxiHigh)</strong> <span class="text-muted small">(sarı taksi; süre ve yol arabayla aynı)</span>
                 <div class="small text-muted">
-                    @for (int t = 1; t < TaxiFare.Tariffs.Count; t++)
+                    @for (int t = 1; t < Model.Fares.Taxi.Count; t++)
                     {
-                        var tariff = TaxiFare.Tariffs[t];
+                        var tariff = Model.Fares.Taxi[t];
                         var (low, high) = Model.TaxiFareOf(tariff);
                         <span class="me-3">@tariff.Name: ~@TaxiRange(low, high)</span>
                     }
                 </div>
                 <div class="small text-muted">
-                    ⓘ Taksi ücreti tahmini: İBB taksi tarifesinden (20.07.2026'dan geçerli) hesaplandı. Taksimetre 12,5 km/sa'in altında
+                    ⓘ Taksi ücreti tahmini: İBB taksi tarifesinden (@ValidFrom("taksi")) hesaplandı. Taksimetre 12,5 km/sa'in altında
                     dakikaya göre işler; trafikte ne kadar yavaş gidileceği bilinmediği için alt ucu hiç yavaşlamadan, üst ucu trafiğin eklediği
                     süre hep yavaş geçerse. Köprü / otoyol ücreti dahil değil.
                 </div>
@@ -673,13 +676,18 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
     Otobüs ve vapur tarifesi, yürüme ve minibüs / dolmuşun tahmini beklemesi için veride aralık olmadığından bunlar aralığa sabit girer; canlı trafikle aramada trafik payı yoktur (anlık ölçüm kullanılır).
 </p>
 <p class="text-muted small">
-    💳 Ücret: İBB'nin İstanbulkart, minibüs ve taksi dolmuş tarifeleri (17.07.2026 tarih ve 813 sayılı Meclis Kararı, 20.07.2026'dan geçerli), <strong>tam bilet</strong> (öğrenci, indirimli, abonman farklıdır).
-    Otobüs, metro, tramvay, füniküler ve teleferikte ilk biniş @TransitFare.Compute(new[] { new FareLeg("Otobüs", "", "", "", 1, 0) }).Low.ToString("0.00") TL, ilk binişten sonraki @TransitFare.TransferWindowMinutes dk içindeki binişler aktarma ücretiyle;
+    💳 Ücret: İBB'nin ücret tarifeleri (@string.Join("; ", Model.TariffDocs.GroupBy(d => d.ValidFrom).Select(g => $"{string.Join(", ", g.Select(d => d.Name))} {ValidFrom(g.First().Name)}"))), <strong>tam bilet</strong> (öğrenci, indirimli, abonman farklıdır).
+    Rakamlar İBB'nin tarife PDF'lerinden okunur; uygulama günde bir kez İBB'nin sitesinde yeni tarife olup olmadığına bakar, varsa kendiliğinden geçer.
+    Otobüs, metro, tramvay, füniküler ve teleferikte ilk biniş @Model.Fares.Card.Ladder[0].ToString("0.00") TL, ilk binişten sonraki @TransitFare.TransferWindowMinutes dk içindeki binişler aktarma ücretiyle;
     metrobüs, Marmaray ve M11 durak sayısına göre (aktarma indirimi yok; M11'de tarife indirim yazıyor ama nasıl uygulandığını yazmadığı için tam ücret); vapurda iskele çiftinin ücreti, aktarmayla binişte deniz aktarma ücreti, Adalar sabit.
     Ekspres ve köprü geçişli otobüs hatlarında hattın kendi ücreti; tarife değişme noktası olan hatlarda nereden binildiğine göre değiştiği için aralık yazılır.
     Minibüs ve dolmuş nakit: minibüste km'ye göre (mesafe duraklar arası kuş uçuşu toplamı, gerçek yol biraz uzun olabilir), dolmuşta hattın ücreti.
     Hesaba katılmayanlar: gece 00:30–05:30 çift tarife, kişiselleştirilmiş kartla denize / denizden aktarmada %50 indirim, bazı hatlar arasındaki ücretsiz aktarmalar. Tarifede ücreti olmayan vapur iskele çiftleri "bilinmeyen" yazılır.
 </p>
+@foreach (var problem in Model.TariffProblems)
+{
+    <div class="alert alert-warning small py-2">⚠️ @problem</div>
+}
 
 @section Scripts {
     <link rel="stylesheet" href="~/lib/leaflet/dist/leaflet.css" />
