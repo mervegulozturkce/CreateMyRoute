@@ -71,7 +71,9 @@ namespace CreateMyRoute.Services
             int implausible = 0;
             foreach (var ((from, to), walk) in walks)
             {
-                if (walk.Seconds is not double ors || !graph.HasStop(from.Name) || !graph.HasStop(to.Name))
+                // Aynı ada bağlanan iki nokta (M2 ve Marmaray "Yenikapı") arasında yürüme durağın kendisine döner: eklenmez
+                // (istasyon içi aktarma yürüyüşü bekleme satırında ayrıca hesaplanır)
+                if (walk.Seconds is not double ors || from.Name == to.Name || !graph.HasStop(from.Name) || !graph.HasStop(to.Name))
                     continue;
                 double sec = Seconds(walk, ors);
                 if (sec > MaxWalkSeconds)

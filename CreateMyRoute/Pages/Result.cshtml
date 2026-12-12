@@ -160,7 +160,7 @@
                     </span>
                     <span>
                         @leg.From → <strong>@leg.To</strong>
-                        <span class="text-muted small">(@leg.StopCount durak, @Duration.Format(leg.Minutes))</span>
+                        <span class="text-muted small">(@leg.StopCount durak, @(leg.Minutes == 0 ? "1 dk'dan az" : Duration.Format(leg.Minutes)))</span>
                         @if (StatedTripTimes.Find(leg.Line) is StatedTripTime stated)
                         {
                             <span class="info" title="Bakanlığın açıkladığı sürelerden (@stated.Summary), duraklara mesafeyle orantılı bölündü. @stated.Source">ⓘ tahmini</span>
