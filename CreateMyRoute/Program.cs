@@ -322,6 +322,7 @@ builder.Services.AddHttpClient(OrsMatrixService.HttpClientName, c =>
     c.DefaultRequestHeaders.Accept.ParseAdd("application/json");
 });
 builder.Services.AddSingleton<OrsMatrixService>();
+builder.Services.AddSingleton<CarRouteService>();   // arabayla yol (ORS directions, aynı HTTP istemcisi)
 
 // Durak adı otomatik tamamlama için Trie, graftaki duraklardan bir kez kurulur
 builder.Services.AddSingleton(sp =>

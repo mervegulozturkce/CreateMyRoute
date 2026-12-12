@@ -8,7 +8,7 @@
     // Araç türüne göre çizgi rengi
     const colors = {
         'Metro': '#d32f2f', 'Marmaray': '#6d4c41', 'Tramvay': '#1565c0', 'Füniküler': '#7b1fa2', 'Teleferik': '#7b1fa2',
-        'Otobüs': '#ef6c00', 'Minibüs': '#00897b', 'Dolmuş': '#00897b', 'Vapur': '#0288d1', 'Yürüme': '#616161'
+        'Otobüs': '#ef6c00', 'Minibüs': '#00897b', 'Dolmuş': '#00897b', 'Vapur': '#0288d1', 'Yürüme': '#616161', 'Araba': '#283593'
     };
     const markerStyle = {
         start: { color: '#1b5e20', fillColor: '#43a047', radius: 9, label: 'Başlangıç' },
@@ -45,7 +45,7 @@
             const walk = leg.vehicle === 'Yürüme';
             L.polyline(leg.points, {
                 color: colors[leg.vehicle] || '#333333', weight: walk ? 3 : 5, opacity: 0.85, dashArray: walk ? '4 8' : null
-            }).bindTooltip(text(walk ? `Yürüme: ${leg.from} → ${leg.to}` : `${leg.line} (${leg.vehicle}): ${leg.from} → ${leg.to}`))
+            }).bindTooltip(text(walk ? `Yürüme: ${leg.from} → ${leg.to}` : `${leg.line ? `${leg.line} (${leg.vehicle})` : leg.vehicle}: ${leg.from} → ${leg.to}`))
               .addTo(map);
             all.push(...leg.points);
             used.add(leg.vehicle);

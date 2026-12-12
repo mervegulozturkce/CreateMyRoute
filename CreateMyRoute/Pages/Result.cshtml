@@ -5,6 +5,7 @@
      - Canlı bilgiler: İBB trafik puanı, Metro İstanbul, Şehir Hatları ve İETT duyuruları
      - Yol üstünde gezilecek yerler ve gezi rotası (açılış saati uyarısıyla)
      - Rota kartları (alternatifler dahil), favorilere ekleme
+     - Arabayla: OpenRouteService yolu, trafikle süre
      - Haritada göster: rota ve gezi rotası (Leaflet + OpenStreetMap, wwwroot/js/route-map.js)
    ============================================================ *@
 @*sonuc sayfası*@
@@ -551,6 +552,40 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                 <div class="route-map mt-2" data-map="@Model.MapJson(route)"></div>
                 <p class="small text-muted mb-0 mt-1">Çizgiler duraktan durağa düz çizilir, aracın tam yolu değildir (hatların yol şekli veride yok). Harita: OpenStreetMap.</p>
             </div>
+        </div>
+    </div>
+}
+
+@if (Model.Car != null)
+{
+    var car = Model.Car;
+    <div class="card mb-3">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <strong>🚗 Arabayla</strong>
+                <span class="text-muted ms-2">~@Duration.Format(Model.CarMinutes)</span>
+                <span class="text-muted small">(@((car.Meters / 1000).ToString("0.#")) km@(Model.Traffic.Index != null ? $"; trafiksiz ~{Duration.Format(Model.CarFreeFlowMinutes)}" : ""))</span>
+            </div>
+        </div>
+        <div class="card-body">
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#map-car"
+                    aria-expanded="false" aria-controls="map-car">🗺 Haritada göster</button>
+            <div class="collapse" id="map-car">
+                <div class="route-map mt-2" data-map="@Model.CarMapJson()"></div>
+            </div>
+            <p class="small text-muted mb-0 mt-2">
+                Yol ve trafiksiz süre OpenRouteService'ten (OpenStreetMap yolları);
+                @if (Model.Traffic.Index != null)
+                {
+                    <text>süre İBB trafik indeksiyle (@Model.Traffic.Index) uzatıldı (@(Model.Traffic.Usual ? "seçilen saatin olağan trafiği" : "şu anki trafik")), </text>
+                }
+                else
+                {
+                    <text>trafik bilinmediği için trafiksiz süre yazıldı, </text>
+                }
+                park yeri arama, köprü / otoyol ücreti ve trafiğin yolculuk boyunca değişmesi dahil değil.
+                @(Model.Points ? "" : "Durak adıyla aramada başlangıç ve varış, durakların konumudur.")
+            </p>
         </div>
     </div>
 }

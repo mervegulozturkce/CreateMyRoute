@@ -4,6 +4,7 @@
 //   - MapLeg / MapMarker / MapData: hat hat çizgiler (durak konumlarıyla) ve işaretler
 //   - For: bir rotanın haritası (başlangıç, varış, aktarma durakları)
 //   - ForTour: gezi rotasının haritası (bacaklar + gezilecek yerlerin durakları)
+//   - ForCar: arabayla yolun haritası (OpenRouteService'in yol çizgisi)
 //   - ToJson: sayfaya gömülen JSON
 // ============================================================
 // Çizgiler duraktan durağa düz çizilir: elimizde hatların gerçek yol şekli (GTFS shapes) yok. Konumu bilinmeyen
@@ -37,6 +38,8 @@ namespace CreateMyRoute.Services
 
     public static class RouteMap
     {
+        public const string CarVehicle = "Araba";
+
         private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
         // Bir rotanın haritası
@@ -61,6 +64,18 @@ namespace CreateMyRoute.Services
             }
             AddMarker(map, "start", tour.Legs.SelectMany(l => l.Route.Steps).FirstOrDefault()?.From, locate);
             AddMarker(map, "end", tour.Legs.SelectMany(l => l.Route.Steps).LastOrDefault()?.To, locate);
+            return map;
+        }
+
+        // Arabayla yol: ORS'nin çizgisi tek parça ("Araba"), başlangıç ve varış işaretli
+        public static MapData ForCar(CarRoute car, string from, string to)
+        {
+            var map = new MapData();
+            var leg = new MapLeg(CarVehicle, "", from) { To = to };
+            leg.Points.AddRange(car.Points);
+            map.Legs.Add(leg);
+            map.Markers.Add(new MapMarker("start", from, car.Points[0]));
+            map.Markers.Add(new MapMarker("end", to, car.Points[^1]));
             return map;
         }
 

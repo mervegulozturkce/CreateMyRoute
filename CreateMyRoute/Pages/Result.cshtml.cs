@@ -8,7 +8,7 @@
 //   - PrepareAsync: başlangıç / varışı durağa ya da adres / koordinat noktasına çevirir, aramanın grafını kurar
 //   - Network: bugünün tarifesi, kapanışlar ve trafik uygulanmış graf
 //   - AddPointsAsync: adres / koordinat noktası ve yakın duraklara yürüme bağlantıları (graf kopyasına)
-//   - MapJson / TourMapJson: rotayı haritada çizmek için veri (durak ve adres konumlarıyla)
+//   - MapJson / TourMapJson / CarMapJson: rotayı, geziyi ve arabayla yolu haritada çizmek için veri (durak ve adres konumlarıyla)
 //   - LoadHistory / SaveHistory: arama geçmişini oturumda saklar
 // ============================================================
 using CreateMyRoute.DataStructures;
@@ -35,7 +35,8 @@ namespace CreateMyRoute.Pages
         HolidayService holidayService,
         TrafficService trafficService,
         PointAccessService pointAccess,
-        StopLocations stopLocations) : PageModel
+        StopLocations stopLocations,
+        CarRouteService carRoutes) : PageModel
     {
         private const string HistoryKey = "SearchHistory";
 
@@ -66,6 +67,14 @@ namespace CreateMyRoute.Pages
         public List<RouteResult> Routes { get; private set; } = new();
         public Dictionary<string, List<PlaceCandidate>> Candidates { get; private set; } = new();
         public TourResult? Tour { get; private set; }
+
+        // Arabayla yol (OpenRouteService; konumlar bilinmiyorsa, anahtar yoksa ya da servis cevap vermezse null)
+        public CarRoute? Car { get; private set; }
+        // Başlangıç ya da varış adres / koordinat noktası mı (durak değil)
+        public bool Points => _points != null;
+        // Arabayla süre: ORS'nin trafiksiz süresi × İBB trafik katsayısı (minibüsle aynı)
+        public int CarMinutes => Car == null ? 0 : Connection.Minutes((int)Math.Round(Car.Seconds * Traffic.FreeFlowFactor));
+        public int CarFreeFlowMinutes => Car == null ? 0 : Connection.Minutes((int)Math.Round(Car.Seconds));
         public string? TourError { get; private set; }
         public string? Error { get; private set; }
 
@@ -136,6 +145,7 @@ namespace CreateMyRoute.Pages
         // Haritada çizmek için rotanın / gezinin JSON verisi (Services/RouteMap.cs)
         public string MapJson(RouteResult route) => RouteMap.ToJson(RouteMap.For(route, Locate));
         public string TourMapJson(TourResult tour) => RouteMap.ToJson(RouteMap.ForTour(tour, Locate));
+        public string CarMapJson() => Car == null ? "" : RouteMap.ToJson(RouteMap.ForCar(Car, FromName, ToName));
 
         public async Task<IActionResult> OnGetAsync()
         {
@@ -167,6 +177,9 @@ namespace CreateMyRoute.Pages
             CanUndo = history.CanUndo;
             CanRedo = history.CanRedo;
 
+            // Araba yolu ORS'den gelirken rotalar hesaplanır
+            var car = Locate(from) is { } carFrom && Locate(to) is { } carTo ? carRoutes.GetAsync(carFrom, carTo) : Task.FromResult<CarRoute?>(null);
+
             if (Categories.Count > 0)
                 Candidates = tourPlanner.FindCandidates(from, to, Categories, network: network, departures: _departures, startClock: StartClock);
 
@@ -182,6 +195,7 @@ namespace CreateMyRoute.Pages
                 Error = HasClosures
                     ? "Kapalı yollar yüzünden bu iki durak arasında rota bulunamadı."
                     : "Bu iki durak arasında rota bulunamadı.";
+            Car = await car;
 
             return Page();
         }
