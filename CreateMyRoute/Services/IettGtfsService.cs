@@ -6,7 +6,7 @@
 //   - Parse: duraklar, hatlar, seferler ve sefer saatlerinden hat başına durak dizisi, ortalama sefer süresi ve tarife günleri
 //   - ReadParsed, SaveParsed: okunmuş veri diskte (okunmus.json); dosyalar değişmedikçe 6 milyon satır yeniden okunmaz
 //   - ReadCalendar: calendar.csv'den sefer grubunun günleri (hafta içi / cumartesi / pazar) ve tarifenin geçerlilik bitişi
-//   - Coordinate, FixMojibake, TitleCase, VehicleOf: verideki bozuklukları düzelten yardımcılar
+//   - Coordinate, FixMojibake, TitleCase, VehicleOf, LineName: verideki bozuklukları düzelten yardımcılar
 // ============================================================
 // Veri seti: data.ibb.gov.tr → "İETT GTFS Verisi". Dosya adresleri her seferinde veri setinin kaydından (CKAN API) okunur.
 // Sefer saatlerinde sadece ilk ve son durağın saati var; ara durakların saati yok. Bu yüzden iki durak arası süre
@@ -16,6 +16,9 @@
 // Verideki bozukluklar:
 //   - Koordinatlar Excel'de bozulmuş: "410.191.700.005.564" → 41,0191700005564 (noktalar silinip 2 haneden sonra virgül)
 //   - routes.csv'de Türkçe harfler iki kez kodlanmış: "KADIKÃ–Y" → "KADIKÖY"
+//   - AVR1, AVR2, AND2Y gibi kodlar tek hat değil: İETT okul, adliye, garaj ek seferlerini bu kodlarda topluyor (AVR1'de
+//     149 ayrı güzergâh). Aynı ad kalırsa graf hepsini tek otobüs sanır, ortak durakta aktarmasız geçer; bu yüzden
+//     her güzergâh kendi adını alır: "AVR1 (Bakırköy Adliyesi – Mahmutbey)" (LineName)
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
@@ -79,6 +82,8 @@ namespace CreateMyRoute.Services
 
         // Metrobüs hatlarının kodu: 34, 34A, 34AS, 34BZ, 34Z...
         private static readonly Regex MetrobusCode = new(@"^34[A-ZÇĞİÖŞÜ]*$", RegexOptions.Compiled);
+        // İETT'nin ek sefer kodları (Avrupa / Anadolu yakası): bir kodda onlarca ayrı güzergâh var
+        private static readonly Regex GenericCode = new(@"^(AVR|AND)\d*[A-ZÇĞİÖŞÜ]?$", RegexOptions.Compiled);
 
         // Windows-1252'de 0x80–0x9F aralığındaki karakterler (tanımsız olanlar '\0')
         private static readonly char[] Cp1252High =
@@ -96,7 +101,7 @@ namespace CreateMyRoute.Services
 
         // Okunmuş verinin sürümü: Parse'ın sonucunu değiştiren bir düzeltme yapılınca bir artırılır, yoksa diskteki eski
         // okuma kullanılmaya devam eder (dosyalar değişmediği sürece)
-        private const int ParsedVersion = 1;
+        private const int ParsedVersion = 5;   // 2: AVR / AND güzergâhları ayrı hat (LineName); 5: tireli durak adları dönüşünden ya da durak listesinden
 
         // IReadOnlySet JSON'dan kendiliğinden okunamıyor: HashSet olarak okunur
         private static readonly JsonSerializerOptions ParsedJson = new() { Converters = { new DaysConverter() } };
@@ -213,9 +218,15 @@ namespace CreateMyRoute.Services
                     lat != null && lon != null ? lat : null, lat != null && lon != null ? lon : null);
             }
 
-            var lines = new Dictionary<string, string>();   // route_id → hat kodu
-            foreach (var p in ReadCsv(Path.Combine(folder, "routes.csv"), ';'))
-                lines[p["route_id"]] = FixMojibake(p["route_short_name"]).Trim();
+            // route_id → hat adı. AVR / AND güzergâh adında uçlar, aynı koddaki dönüş güzergâhının adından ayrılır (LineName)
+            var routeRows = ReadCsv(Path.Combine(folder, "routes.csv"), ';')
+                .Select(p => (Id: p["route_id"], Code: FixMojibake(p["route_short_name"]).Trim(), Name: FixMojibake(p.GetValueOrDefault("route_long_name", ""))))
+                .ToList();
+            var namesByCode = routeRows.GroupBy(r => r.Code).ToDictionary(g => g.Key, g => (IReadOnlySet<string>)g.Select(r => RouteName(r.Name)).ToHashSet());
+            var stopNames = stops.Values.Select(st => StopKey(st.Name)).ToHashSet();
+            var lines = new Dictionary<string, string>();   // aynı route_id iki kez varsa (boş satır dahil) sonuncusu, eskisi gibi
+            foreach (var r in routeRows)
+                lines[r.Id] = LineName(r.Code, r.Name, namesByCode[r.Code], stopNames);
 
             var tripRoute = new Dictionary<string, string>();
             var tripService = new Dictionary<string, string>();
@@ -239,7 +250,7 @@ namespace CreateMyRoute.Services
                     days = group.SelectMany(t => serviceDays[tripService[t.Key]]).ToHashSet();
                 var schedule = group.Select(t => new GtfsTrip(t.Value.Start, t.Value.Seconds,
                     serviceDays != null && serviceDays.TryGetValue(tripService[t.Key], out var d) ? d : null)).ToList();
-                routes.Add(new GtfsRoute(group.Key, line, VehicleOf(line), sequence, group.Average(t => t.Value.Seconds), group.Count(), days, schedule));
+                routes.Add(new GtfsRoute(group.Key, line, VehicleOf(Code(line)), sequence, group.Average(t => t.Value.Seconds), group.Count(), days, schedule));
             }
             return new GtfsData(stops, routes, downloadedAt, validUntil);
         }
@@ -364,6 +375,52 @@ namespace CreateMyRoute.Services
         // "RIFAT ILGAZ CADDESİ" → "Rıfat Ilgaz Caddesi"
         internal static string TitleCase(string s) =>
             Tr.TextInfo.ToTitleCase(Regex.Replace(s, @"\s+", " ").Trim().ToLower(Tr));
+
+        // AVR / AND ek sefer kodlarında hat adı güzergâhın iki ucuyla: "AVR1" + "BAKIRKÖY ADLİYESİ - MAHMUTBEY" →
+        // "AVR1 (Bakırköy Adliyesi – Mahmutbey)"; uçlar alfabetik sırada, gidiş ve dönüş aynı hat. Uç adında tire olabilir
+        // ("GÖNÜL SOK - ŞEHİT BAYRAM AKSU" tek durak): ad, aynı koddaki dönüşünün adı ("Y - X") bulunan yerden ikiye
+        // ayrılır (siblings: aynı koddaki güzergâh adları, RouteName ile). Dönüşü yoksa İETT'nin durak adlarından (stopNames,
+        // StopKey ile): önce iki parçası da durak olan bölme, yoksa tireli parçası durak olan. İkisi de yoksa ad olduğu gibi.
+        // Diğer kodlar aynen
+        internal static string LineName(string code, string longName, IReadOnlySet<string>? siblings = null, IReadOnlySet<string>? stopNames = null)
+        {
+            if (!GenericCode.IsMatch(code))
+                return code;
+            var parts = Regex.Split(longName, @"\s+-\s+").Select(TitleCase).Where(p => p.Length > 0).ToList();
+            if (parts.Count == 0)
+                return code;
+            List<string>? ends = parts.Count == 2 ? parts : null;
+            for (int k = 1; ends == null && k < parts.Count; k++)
+            {
+                string x = string.Join(" - ", parts.Take(k)), y = string.Join(" - ", parts.Skip(k));
+                if (siblings != null && siblings.Contains($"{y} - {x}"))
+                    ends = new List<string> { x, y };
+            }
+            if (ends == null && stopNames != null)
+            {
+                var splits = Enumerable.Range(1, parts.Count - 1)
+                    .Select(k => (X: string.Join(" - ", parts.Take(k)), Y: string.Join(" - ", parts.Skip(k)), K: k)).ToList();
+                var found = splits.FirstOrDefault(sp => stopNames.Contains(StopKey(sp.X)) && stopNames.Contains(StopKey(sp.Y)));
+                if (found.X == null)
+                    found = splits.FirstOrDefault(sp => sp.K > 1 ? stopNames.Contains(StopKey(sp.X)) : sp.K < parts.Count - 1 && stopNames.Contains(StopKey(sp.Y)));
+                if (found.X != null)
+                    ends = new List<string> { found.X, found.Y };
+            }
+            if (ends == null)
+                return $"{code} ({string.Join(" - ", parts)})";
+            return $"{code} ({string.Join(" – ", ends.Order(StringComparer.Create(Tr, false)))})";
+        }
+
+        // Durak adının karşılaştırma biçimi: tire çevresindeki boşluk ve büyük / küçük harf farkı yok
+        // ("GÖNÜL SOK-ŞEHİT BAYRAM AKSU" = "Gönül Sok - Şehit Bayram Aksu")
+        internal static string StopKey(string name) => Regex.Replace(TitleCase(name), @"\s*-\s*", "-");
+
+        // Güzergâh adının karşılaştırma biçimi: "GÖNÜL SOK  -  ŞEHİT BAYRAM AKSU" → "Gönül Sok - Şehit Bayram Aksu"
+        internal static string RouteName(string longName) =>
+            string.Join(" - ", Regex.Split(longName, @"\s+-\s+").Select(TitleCase).Where(p => p.Length > 0));
+
+        // Hat adının kodu: "AVR1 (Bakırköy Adliyesi – Mahmutbey)" → "AVR1"
+        internal static string Code(string line) => line.Split(" (", 2)[0];
 
         internal static string VehicleOf(string line) => MetrobusCode.IsMatch(line) ? "Metrobüs" : "Otobüs";
 

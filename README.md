@@ -92,6 +92,7 @@ Tarife günlerinde bilinen sınırlar:
 - İETT duyurusundaki hatlara özel istisnalar ("144H ... iş günü tarifesiyle çalışacaktır") okunmaz; bütün hatlar duyurudaki tarifeyle sayılır.
 - Şehir Hatları'nın bayram duyuruları okunmaz; vapurda yalnızca "tam gün resmî tatil = pazar tarifesi" kuralı uygulanır.
 - İETT'nin GTFS verisindeki tarife günleri (calendar) 16 Mart – 31 Aralık 2026 için geçerli. İETT yenisini yayımlayınca program günlük indirmede alır; yayımlanmazsa açılışta uyarı yazılır ve eski günler kullanılır.
+- İETT verisinde hat kodu her zaman tek hat değil. Raylı hatla aynı kodlu otobüsler var ("M5": M5 metrosuna alternatif Samandıra–Üsküdar otobüsü; M7, M8, F1, T2 de): bunlar "M5 (İETT)" adıyla ayrı hat sayılır. AVR1, AVR2, AND2Y gibi ek sefer kodlarında onlarca ayrı güzergâh (okul, adliye, garaj seferleri; AVR1'de 149) aynı kodu taşıyor: her güzergâh kendi adını alır, "AVR1 (Bakırköy Adliyesi – Mahmutbey)". Durak adında tire olabildiği için ("Gönül Sok - Şehit Bayram Aksu" tek durak) güzergâh adı, aynı koddaki dönüş güzergâhının adından ("Y - X"), o yoksa İETT'nin durak listesindeki adlardan iki uca ayrılır: "AND2Y (Anadolu Adalet Sarayı – Gönül Sok - Şehit Bayram Aksu)". Aynı ad kalsaydı graf bunları tek araç sanıp ortak durakta aktarmasız, beklemesiz geçerdi. İETT duyuruları yine koddan ("M5", "AVR1") eşleşir.
 
 Vapur tarifesinde bilinen sınırlar: gece seferleri (tarifedeki "GECELER" tabloları) rotalara alınmaz; iki iskeleli hatların tarifesinde yalnızca kalkış saatleri olduğu için yolculuk süresi okunamaz (kalkış saatleri okunur; süre eski elle yazılmış süre, yoksa hat eklenmez); sefer saatinin yanındaki yıldızlı dipnotlar ("* Cumartesi, pazar yapılmaz") okunmaz, o seferler tablonun bütün günlerinde sayılır. Özel işletmelerin vapurları (Dentur Avrasya, Turyol; ör. Üsküdar–Beşiktaş) grafta yok: Dentur'un sitesinde saatler yalnızca bilet kutusunda tarayıcıda yükleniyor, aracı sitelerin saatleri birbirini tutmuyor. Sonuç sayfasında not olarak yazar.
 
@@ -111,7 +112,7 @@ Eşit süreli rotalar: Dijkstra aynı sürede önce daha az aktarmalı, sonra da
 | `Data/` | Başlangıç grafı (`duraklar.csv`, `baglantilar.csv`; açılışta resmî verilerle güncellenir), `yerler.csv`, `semtler.csv` |
 | `App_Data/` | İndirilen veriler ve OpenRouteService önbelleği (git'e gönderilmez) |
 | `tools/CreateMyRoute.DataGen/` | Başlangıç CSV'lerini üreten program |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 326 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 328 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -280,7 +281,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **326 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **328 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests

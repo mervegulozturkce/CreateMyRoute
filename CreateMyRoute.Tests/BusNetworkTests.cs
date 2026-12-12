@@ -63,6 +63,35 @@ namespace CreateMyRoute.Tests
         public void FixMojibake_RestoresTurkishLetters(string text, string expected) =>
             Assert.Equal(expected, IettGtfsService.FixMojibake(text));
 
+        // AVR / AND: bir kodda birçok ayrı güzergâh; her biri kendi adını alır, gidiş ve dönüş aynı ad
+        [Fact]
+        public void LineName_GenericCodesGetTheirRoute()
+        {
+            Assert.Equal("AVR1 (Bakırköy Adliyesi – Mahmutbey)", IettGtfsService.LineName("AVR1", "BAKIRKÖY ADLİYESİ - MAHMUTBEY"));
+            Assert.Equal("AVR1 (Bakırköy Adliyesi – Mahmutbey)", IettGtfsService.LineName("AVR1", "MAHMUTBEY - BAKIRKÖY ADLİYESİ"));
+            Assert.Equal("AND2Y (Aydos – Kartal)", IettGtfsService.LineName("AND2Y", "KARTAL - AYDOS"));
+            Assert.Equal("AVR1", IettGtfsService.LineName("AVR1", ""));
+            // durak adında tire: uçlar dönüş güzergâhının adından bulunur, durağın adı olduğu gibi kalır
+            var siblings = new HashSet<string>
+            {
+                IettGtfsService.RouteName("GÖNÜL SOK - ŞEHİT BAYRAM AKSU - ANADOLU ADALET SARAYI"),
+                IettGtfsService.RouteName("ANADOLU ADALET SARAYI - GÖNÜL SOK - ŞEHİT BAYRAM AKSU")
+            };
+            Assert.Equal("AND2Y (Anadolu Adalet Sarayı – Gönül Sok - Şehit Bayram Aksu)",
+                IettGtfsService.LineName("AND2Y", "GÖNÜL SOK - ŞEHİT BAYRAM AKSU - ANADOLU ADALET SARAYI", siblings));
+            Assert.Equal("AND2Y (Anadolu Adalet Sarayı – Gönül Sok - Şehit Bayram Aksu)",
+                IettGtfsService.LineName("AND2Y", "ANADOLU ADALET SARAYI - GÖNÜL SOK - ŞEHİT BAYRAM AKSU", siblings));
+            // dönüşü yoksa İETT'nin durak adlarından: "Trabzon Caddesi - Şehit Polis Hacı Duman" tek durak
+            var stopNames = new HashSet<string> { IettGtfsService.StopKey("TRABZON CADDESİ - ŞEHİT POLİS HACI DUMAN"), IettGtfsService.StopKey("TRABZON CADDESİ") };
+            Assert.Equal("AND2Y (Anadolu Adalet Sarayı – Trabzon Caddesi - Şehit Polis Hacı Duman)",
+                IettGtfsService.LineName("AND2Y", "ANADOLU ADALET SARAYI - TRABZON CADDESİ - ŞEHİT POLİS HACI DUMAN", siblings, stopNames));
+            // ikisinden de bulunamazsa ad olduğu gibi
+            Assert.Equal("AND2Y (Kartal - Yakacık - Aydos)", IettGtfsService.LineName("AND2Y", "KARTAL - YAKACIK - AYDOS", siblings, stopNames));
+            Assert.Equal("500T", IettGtfsService.LineName("500T", "TUZLA - CEVİZLİBAĞ"));      // normal hat aynen
+            Assert.Equal("AVR1", IettGtfsService.Code("AVR1 (Bakırköy Adliyesi – Mahmutbey)"));
+            Assert.Equal("Otobüs", IettGtfsService.VehicleOf(IettGtfsService.Code("M5 (İETT)")));
+        }
+
         [Fact]
         public void TitleCase_UsesTurkishRules() =>
             Assert.Equal("Rıfat Ilgaz Caddesi", IettGtfsService.TitleCase("RIFAT  ILGAZ CADDESİ "));
