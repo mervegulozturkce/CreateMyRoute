@@ -98,7 +98,7 @@
                                 {
                                     <br />
                                     <strong>Aktarma: @Duration.Format(walkMin) yürüme + @Duration.Format(Connection.Minutes(boarding.WaitSec)) bekleme = @Duration.Format(walkMin + Connection.Minutes(boarding.WaitSec))</strong>
-                                    <span>(en az @Connection.Minutes(Boarding.TransferMarginSec) dk aktarma payı dahil, tahmini)</span>
+                                    <span class="info" title="Saati bilinen bir araca aktarmada gelen araç en az @Connection.Minutes(Boarding.TransferMarginSec) dk sonra olmalı: otobüsün ara durağa geliş saati tahmini olduğu için daha kısa aktarmalar kaçabilir (tahmini pay)">(en az @Connection.Minutes(Boarding.TransferMarginSec) dk aktarma payı dahil, tahmini)</span>
                                     @if (boarding.WalkSec > 0)
                                     {
                                         <span class="info" title="Hatların İBB'deki istasyon noktaları arası yaya yolu (OpenRouteService); istasyon içi koridorları bilmez">ⓘ @Duration.Format(Connection.Minutes(boarding.WalkSec)) istasyon içi yürüme dahil, tahmini</span>
@@ -619,7 +619,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                 }
                 @if (bestMinutes != worstMinutes)
                 {
-                    <span class="text-muted small" title="Verideki en iyi ve en kötü durum: trafiğin o saatteki en sakin / en yoğun günü, raylı hatta sefer aralığı, Marmaray'da 8–15 dk bekleme">
+                    <span class="text-muted small" title="Verideki en iyi ve en kötü durum: karayolunda İBB'nin son 28 günde o gün türü ve saatte ölçtüğü en sakin / en yoğun trafik, raylı hatta 0 ile sefer aralığı arası bekleme, Marmaray'da 8–15 dk bekleme; hepsinin aynı anda en kötü olduğu durum üst sınır. Otobüs ve vapur tarifesi, yürüme ve minibüs / dolmuş beklemesi aralığa sabit girer; canlı trafikle aramada trafik payı yoktur">
                         (en iyi–en kötü: @Duration.Format(bestMinutes)–@Duration.Format(worstMinutes))
                     </span>
                 }
@@ -662,18 +662,10 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
 }
 
 <p class="text-muted small">
-    Süreler yaklaşıktır: araçların anlık konumu, gecikmesi ve iptal edilen seferler bilinmiyor (tarife ve sefer sıklığına göre hesaplanır). Durak, semt ya da yer adıyla aramada süre duraktan durağadır; adres, koordinat ya da "Konumum" ile aramada noktadan ilk durağa ve son duraktan noktaya yürüme dahildir (adres OpenStreetMap Nominatim ile bulunur, yürüme OpenRouteService'ten).
-    Durakta bekleme, yola çıkış saati @Model.DepartAt.ToString("HH:mm") alınarak durağa gelen ilk araca göre:
-    otobüs ve metrobüste İETT sefer saatleri (ara durağa geliş, seferin kendi süresi duraklar arasına mesafeyle orantılı bölünerek hesaplanır; yolculuk süresi de binilen seferin kendi süresi),
-    vapurda Şehir Hatları tarifesi; metro, tramvay, füniküler ve teleferikte Metro İstanbul'un yazdığı işletme saatleri ve sefer sıklığı
-    (trenler açılıştan itibaren bu aralıkla kalkıyor sayılır; F4'te Metro İstanbul'un açılış duyurusu, M11'de İstanbul Havalimanı sitesindeki 06:00–00:00, 20 dk; M11'inki resmî işletmeciden değil).
-    Metro İstanbul çoğu hatta yalnızca pik saatteki sefer sıklığını yazar ("5 Dakika (Pik Saatte)"); günün her saatinde bu sıklık kullanıldığı için pik dışında bekleme (aralığın en kötü ucu dahil) gerçekte daha uzun olabilir.
-    Saati bilinen bir araca aktarmada gelen araç en az @Connection.Minutes(Boarding.TransferMarginSec) dk sonra olmalı (tahmini aktarma payı: otobüsün ara durağa geliş saati tahmini olduğu için daha kısa aktarmalar kaçabilir). Marmaray'da bekleme 8–15 dk (resmî değil, haberlerden; süreye ortası eklenir); Marmaray'a uç istasyondan ilk kalkış (Halkalı 05:58, Gebze 06:05) ile son kalkışa (Halkalı 23:28, Gebze 23:20) trenin o istasyona varma süresi eklenerek bulunan saatler arasında binilir (resmî değil, haberlerden). Minibüs ve dolmuş gibi sefer saati ya da sıklığı bulunamayan hatlarda her binişe @DepartureBoard.UnknownWaitMinutes dk tahmini bekleme eklenir (resmî değil); minibüs ve dolmuşun çalışma saatleri de yayımlanmadığı için 23:00–06:00 arası bunlara binen rota önerilmez (biniş 23:00'ten önceyse yolculuk sürer).
-    Aktarmadaki yürüme süresi OpenRouteService'ten (OpenStreetMap yaya yolu, @WalkingNetworkBuilder.WalkKmh km/sa). Otobüs ve metrobüste ara durağa geliş saati, seferin ilk duraktan kalkışına o seferin süresi duraklar arasına mesafeyle orantılı bölünerek eklenir (resmî veride ara durak saati yok); vapur süresi Şehir Hatları tarifesindeki seferlerin ortancası. "ⓘ" işaretinin üstüne gelince kaynağı ve nasıl hesaplandığı görünür.
+    Süreler yaklaşıktır: araçların anlık konumu, gecikmesi ve iptal edilen seferler bilinmiyor (tarife ve sefer sıklığına göre hesaplanır). Durak, semt ya da yer adıyla aramada süre duraktan durağadır; adres, koordinat ya da "Konumum" ile aramada noktadan ilk durağa ve son duraktan noktaya yürüme dahildir (adres OpenStreetMap Nominatim ile bulunur).
+    Minibüs ve dolmuşun çalışma saatleri yayımlanmadığı için 23:00–06:00 arası bunlara binen rota önerilmez (biniş 23:00'ten önceyse yolculuk sürer).
     Özel işletmelerin vapurları (Dentur Avrasya, Turyol; ör. Üsküdar–Beşiktaş) rotalarda yok: sefer saatlerini resmî olarak okunabilir biçimde yayımlamıyorlar. Bu hatları kullanan yolculuk gerçekte daha kısa olabilir.
-    Süredeki "en iyi–en kötü" aralığı verideki oynama paylarının toplamıdır: seçilen saatte karayolu adımlarında İBB'nin son 28 günde o gün türü ve saatte ölçtüğü en sakin / en yoğun trafik,
-    raylı hatlarda trenin tam geçiş saati bilinmediği için 0 ile sefer aralığı arası bekleme, Marmaray'da 8–15 dk bekleme. Hepsinin aynı anda en kötü olduğu durum üst sınırdır.
-    Otobüs ve vapur tarifesi, yürüme ve minibüs / dolmuşun tahmini beklemesi için veride aralık olmadığından bunlar aralığa sabit girer; canlı trafikle aramada trafik payı yoktur (anlık ölçüm kullanılır).
+    Bekleme, süre ve yürümenin kaynağı ve nasıl hesaplandığı "ⓘ" işaretinin üstüne gelince görünür.
 </p>
 <p class="text-muted small">
     💳 Ücret: İBB'nin ücret tarifeleri (@string.Join("; ", Model.TariffDocs.GroupBy(d => d.ValidFrom).Select(g => $"{string.Join(", ", g.Select(d => d.Name))} {ValidFrom(g.First().Name)}"))), <strong>tam bilet</strong> (öğrenci, indirimli, abonman farklıdır).
