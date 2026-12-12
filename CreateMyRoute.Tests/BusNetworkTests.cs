@@ -4,7 +4,7 @@
 //   - Coordinate / FixMojibake / TitleCase / VehicleOf: İETT dosyalarındaki bozukluklar (Aralık 2026 verisinden örnekler)
 //   - Parse: küçük bir GTFS klasöründen hat, durak dizisi ve ortalama sefer süresi
 //   - Places / StopNames: yolun iki yakası tek durak, uzak aynı adlı duraklar kodla ayrılır, istasyona yakın durak birleşir
-//   - Apply: eski otobüs hatları silinir, süreler ortalama, durak konumları
+//   - Apply: eski otobüs hatları silinir, süreler ortalama, durak konumları; raylı hatla aynı kodlu otobüs ayrı adla
 // ============================================================
 using System.IO.Compression;
 using CreateMyRoute.DataStructures;
@@ -228,6 +228,27 @@ namespace CreateMyRoute.Tests
             Assert.Equal(40.99, update.Locations["Kadıköy"].Lat, 4);
             Assert.True(g.RemoveStop("Eski Durak"));
             Assert.False(g.RemoveStop("Kadıköy"));   // bağlantısı olan durak silinmez
+        }
+
+        // İETT'nin "M5" otobüsü (M5 metrosuna alternatif) metroyla aynı hat sayılmaz: ayrı adla eklenir
+        [Fact]
+        public void Apply_BusWithRailLineCode_GetsOwnName()
+        {
+            var g = new Graph();
+            foreach (var s in new[] { "Üsküdar", "Fıstıkağacı" })
+                g.AddStop(s);
+            g.AddConnection(new Connection { From = "Üsküdar", To = "Fıstıkağacı", Vehicle = "Metro", Line = "M5", DurationSec = 120 });
+            var data = new GtfsData(
+                new Dictionary<string, GtfsStop> { ["1"] = new("1", "1", "Üsküdar", 41.026, 29.015), ["2"] = new("2", "2", "Fıstıkağacı", 41.025, 29.032) },
+                new List<GtfsRoute> { new("r1", "M5", "Otobüs", new() { "1", "2" }, 300, 10) },
+                DateTime.Now);
+
+            BusNetworkBuilder.Apply(g, data, new Dictionary<string, StationPoint>());
+
+            var lines = g.GetNeighbors("Üsküdar").Select(c => (c.Vehicle, c.Line)).ToList();
+            Assert.Contains(("Metro", "M5"), lines);
+            Assert.Contains(("Otobüs", "M5" + BusNetworkBuilder.SameNameSuffix), lines);
+            Assert.DoesNotContain(("Otobüs", "M5"), lines);
         }
     }
 }

@@ -32,6 +32,9 @@ namespace CreateMyRoute.Services
 
     public static class BusNetworkBuilder
     {
+        // Raylı hatla aynı kodlu İETT otobüsünün adına eklenen: "M5" → "M5 (İETT)"
+        public const string SameNameSuffix = " (İETT)";
+
         // locations: graftaki raylı durakların konumları (RailUpdate.Locations)
         public static BusUpdate Apply(Graph graph, GtfsData data, IReadOnlyDictionary<string, StationPoint> locations)
         {
@@ -43,6 +46,9 @@ namespace CreateMyRoute.Services
             var oldStops = graph.Stops.Where(s => graph.GetNeighbors(s).Any(c => oldLines.Contains(c.Line))).ToList();
             foreach (var line in oldLines)
                 graph.RemoveLine(line);
+            // İETT'de raylı hatla aynı kodlu otobüs hatları var ("M5": M5 metrosuna alternatif Samandıra–Üsküdar otobüsü).
+            // Aynı ad kalırsa graf ikisini tek hat sanar, metro ile otobüs arasında aktarmasız gidip gelir: otobüse ek alır
+            var railCodes = graph.GetLines().Where(l => l.Vehicle is not ("Otobüs" or "Metrobüs")).Select(l => l.Line).ToHashSet();
 
             var used = data.Routes.SelectMany(r => r.StopIds).Distinct().Where(data.Stops.ContainsKey).Select(id => data.Stops[id]).ToList();
             var trips = data.Routes.Select(r => r.StopIds.Where(data.Stops.ContainsKey).Select(id => data.Stops[id]).ToList());
@@ -55,8 +61,9 @@ namespace CreateMyRoute.Services
             var departures = Enum.GetValues<ServiceDay>().ToDictionary(day => day, _ => new Timetable());
             var links = new List<PassLink>();   // geçiş saatleri sonra, tarife günleri paralel doldurulur
             int lines = 0;
-            foreach (var route in data.Routes.OrderByDescending(r => r.Trips))
+            foreach (var original in data.Routes.OrderByDescending(r => r.Trips))
             {
+                var route = railCodes.Contains(original.Line) ? original with { Line = original.Line + SameNameSuffix } : original;
                 // Graftaki durak adı ve İETT dizisindeki sırası (geçiş saati sıradan hesaplanır)
                 var at = route.StopIds.Select((id, k) => (Id: id, K: k)).Where(s => names.ContainsKey(s.Id)).ToList();
                 var stops = at.Select(s => names[s.Id]).ToList();

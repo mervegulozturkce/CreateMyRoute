@@ -612,6 +612,8 @@ namespace CreateMyRoute.Services
                 foreach (var c in graph.GetNeighbors(stop).Where(c => c.Vehicle is "Otobüs" or "Metrobüs"))
                 {
                     lineByCode.TryAdd(Key(c.Line), c.Line);
+                    if (c.Line.EndsWith(BusNetworkBuilder.SameNameSuffix))   // duyuru "M5" yazar, graftaki ad "M5 (İETT)"
+                        lineByCode.TryAdd(Key(c.Line[..^BusNetworkBuilder.SameNameSuffix.Length]), c.Line);
                     if (c.Vehicle == "Metrobüs" && !metrobus.Contains(c.Line))
                         metrobus.Add(c.Line);
                     if (!stopsByLine.TryGetValue(c.Line, out var stops))
