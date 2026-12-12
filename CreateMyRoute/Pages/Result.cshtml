@@ -243,36 +243,21 @@
         _ => "hafta içi"
     };
     var usualHour = Model.TrafficProfile?.At(Model.Traffic.MeasuredAt);
+    // Ayrıntılar ⓘ'nin üstüne gelince görünür (ekranda yalnızca trafik seviyesi)
+    var trafficInfo = new List<string>();
+    if (Model.Traffic.Usual && usualHour != null)
+        trafficInfo.Add($"İBB trafik indeksi, son {Model.Traffic.AverageDays} günün {dayName} {Model.Traffic.MeasuredAt:HH}:00 ortalaması {Model.Traffic.Index}; {usualHour.Days} günlük ölçümde en sakin {usualHour.Min}, en yoğun {usualHour.Max}.");
+    else
+        trafficInfo.Add($"İBB trafik indeksi {Model.Traffic.Index}, {Model.Traffic.MeasuredAt:HH:mm} ölçümü.");
+    if (Model.Traffic.Factor != 1)
+        trafficInfo.Add($"Son {(Model.Traffic.AverageDays == 1 ? "24 saatin" : $"{Model.Traffic.AverageDays} günün")} ortalaması {Model.Traffic.Average?.ToString("0")} (İETT tarifesindeki süre gün boyu aynı, ortalama trafik sayıldı); otobüs süreleri %{Math.Abs(Math.Round((Model.Traffic.Factor - 1) * 100))} {(Model.Traffic.Factor > 1 ? "uzatılarak" : "kısaltılarak")} hesaplandı.");
+    if (Model.Traffic.FreeFlowFactor != 1)
+        trafficInfo.Add($"Minibüs ve dolmuş süreleri trafiksiz yol süresinden %{Math.Round((Model.Traffic.FreeFlowFactor - 1) * 100)} uzatıldı.");
+    if (Model.TrafficProfile != null)
+        trafficInfo.Add("Yolculuk sonraki saatlere taşarsa o saatlerdeki karayolu adımlarına o saatin olağan trafiği (İBB, son 28 gün) uygulandı.");
     <div class="alert alert-light border py-2 small">
-        @if (Model.Traffic.Usual && usualHour != null)
-        {
-            <strong>🚦 O saatin olağan trafiği: @Model.Traffic.Level</strong>
-            <span class="text-muted">
-                (İBB trafik indeksi, son @Model.Traffic.AverageDays günün @dayName @Model.Traffic.MeasuredAt.ToString("HH"):00 ortalaması
-                @Model.Traffic.Index; @usualHour.Days günlük ölçümde en sakin @usualHour.Min, en yoğun @usualHour.Max)
-            </span>
-        }
-        else
-        {
-            <strong>🚦 İstanbul trafiği: @Model.Traffic.Level</strong>
-            <span class="text-muted">(İBB trafik indeksi @Model.Traffic.Index, @Model.Traffic.MeasuredAt.ToString("HH:mm") ölçümü)</span>
-        }
-        @if (Model.Traffic.Factor != 1)
-        {
-            <span>
-                · Son @(Model.Traffic.AverageDays == 1 ? "24 saatin" : $"{Model.Traffic.AverageDays} günün") ortalaması
-                @Model.Traffic.Average?.ToString("0") (İETT tarifesindeki süre gün boyu aynı, ortalama trafik sayıldı); otobüs süreleri
-                %@Math.Abs(Math.Round((Model.Traffic.Factor - 1) * 100)) @(Model.Traffic.Factor > 1 ? "uzatılarak" : "kısaltılarak") hesaplandı.
-            </span>
-        }
-        @if (Model.Traffic.FreeFlowFactor != 1)
-        {
-            <span>· Minibüs ve dolmuş süreleri trafiksiz yol süresinden %@Math.Round((Model.Traffic.FreeFlowFactor - 1) * 100) uzatıldı.</span>
-        }
-        @if (Model.TrafficProfile != null)
-        {
-            <span>· Yolculuk sonraki saatlere taşarsa o saatlerdeki karayolu adımlarına o saatin olağan trafiği (İBB, son 28 gün) uygulandı.</span>
-        }
+        <strong>🚦 @(Model.Traffic.Usual && usualHour != null ? "O saatin olağan trafiği" : "İstanbul trafiği"): @Model.Traffic.Level</strong>
+        <span class="info" title="@(string.Join(" ", trafficInfo))">ⓘ</span>
     </div>
 }
 
@@ -282,9 +267,9 @@
     <div class="alert alert-light border py-2 small">
         <strong>@icon Hava (@w.Time.ToString("HH:00"), başlangıç noktası): @w.Temperature.ToString("0")°C, @text</strong>
         <span class="text-muted">
-            · yağış olasılığı %@(w.RainChance?.ToString() ?? "?") · rüzgâr @w.Wind.ToString("0") km/sa (hamle @w.Gusts.ToString("0"))
-            · tahmin: Open-Meteo (CC BY 4.0)
+            · yağış olasılığı %@(w.RainChance?.ToString() ?? "?") · rüzgâr @w.Wind.ToString("0") km/sa
         </span>
+        <span class="info" title="Rüzgâr hamlesi @w.Gusts.ToString("0") km/sa · tahmin: Open-Meteo (CC BY 4.0)">ⓘ</span>
         @if (w.Rainy)
         {
             <div>☔ Yağış bekleniyor: yürüme adımlarında ıslanabilirsin, şemsiye al; karayolunda trafik daha yoğun olabilir.</div>
@@ -499,11 +484,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                 <div class="mb-2">
                     🚕 <strong>Taksiyle gezersen:</strong> ~@Duration.Format(Model.TourTaxiMinutes) yol + ~@Duration.Format(tour.VisitMinutes) gezi =
                     <strong>~@Duration.Format(Model.TourTaxiMinutes + tour.VisitMinutes)</strong>, sarı taksi <strong>~@TaxiRange(tourLow, tourHigh)</strong>
-                    <div class="small text-muted">
-                        ⓘ @rides.Count ayrı taksi (her yerde inip yenisine binersin): her binişte açılış ücreti ve en az @Model.Fares.Taxi[0].Minimum.ToString("0") TL yeniden ödenir.
-                        Ücret tahmini (İBB taksi tarifesi; trafikte ne kadar yavaş gidileceği bilinmediği için aralık), köprü / otoyol ücreti dahil değil;
-                        her yere yerin bağlı olduğu durağın konumuna gidilir sayılır.
-                    </div>
+                    <span class="info" title="@rides.Count ayrı taksi (her yerde inip yenisine binersin): her binişte açılış ücreti ve en az @Model.Fares.Taxi[0].Minimum.ToString("0") TL yeniden ödenir. Ücret tahmini (İBB taksi tarifesi; trafikte ne kadar yavaş gidileceği bilinmediği için aralık), köprü / otoyol ücreti dahil değil; her yere yerin bağlı olduğu durağın konumuna gidilir sayılır.">ⓘ tahmini</span>
                 </div>
             }
             <p class="small text-muted">🕘 Gezeceğin yerlerin açılış saatlerini gitmeden kontrol ediniz; varış saatinde kapalı görünen yerin yanında uyarı yazar.</p>
@@ -528,7 +509,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                         <span class="badge text-bg-success">Gez</span>
                         <strong>@leg.Visit.Label</strong>
                         <span class="text-muted small">(@leg.Visit.Category · @leg.Visit.Stop durağı · ~@Duration.Format(leg.Visit.VisitMinutes) gezi)</span>
-                        <br /><span class="text-muted small">ⓘ Gezi süresi tahmini: resmî bir kaynak yok, elle yazılmış</span>
+                        <span class="info" title="Gezi süresi tahmini: resmî bir kaynak yok, elle yazılmış">ⓘ tahmini</span>
                         @{ OpeningNote(leg.Visit, Model.DepartAt.AddMinutes(clock)); }
                     </div>
                     clock += leg.Visit.VisitMinutes;
@@ -560,6 +541,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
             @{ var (taxiLow, taxiHigh) = Model.TaxiFareOf(Model.Fares.Taxi[0]); }
             <div class="mb-2">
                 🚕 <strong>Taksiyle ~@TaxiRange(taxiLow, taxiHigh)</strong> <span class="text-muted small">(sarı taksi; süre ve yol arabayla aynı)</span>
+                <span class="info" title="Taksi ücreti tahmini: İBB taksi tarifesinden (@ValidFrom("taksi")) hesaplandı. Taksimetre 12,5 km/sa'in altında dakikaya göre işler; trafikte ne kadar yavaş gidileceği bilinmediği için alt ucu hiç yavaşlamadan, üst ucu trafiğin eklediği süre hep yavaş geçerse. Köprü / otoyol ücreti dahil değil.">ⓘ tahmini</span>
                 <div class="small text-muted">
                     @for (int t = 1; t < Model.Fares.Taxi.Count; t++)
                     {
@@ -568,11 +550,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                         <span class="me-3">@tariff.Name: ~@TaxiRange(low, high)</span>
                     }
                 </div>
-                <div class="small text-muted">
-                    ⓘ Taksi ücreti tahmini: İBB taksi tarifesinden (@ValidFrom("taksi")) hesaplandı. Taksimetre 12,5 km/sa'in altında
-                    dakikaya göre işler; trafikte ne kadar yavaş gidileceği bilinmediği için alt ucu hiç yavaşlamadan, üst ucu trafiğin eklediği
-                    süre hep yavaş geçerse. Köprü / otoyol ücreti dahil değil.
-                </div>
+
             </div>
             <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#map-car"
                     aria-expanded="false" aria-controls="map-car">🗺 Haritada göster</button>
