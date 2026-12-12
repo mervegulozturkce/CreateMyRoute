@@ -9,6 +9,7 @@
 //   - ServiceWindows: her Marmaray bağlantısına binilebilen saat aralığı (uçtan kalkış + trenin o durağa varış süresi)
 //   - M11: İBB istasyonları + bakanlığın bölüm süreleriyle M11 hattı
 //   - WithStatedService: hat sayfasında işletme saati / sıklık yazmayan hatta duyurulmuş değerler (F4, M11)
+//   - CsvLine: CSV'den gelen F2'ye duyurulmuş saat ve sıklık (resmî değil)
 // ============================================================
 // Marmaray ve M11'in sefer saatleri TCDD Taşımacılık'ın sisteminde, ama o sistem giriş istiyor; canlı okunamıyor.
 // Bu yüzden Ulaştırma Bakanlığı'nın açıkladığı süreler kullanılır (kullanıcının kararı, Aralık 2026: "bakanlık verisi
@@ -83,12 +84,17 @@ namespace CreateMyRoute.Services
         // M11: işletmecinin (TCDD) saatleri giriş isteyen sistemde. İstanbul Havalimanı'nın sitesi (istairport.com):
         // 20 dk arayla, Havalimanı→Gayrettepe 06:00–00:00, Gayrettepe→Havalimanı 06:00–00:40; Halkalı kısmı için saat
         // yok. Kullanıcının kararı (Aralık 2026): iki uçtan 06:00–00:00 arası 20 dk'da bir (resmî işletmeci değil).
+        // F2 (Tünel, İETT): İETT'nin sitesinde ve GTFS'inde saat / sıklık yok. Time Out İstanbul: 5 dk'da bir, pazartesi–
+        // cumartesi 07:00–22:45, pazar 07:30–22:45 (Moovit: 5–7 dk, 07:00–22:45). Kullanıcının kararı (13 Aralık 2026):
+        // resmî olmadığı notuyla kullanılır. F2 CSV'deki hat olduğu için CsvLine ile tren saatleri eklenir.
         public static readonly IReadOnlyDictionary<string, MetroService> StatedServices = new Dictionary<string, MetroService>
         {
             ["F4"] = new MetroService(8 * 60, "8 dakika (Metro İstanbul açılış duyurusu, 2022)",
                 Enum.GetValues<ServiceDay>().ToDictionary(d => d, _ => (6 * 3600, 24 * 3600))),
             ["M11"] = new MetroService(20 * 60, "20 dakika, 06:00–00:00 (İstanbul Havalimanı sitesi; işletmecinin saati okunamıyor, resmî değil)",
-                Enum.GetValues<ServiceDay>().ToDictionary(d => d, _ => (6 * 3600, 24 * 3600)))
+                Enum.GetValues<ServiceDay>().ToDictionary(d => d, _ => (6 * 3600, 24 * 3600))),
+            ["F2"] = new MetroService(5 * 60, "5 dakika, 07:00–22:45, pazar 07:30–22:45 (Time Out / Moovit; İETT yayımlamıyor, resmî değil)",
+                Enum.GetValues<ServiceDay>().ToDictionary(d => d, d => (d == ServiceDay.Sunday ? 7 * 3600 + 30 * 60 : 7 * 3600, 22 * 3600 + 45 * 60)))
         };
 
         public static StatedTripTime? Find(string line) => All.FirstOrDefault(t => t.Line == line);
@@ -151,6 +157,17 @@ namespace CreateMyRoute.Services
                 windows[(c.From, c.To)] = (Hours[end].First + travel, Hours[end].Last + travel);
             }
             return windows;
+        }
+
+        // CSV'den gelen iki duraklı raylı hat (F2) duyurulan saat ve sıklıkla; graftaki süresiyle. Hat grafta yoksa ya da
+        // ikiden çok duraklıysa null (sırası bilinmez)
+        public static MetroLine? CsvLine(Graph graph, string code)
+        {
+            var link = graph.Stops.SelectMany(graph.GetNeighbors).FirstOrDefault(c => c.Line == code);
+            if (link == null || !StatedServices.TryGetValue(code, out var service)
+                || graph.Stops.SelectMany(graph.GetNeighbors).Count(c => c.Line == code) != 2)
+                return null;
+            return new MetroLine(code, link.Vehicle, new List<string> { link.From, link.To }, link.DurationSec / 60.0) { Service = service };
         }
 
         // Sayfasında işletme saati yoksa kurumun duyurusundaki saat ve sıklık (StatedServices); yoksa hat olduğu gibi

@@ -156,6 +156,28 @@ namespace CreateMyRoute.Tests
             Assert.Null(StatedTripTimes.WithStatedService(m4).Service);   // duyurusu olmayan hat değişmez
         }
 
+        // F2 CSV'deki hat: graftaki süresiyle, 5 dk sıklık, pazar 07:30'da açılır (Time Out / Moovit, resmî değil)
+        [Fact]
+        public void F2_CsvLine_StatedHeadwayAndSundayHours()
+        {
+            var g = new Graph();
+            foreach (var s in new[] { "Karaköy", "Tünel" })
+                g.AddStop(s);
+            TestData.Add(g, "Karaköy", "Tünel", "Füniküler", "F2", 1);
+
+            var f2 = StatedTripTimes.CsvLine(g, "F2")!;
+            Assert.Equal(new List<string> { "Karaköy", "Tünel" }, f2.Stations);
+            Assert.Equal(5 * 60, f2.Service!.HeadwaySec);
+            Assert.Equal(7 * 3600 + 30 * 60, f2.Service.Hours[ServiceDay.Sunday].Open);
+
+            var departures = Enum.GetValues<ServiceDay>().ToDictionary(d => d, _ => new Timetable());
+            RailNetworkBuilder.AddTrains(departures, f2, f2.Stations);
+            var board = new DepartureBoard(new[] { departures[ServiceDay.Weekday] });
+            var up = new Connection { From = "Karaköy", To = "Tünel", Line = "F2", Vehicle = "Füniküler", DurationSec = 60 };
+            Assert.Equal(At(7, 5), board.Board(up, At(7, 2)).At);   // 07:00, 07:05... kalkışlar
+            Assert.Null(StatedTripTimes.CsvLine(g, "F9"));               // grafta olmayan hat
+        }
+
         // S ─A (10 dk, 08:00)─ X ─B (5 dk; 08:11 ve 08:20)─ T. A X'e 08:10'da varır: 08:11'deki B'ye 1 dk kalır.
         [Fact]
         public void Transfer_NeedsAtLeastThreeMinutesToTheNextTimedVehicle()

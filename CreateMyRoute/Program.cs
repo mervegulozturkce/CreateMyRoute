@@ -81,6 +81,14 @@ builder.Services.AddSingleton(sp =>
     var metroLines = sp.GetRequiredService<MetroLinesService>();
     metroLines.Departures = rail.Departures;
     metroLines.Services = rail.Lines.Where(l => l.Service != null).ToDictionary(l => l.Code, l => l.Service!);
+    // F2: CSV'deki hat (Metro İstanbul'da yok); bekleme duyurulan sıklıktan (Time Out / Moovit, resmî değil)
+    if (StatedTripTimes.CsvLine(graph, "F2") is MetroLine f2)
+    {
+        foreach (var day in Enum.GetValues<ServiceDay>())
+            rail.Departures.TryAdd(day, new Timetable());
+        RailNetworkBuilder.AddTrains(rail.Departures, f2, f2.Stations);
+        metroLines.Services = new Dictionary<string, MetroService>(metroLines.Services) { ["F2"] = f2.Service! };
+    }
 
     // Vapur: Şehir Hatları'nın resmî tarifesi (günde bir). Tarifede süresi olmayan eski hatlar eski süresiyle kalır
     // (ekranda "doğrulanmadı"); aynı adlı raylı istasyondan uzak iskele "X İskelesi" adını alır.
