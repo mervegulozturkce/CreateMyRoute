@@ -56,3 +56,11 @@ body {
 .route-map-swatch.walk {
   border-top: 3px dashed;
 }
+
+/* Uzun duyuru etiketleri (kapalı duraklar listesi vb.) sayfadan taşmasın, satıra sığmazsa alta geçsin */
+.badge.badge-wrap {
+  white-space: normal;
+  text-align: start;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}

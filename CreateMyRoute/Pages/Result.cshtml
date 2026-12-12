@@ -315,11 +315,11 @@
                     <strong>@notice.Line</strong> @notice.LineName: @notice.Text
                     @if (notice.LineClosed)
                     {
-                        <span class="badge text-bg-danger">Hat kapalı, rotalarda kullanılmadı</span>
+                        <span class="badge badge-wrap text-bg-danger">Hat kapalı, rotalarda kullanılmadı</span>
                     }
                     else if (notice.ClosedStops.Count > 0)
                     {
-                        <span class="badge text-bg-warning">Kapalı: @string.Join(", ", notice.ClosedStops); araçlar bu istasyonlarda durmadan geçiyor</span>
+                        <span class="badge badge-wrap text-bg-warning">Kapalı: @string.Join(", ", notice.ClosedStops); araçlar bu istasyonlarda durmadan geçiyor</span>
                     }
                 </li>
             }
@@ -344,11 +344,11 @@
                     {
                         if (closure.IsActive(DateTime.Now.TimeOfDay))
                         {
-                            <span class="badge text-bg-danger">İptal: @closure.Line (@closure.Hours); şu an rotalarda kullanılmadı</span>
+                            <span class="badge badge-wrap text-bg-danger">İptal: @closure.Line (@closure.Hours); şu an rotalarda kullanılmadı</span>
                         }
                         else
                         {
-                            <span class="badge text-bg-secondary">İptal: @closure.Line (@closure.Hours); bu saatler dışında hat açık</span>
+                            <span class="badge badge-wrap text-bg-secondary">İptal: @closure.Line (@closure.Hours); bu saatler dışında hat açık</span>
                         }
                     }
                 </li>
@@ -384,7 +384,7 @@
                     }
                     else
                     {
-                        <span class="badge text-bg-danger">Rotalarda kullanılmadı: @string.Join("; ", notice.Applied)</span>
+                        <span class="badge badge-wrap text-bg-danger">Rotalarda kullanılmadı: @string.Join("; ", notice.Applied)</span>
                     }
                 </li>
             }
