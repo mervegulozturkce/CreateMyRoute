@@ -521,7 +521,7 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
 }
 
 <p class="text-muted small">
-    Süreler yaklaşıktır. Durak, semt ya da yer adıyla aramada süre duraktan durağadır; adres, koordinat ya da "Konumum" ile aramada noktadan ilk durağa ve son duraktan noktaya yürüme dahildir (adres OpenStreetMap Nominatim ile bulunur, yürüme OpenRouteService'ten).
+    Süreler yaklaşıktır: araçların anlık konumu, gecikmesi ve iptal edilen seferler bilinmiyor (tarife ve sefer sıklığına göre hesaplanır). Durak, semt ya da yer adıyla aramada süre duraktan durağadır; adres, koordinat ya da "Konumum" ile aramada noktadan ilk durağa ve son duraktan noktaya yürüme dahildir (adres OpenStreetMap Nominatim ile bulunur, yürüme OpenRouteService'ten).
     Durakta bekleme, yola çıkış saati @Model.DepartAt.ToString("HH:mm") alınarak durağa gelen ilk araca göre:
     otobüs ve metrobüste İETT sefer saatleri (ara durağa geliş, seferin kendi süresi duraklar arasına mesafeyle orantılı bölünerek hesaplanır; yolculuk süresi de binilen seferin kendi süresi),
     vapurda Şehir Hatları tarifesi; metro, tramvay, füniküler ve teleferikte Metro İstanbul'un yazdığı işletme saatleri ve sefer sıklığı

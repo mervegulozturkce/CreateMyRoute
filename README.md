@@ -1,6 +1,6 @@
 # CreateMyRoute: İstanbul Toplu Taşıma Rota Planlayıcı
 
-İstanbul'da iki nokta arasında toplu taşıma rotası bulan web uygulaması. Rota hesaplamak için hazır bir servis kullanılmıyor; graf, BFS, Dijkstra, Trie, sıralama ve arama algoritmaları projede elle yazıldı. Hatlar, duraklar ve süreler resmî kaynaklardan (İETT, Metro İstanbul, İBB Açık Veri) alınıyor; kapalı hatlar ve trafik yoğunluğu her aramada canlı okunup rotalara yansıtılıyor. Tahmini (resmî olmayan) her süre ekranda "tahmini" notuyla gösteriliyor.
+İstanbul'da iki nokta arasında toplu taşıma rotası bulan web uygulaması. Rota hesaplamak için hazır bir servis kullanılmıyor; graf, BFS, Dijkstra, Trie, sıralama ve arama algoritmaları projede elle yazıldı. Hatlar, duraklar ve süreler resmî kaynaklardan (İETT, Metro İstanbul, İBB Açık Veri) alınıyor; kapalı hatlar ve trafik yoğunluğu her aramada canlı okunup rotalara yansıtılıyor. Araçların anlık konumu, gecikmesi ve iptal edilen seferler bilinmiyor; süreler tarife ve sefer sıklığından hesaplandığı için yaklaşıktır. Tahmini (resmî olmayan) her süre ekranda "tahmini" notuyla gösteriliyor.
 
 - **Teknoloji:** ASP.NET Core Razor Pages, .NET 10, C#
 - **Veri:** 12.530 durak, 114.192 bağlantı (metro, Marmaray, metrobüs, tramvay, vapur, otobüs, minibüs, dolmuş, füniküler, teleferik, yürüme), 100 gezi yeri, 34 semt
