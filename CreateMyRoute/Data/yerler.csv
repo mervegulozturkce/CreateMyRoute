@@ -1,4 +1,4 @@
-Ad,Kategori,Durak,ZiyaretDk
+Ad,Kategori,Durak,ZiyaretDk,Zincir
 Ayasofya,Tarihi Yerler,Sultanahmet,60
 Sultanahmet Camii,Tarihi Yerler,Sultanahmet,30
 Topkapı Sarayı,Tarihi Yerler,Gülhane,120
@@ -74,7 +74,6 @@ Beşiktaş Çarşısı,Yeme-İçme ve Çarşılar,Beşiktaş,45
 Ortaköy Kumpircileri,Yeme-İçme ve Çarşılar,Ortaköy,30
 Kuzguncuk Sokakları,Yeme-İçme ve Çarşılar,Kuzguncuk-Şehit Samet Uslu,45
 Çengelköy Kahvaltıcıları,Yeme-İçme ve Çarşılar,Çengelköy,60
-Arnavutköy Balıkçıları,Yeme-İçme ve Çarşılar,Arnavutköy,60
 Galata Köprüsü,Manzara Noktaları,Karaköy,30
 Piyer Loti Tepesi,Manzara Noktaları,Piyer Loti,45
 Çamlıca Tepesi,Manzara Noktaları,Büyük Çamlıca Camii,60
@@ -94,8 +93,431 @@ Belgrad Ormanı,Parklar ve Doğa,Bahçeköy,120
 Polonezköy Tabiat Parkı,Parklar ve Doğa,Polonezköy Muhtarlığı,120
 Kilyos Plajı,Parklar ve Doğa,Kilyos Merkez,120
 Riva Sahili,Parklar ve Doğa,Riva,90
-Kumkapı Balıkçıları,Yeme-İçme ve Çarşılar,Kumkapı,60
 Cihangir Kafeleri,Yeme-İçme ve Çarşılar,Park Otel,45
 Garipçe Köyü,Manzara Noktaları,Garipçe Merkez,60
 Küçük Çamlıca Korusu,Manzara Noktaları,Küçük Çamlıca,45
 Aydos Ormanı,Parklar ve Doğa,Orman Caddesi,120
+Hacı Abdullah Lokantası,Restoranlar,Hüseyin Ağa Camii,60
+Çiya Sofrası,Restoranlar,İskele Camii,60
+Tarihi Sultanahmet Köftecisi Selim Usta,Restoranlar,Sultanahmet,60
+Kanaat Lokantası,Restoranlar,Horhor,60
+Karaköy Güllüoğlu,Tatlıcılar,Tophane,30
+Vefa Bozacısı,Tatlıcılar,Şehzadebaşı,30
+Baylan Pastanesi,Tatlıcılar,İskele Camii,30
+Meşhur Dondurmacı Ali Usta,Tatlıcılar,Moda,30
+İnci Pastanesi,Tatlıcılar,Tarlabaşı Blv.,30
+Kızılkayalar,Fast Food ve Sokak Lezzetleri,Taksim Tünel (181841),20
+Bambi Cafe,Fast Food ve Sokak Lezzetleri,Taksim Meydan,20
+Dürümzade,Fast Food ve Sokak Lezzetleri,Ömer Hayyam,20
+Şampiyon Kokoreç,Fast Food ve Sokak Lezzetleri,Galatasaray Lisesi,20
+Halil Lahmacun,Fast Food ve Sokak Lezzetleri,İskele Camii,20
+Tarihi Kalkanoğlu Pilavcısı,Fast Food ve Sokak Lezzetleri,Hüseyin Ağa Camii,20
+Tarihi Karadeniz Döner,Fast Food ve Sokak Lezzetleri,Akaretler (118521),20
+Tarihi Eminönü Balık Ekmek,Fast Food ve Sokak Lezzetleri,Eminönü Mısır Çarşısı,20
+Pierre Loti Kahvehanesi,Kafeler,Piyer Loti,30
+Mandabatmaz,Kafeler,Odakule,30
+Fazıl Bey'in Türk Kahvesi,Kafeler,Çarşı (T3),30
+Kurukahveci Mehmet Efendi,Kafeler,Eminönü Mısır Çarşısı,30
+Savoy Pastanesi,Kafeler,Hüseyin Ağa Camii,30
+Yılanlı Sütun,Tarihi Yerler,Sultanahmet,30
+Çemberlitaş Hamamı,Tarihi Yerler,Çemberlitaş,30
+Belgrad Kapı,Tarihi Yerler,Belgradkapı,30
+Askeri Müze,Müzeler,Harbiye,60
+Milyon Taşı,Tarihi Yerler,Sultanahmet,30
+Garipçe Kalesi,Manzara Noktaları,Garipçe Merkez,30
+Binbirdirek Sarnıcı,Müzeler,Sultanahmet,60
+Atlas Pasajı,Alışveriş Merkezleri,Galatasaray Lisesi,60
+Adam Mickiewicz Müzesi,Müzeler,Yenişehir,60
+Galatasaray Müzesi,Müzeler,Galatasaray Lisesi,60
+Madame Tussauds,Müzeler,Hüseyin Ağa Camii,60
+Saat Kulesi,Tarihi Yerler,Araba Meydanı,30
+Gotlar Sütunu,Tarihi Yerler,Sarayburnu,30
+Dogançay Müzesi,Müzeler,Ömer Hayyam,60
+Ayios Polieuktos Kilisesi,Tarihi Yerler,İstanbul Büyükşehir Belediyesi,30
+M.K. Atatürk & Salvador Allende,Tarihi Yerler,Turgut Özal Bulvarı (208481),30
+Rezan Has Müzesi,Müzeler,Cibali,60
+Panayia Belgradu Kilisesi,Tarihi Yerler,Belgradkapı,30
+İstanbul Demiryolu Müzesi,Müzeler,Sirkeci,60
+II. Bayezid Türk Hamam Kültürü Müzesi,Müzeler,Laleli,60
+Abdulmecit Efendi Köşkü,Müzeler,İcadiye,60
+Türkiye Gazeteciler Cemiyeti Basın Müzesi,Müzeler,Çemberlitaş,60
+500. Yıl Vakfı Türk Musevileri Müzesi,Müzeler,Şişhane,60
+Surp Kevork Kilisesi,Tarihi Yerler,Gençosman Sahil,30
+Saray Koleksiyonları Müzesi,Müzeler,Akaretler (112022),60
+Anemas Zindanları,Tarihi Yerler,Şehit Tolga Ecebalın,30
+Türk Eczacılık Tarihi İhtisas Müzesi,Müzeler,Laleli,60
+İstanbul Üniversitesi Rıdvan Çelikel Arkeoloji Müzesi,Müzeler,Laleli,60
+ARTER,Müzeler,Bülbül Mahallesi,60
+Sait Faik Abasıyanık Müzesi,Müzeler,Gönüllü Caddesi,60
+İsmet İnönü Evi Müzesi,Müzeler,İsmet İnönü Müzesi,60
+Hazzopulo Pasajı,Tarihi Yerler,Galatasaray Lisesi,30
+Ara Güler Müzesi,Müzeler,Akar Caddesi,60
+Arkadyos Sütunu,Tarihi Yerler,Haseki Poliklinik,30
+İstanbul Robot Müzesi,Müzeler,Avcılar Öğrenci Yurd,60
+Taksim Gezi Parkı,Parklar ve Doğa,Taksim,45
+Bozdoğan Su Kemeri,Tarihi Yerler,İstanbul Büyükşehir Belediyesi,30
+Orhan Kemal Müzesi,Müzeler,Salıpazarı (117391),60
+Abbasağa Parkı,Parklar ve Doğa,Barbaros Bulvarı,45
+Fındıklı Parkı,Parklar ve Doğa,Fındıklı,45
+Sultanahmet Meydanı,Tarihi Yerler,Sultanahmet,30
+Rumeli Feneri Kalesi,Tarihi Yerler,Kale Caddesi,30
+Bâbüssaâde,Tarihi Yerler,Sarayburnu,30
+Bağdad Köşkü,Tarihi Yerler,Sarayburnu,30
+Bebek Parkı,Parklar ve Doğa,Bebek,45
+Maslak Kasrı,Müzeler,Atatürk San. Kavşak,60
+Ulus Parkı,Parklar ve Doğa,Site Yolu (113971),45
+Çadır Köşkü,Tarihi Yerler,Barbaros Bulvarı,30
+Kalamış Parkı,Parklar ve Doğa,Ihlamur (224741),45
+Göztepe 60. Yıl Parkı,Parklar ve Doğa,Tütüncü Mehmet Efendi,45
+Tepe Nautilus Alışveriş Merkezi,Alışveriş Merkezleri,Ayrılık Çeş.Marmaray,60
+Yoğurtçu Parkı,Parklar ve Doğa,Şükrü Saraçoğlu Stadı,45
+Çinili Köşk,Müzeler,Gülhane,60
+Eski Şark Eserleri Müzesi,Müzeler,Gülhane,60
+Dîvân-ı Hümâyûn,Tarihi Yerler,Gülhane,30
+Arz Odası,Tarihi Yerler,Sarayburnu,30
+Sultan Ahmet Medresesi,Tarihi Yerler,Sultanahmet,30
+İstanbul Üniversitesi Kapı Köşkü,Tarihi Yerler,Beyazıt,30
+Seraskerlik Kapısı,Tarihi Yerler,Beyazıt,30
+Türk Vakıf Hat Sanatları Müzesi,Müzeler,Laleli,60
+Şehzade Mehmet Kervansarayı,Tarihi Yerler,Şehzadebaşı,30
+Gazi Atik Ali Paşa Camii,Tarihi Yerler,Çemberlitaş,30
+Sepetçiler Kasrı,Müzeler,Sarayburnu,60
+Tahtakale Hamamı,Tarihi Yerler,Eminönü Mısır Çarşısı,30
+Tarihi Moda İskelesi,Tarihi Yerler,Moda İskelesi,30
+Zeyrek Molla Camii,Tarihi Yerler,Unkapanı,30
+Haseki Hürrem Hamamı,Tarihi Yerler,Sultanahmet,30
+Akmerkez,Alışveriş Merkezleri,Belediye Sitesi,60
+Sapphire,Alışveriş Merkezleri,Safir Avm,60
+Cüneyt Arkın Sanatçılar Parkı,Parklar ve Doğa,Etiler Camii,45
+İstinyePark,Alışveriş Merkezleri,İstinye Park,60
+Kılıç Ali Paşa Camii,Tarihi Yerler,Tophane,30
+Galata Mevlevihanesi Müzesi,Müzeler,Tünel,60
+Mahmut Paşa Camii,Tarihi Yerler,Çemberlitaş,30
+Rüstem Paşa Camii,Tarihi Yerler,Eminönü Mısır Çarşısı,30
+Resim Müzesi,Müzeler,Mimar Sinan Üniversitesi,60
+Özgürlük Parkı,Parklar ve Doğa,Trafik Amirliği,45
+Marmara Park,Alışveriş Merkezleri,Real,60
+Topkapı Şehir Parkı,Parklar ve Doğa,İlyaszade Camii,45
+Küçüksu Kasrı,Müzeler,Küçüksu,60
+Ragıp Paşa Köşkü,Tarihi Yerler,Caddebostan (224901),30
+Tevhide Hanım Köşkü,Tarihi Yerler,Gelengül Sokak,30
+Türkiye İş Bankası Müzesi,Müzeler,Eminönü,60
+Dolmabahçe Sarayı Hazine-i Hassa Dairesi,Tarihi Yerler,Beşiktaş Stadyumu,30
+Gazhane Müzesi,Müzeler,Müverrih Ata Sokak,60
+Alay Köşkü,Müzeler,Gülhane,60
+Silahtarağa Gençlik Parkı,Parklar ve Doğa,Fil Köprüsü,45
+Ihlamur Kasrı (Merasim Köşkü),Müzeler,Ihlamur (118501),60
+Vialand Alışveriş Merkezi,Alışveriş Merkezleri,Pınar Camii,60
+Kamondo Merdivenleri,Tarihi Yerler,Karaköy,30
+Büyük Mabeyn Köşkü,Müzeler,Yıldız Teknik Üniversitesi,60
+Hz. Cabir Cami,Tarihi Yerler,Ayvansaray,30
+İshakpaşa Hamamı,Tarihi Yerler,Akbıyık,30
+ArmoniPark Alışveriş Merkezi,Alışveriş Merkezleri,Sefaköy Polis Merk.,60
+Arif Sarıca Köşkü,Tarihi Yerler,Moda,30
+Sarı Köşk,Müzeler,Tünel (219291),60
+Adile Sultan Sarayı,Tarihi Yerler,Kandilli,30
+Maltepe Park,Alışveriş Merkezleri,Maltepe Carrefour,60
+Şairler Sofrası Parkı,Parklar ve Doğa,Mimar Sinan Üniversitesi,45
+Aydos (Aetos) Kalesi,Tarihi Yerler,Seyitgazi Sokak,30
+Yenikapı Şehir Parkı,Parklar ve Doğa,Yenikapı Etkinlik Alanı,45
+Büyükada Eski Rum Yetimhanesi,Tarihi Yerler,Manastır,30
+Esenler Bölge Parkı,Parklar ve Doğa,Havaalanı Mahallesi,45
+İnceğiz Mağaraları,Tarihi Yerler,Arif Nihat Asya Cad.,30
+Çırağan Sarayı,Tarihi Yerler,Çırağan,30
+Malta Köşkü,Tarihi Yerler,Yıldız Teknik Üniversitesi,30
+Atatürk Arboretumu,Parklar ve Doğa,Atatürk Ağaç Parkı,45
+Zeyrek Çinili Hamam,Tarihi Yerler,Vefa,30
+İMÇ Çarşısı,Alışveriş Merkezleri,Vefa,60
+Panagia Paramythia Church,Tarihi Yerler,Köprübaşı (107271),30
+Aya Dimitri Kilisesi,Tarihi Yerler,Balat Hastanesi,30
+Balat Or-Ahayim Musevi Hastanesi Sinagogu,Tarihi Yerler,Balat Hastanesi,30
+Kazım Karabekir Paşa Müzesi,Müzeler,Erenköy,60
+İstanbul Oyuncak Müzesi,Müzeler,Erenköy İstasyonu,60
+Riva Kalesi,Tarihi Yerler,Riva,30
+Beykoz Çayırı,Parklar ve Doğa,Dereyolu (221691),45
+Cundi Parkı,Parklar ve Doğa,Küçük Ayasofya,45
+Şile Kalesi,Tarihi Yerler,Tedaş Önü,30
+santralistanbul Enerji Müzesi,Müzeler,Bilgi Üniversitesi,60
+Vedat Tek Evi,Tarihi Yerler,Nişantaşı (118571),30
+Khalkedon Kilisesi,Tarihi Yerler,Orgeneral Şahap Gürler Caddesi,30
+Çamlıca Televizyon Kulesi,Tarihi Yerler,Küçükçamlıca İski,30
+Aşiyan Müzesi,Müzeler,Aşiyan,60
+Dağıstanlı İsa Ruhi Paşa Köşkü,Tarihi Yerler,Üsk.Yeşilay Merkezi,30
+15 Temmuz Millet Bahçesi,Parklar ve Doğa,15 Temmuz Şehitler Parkı,45
+Çengelköy Havuzbaşı Parkı,Parklar ve Doğa,Şehit Burak Cantürk,45
+Trotsky House,Tarihi Yerler,Köşk (286351),30
+Mihrabat Korusu,Parklar ve Doğa,Tekke Camii,45
+Perili Köşk,Tarihi Yerler,Rumelihisarı,30
+Tophane Parkı,Parklar ve Doğa,Tophane,45
+Dolmabahçe Gazhanesi,Tarihi Yerler,Kadırgalar Caddesi,30
+Sultan Abdülaziz Av Köşkü,Tarihi Yerler,Tophanelioğlu Cad.,30
+Revan Köşkü,Tarihi Yerler,Sarayburnu,30
+Mazul Kemer,Tarihi Yerler,Atatürk Caddesi (123811),30
+Kartal Belediyesi Masal Müzesi,Müzeler,Yakacık Lisesi,60
+Beykoz Korusu,Parklar ve Doğa,Beykoz - Şehit Pilot Yüzbaşı Atilla Tapan (219593),45
+Adalar Müzesi,Müzeler,Adalar Müzesi,60
+Bahçeköy Su Kemeri,Tarihi Yerler,Kemer (113071),30
+Atatürk Kültür Merkezi,Tarihi Yerler,Mete Cad.,30
+Damatrys Sarayı,Tarihi Yerler,Samandıra Kültür Merkezi,30
+Sait Halim Paşa Yalısı,Tarihi Yerler,Yeniköy (112311),30
+Sinematek,Müzeler,Barış Manço (224711),60
+Cemil Topuzlu Köşkü,Tarihi Yerler,Çiftehavuzlar (224851),30
+Sadberk Hanım Müzesi,Müzeler,Büyükdere Mahallesi,60
+Cam ve Billur Müzesi,Müzeler,Cam Ve Billur Müzesi,60
+Theodosius Dikilitaşı,Tarihi Yerler,Sultanahmet,30
+Örme Dikilitaş,Tarihi Yerler,Sultanahmet,30
+Narmanlı Han,Alışveriş Merkezleri,Tünel,60
+Mihrimah Sultan Sıbyan Mektebi,Tarihi Yerler,Üsküdar Camii Önü,30
+Şerefiye Sarnıcı,Müzeler,Çemberlitaş,60
+Paşadere Su Kemeri,Tarihi Yerler,Binbaşı Çeşmesi,30
+Sadullah Paşa Yalısı,Tarihi Yerler,Şehit Burak Cantürk,30
+Mermer Köşk,Müzeler,Tünel (219291),60
+Ahır Köşkü,Müzeler,Tünel (219291),60
+Atirus,Alışveriş Merkezleri,Atirus Avm Önü (1 araç),60
+Amcazade Hüseyin Paşa Yalısı,Tarihi Yerler,Dolaybağı,30
+İncili Köşk,Tarihi Yerler,Sarayburnu,30
+Katip Sinan Camii,Tarihi Yerler,Çemberlitaş,30
+ÖzdilekPark İstanbul,Alışveriş Merkezleri,Levent,60
+İstanbul Havacılık Müzesi,Müzeler,Hava Müzesi,60
+Hasan Paşa Kulesi,Tarihi Yerler,Garipçe Merkez,30
+İstanbul Surları,Tarihi Yerler,Çapa,30
+Fatih Camii,Tarihi Yerler,Fatih,30
+TCG Uluçalireis,Tarihi Yerler,Hasköy,30
+Taksim Meydanı,Tarihi Yerler,Taksim Tünel (181841),30
+Aya İrini Kilisesi,Müzeler,Gülhane,60
+Rüstem Paşa Medresesi,Tarihi Yerler,Sirkeci,30
+Yavuz Sultan Selim Camii,Tarihi Yerler,Abdisubaşı Mahallesi,30
+Şehzadebaşı Camii,Tarihi Yerler,Şehzadebaşı,30
+İbrahim Paşa Sarayı,Tarihi Yerler,Sultanahmet,30
+Kilyos Kalesi,Tarihi Yerler,Kilyos Merkez,30
+Nişancı Mehmet Paşa Medresesi,Tarihi Yerler,Ali Paşa Caddesi,30
+Nuruosmaniye Camisi,Tarihi Yerler,Çemberlitaş,30
+Tekfur Sarayı,Müzeler,Balat Hastanesi,60
+Alfred Heilbronn Botanik Bahçesi,Parklar ve Doğa,Eminönü Kantarcılar,45
+Avcıkoru Tabiat Parkı,Parklar ve Doğa,Kömürcüoda Sapağı,120
+Ataşehir Botanik Fidan ve Çiçek Bahçesi,Parklar ve Doğa,Dörtyol - Şehit Erkan Kaya,45
+Fatih Sultan Mehmet Tabiat Orman Parkı,Parklar ve Doğa,Tabiat Parkı (117031),120
+Çekmeköy Belediyesi Reşadiye Mesire Alanı,Parklar ve Doğa,Ak Sokak,45
+Yapı Kredi Korusu,Parklar ve Doğa,Yeniköy Askerlik Şubesi,45
+Bolluca Millet Bahçesi,Parklar ve Doğa,Bolluca,60
+Çekmeköy Rahmi Demir Kent Ormanı,Parklar ve Doğa,Yeşiltepe Son Durak,120
+Nakkaştepe Millet Bahçesi,Parklar ve Doğa,Abdullahağa Caddesi (219281),60
+Fatih Sultan Mehmet Koruluğu,Parklar ve Doğa,Bizimkent (111141),45
+Mehmet Akif Ersoy Koruluğu,Parklar ve Doğa,A Kısmı,45
+Turgut Özal Koruluğu,Parklar ve Doğa,Enver Adakan,45
+Bizimkent Atatürk Koruluğu,Parklar ve Doğa,Beylikdüzü Halk Eğitim Merekezi,45
+Vali Recep Yazıcıoğlu Koruluğu,Parklar ve Doğa,Fuzuli Sokak,45
+Yakuplu Kent Ormanı,Parklar ve Doğa,Yakuplu Kent Ormanı,120
+Çatalca Millet Bahçesi,Parklar ve Doğa,Tevfik Erdönmez Cad.,60
+Değirmenburnu Tabiat Parkı,Parklar ve Doğa,Ruhban Okulu,120
+Ümraniye Osmangazi Millet Bahçesi,Parklar ve Doğa,Dudullu Sondurak,60
+İBB İdealtepe 50. Yıl Korusu,Parklar ve Doğa,Doğuevler,45
+Bağcılar Millet Bahçesi,Parklar ve Doğa,Çınar Mahallesi,60
+Kağıthane Mesire Alanı,Parklar ve Doğa,Sünnet Köprüsü,45
+Bakırköy Botanik Parkı,Parklar ve Doğa,Bakırköy Adliyesi,45
+Sahrayıcedit Korusu,Parklar ve Doğa,Mümin Deresi,45
+Hasbahçe Mesire Alanı,Parklar ve Doğa,Kağıthane Emniyet Müdürlüğü,45
+Dragos Botanik Parkı,Parklar ve Doğa,Karaca Sokak (208971),45
+Zeytinburnu Millet Bahçesi,Parklar ve Doğa,Zeytinburnu Kaymakamlığı,60
+Pendik Millet Bahçesi,Parklar ve Doğa,Akdeniz Caddesi (284801),60
+Pendik Korusu,Parklar ve Doğa,Manolya Sokak (285501),45
+Yenişehir Temalı Park ve Yaşam Korusu,Parklar ve Doğa,Gonca Sokak (209811),45
+Sultangazi Millet Bahçesi,Parklar ve Doğa,Sekizevler (108851),60
+Topçular Mesire Alanı,Parklar ve Doğa,Altunizade Bağ Sk.,45
+Başakşehir Millet Bahçesi,Parklar ve Doğa,Başakşehir Millet Bahçesi,60
+Hoşdere Millet Bahçesi,Parklar ve Doğa,Bahçekent,60
+Şehit Şeyda Yılmaz Millet Bahçesi,Parklar ve Doğa,Şile Cad.,60
+Küçüksu Mesiresi,Parklar ve Doğa,Marmara Ünv. And.Hisarı Kampüsü,45
+Baruthane Millet Bahçesi,Parklar ve Doğa,Ömer Duruk Camii,60
+Halkalı Millet Bahçesi,Parklar ve Doğa,Mimar Sinan İlkokulu (102351),60
+Karlıtepe Mesire Alanı,Parklar ve Doğa,Karlıtepe İlkokulu,45
+Elmasburnu Tabiat Parkı,Parklar ve Doğa,Şehit Mehmet Ali Şener Caddesi,120
+Güngören Millet Bahçesi,Parklar ve Doğa,Sancaklı Caddesi,60
+Ağlayan Kaya Mesire Alanı,Parklar ve Doğa,Ağlayankaya Cad. (M586),45
+Fatih Belediyesi Kara Surları Millet Bahçesi,Parklar ve Doğa,Topkapı Zeytinburnu,60
+Aydos Millet Bahçesi,Parklar ve Doğa,Recep Tayyip Erdoğan Caddesi,60
+Bayrampaşa Millet Bahçesi,Parklar ve Doğa,Sağmalcılar (T4),60
+Sultanbeyli Millet Bahçesi,Parklar ve Doğa,Kozalak Sokak,60
+Silivri Millet Bahçesi,Parklar ve Doğa,Musa Çavuş Sk.,60
+Altınşehir Millet Bahçesi,Parklar ve Doğa,Su Deposu (124281),60
+Irmak Tabiat Parkı,Parklar ve Doğa,Kirazlıbent,120
+Neşet Suyu Tabiat Parkı,Parklar ve Doğa,Çatalçeşme (166261),120
+Beşiktaş Millet Bahçesi,Parklar ve Doğa,Oto Sanayi,60
+Güneştepe Millet Bahçesi,Parklar ve Doğa,Yavuz Selim Caddesi (126871),60
+Cebeci Mahallesi Millet Bahçesi,Parklar ve Doğa,Cebeci Peronlar,60
+Fikirtepe Millet Bahçesi,Parklar ve Doğa,Şehit Orhun Göytan (205871),60
+Fethi Paşa Korusu,Parklar ve Doğa,Paşalimanı,45
+Cemile Sultan Korusu,Parklar ve Doğa,Sevda Tepesi,45
+Kandilli Botanik,Parklar ve Doğa,Şehit Murat Akdemir,45
+Kirazlıbent Tabiat Parkı,Parklar ve Doğa,Kirazlıbent,120
+Türkmenbaşı Tabiat Parkı,Parklar ve Doğa,Hacıosman Bayırı Caddesi,120
+Parkorman Tabiat Parkı,Parklar ve Doğa,Fatih Park Ormanı,120
+Mehmet Akif Ersoy Tabiat Parkı,Parklar ve Doğa,Sular,120
+Kayapark Millet Bahçesi,Parklar ve Doğa,Kayaşehir Polis Merkezi,60
+Acıbadem Kurabiyecisi (Galata),Tatlıcılar,Kemeraltı,30
+Neomarin AVM,Alışveriş Merkezleri,Tersane Yolu,60
+Meydan İstanbul AVM,Alışveriş Merkezleri,Üsküp Sokak,60
+Optimum Outlet,Alışveriş Merkezleri,Karaman Caddesi,60
+Viaport Asia Outlet,Alışveriş Merkezleri,Dedepaşa Bulvarı,60
+Marina Park AVM,Alışveriş Merkezleri,Bakırköy İdo İskelesi,60
+Beylicium AVM,Alışveriş Merkezleri,Büyükşehir Konutlar,60
+Perlavista AVM,Alışveriş Merkezleri,Beylikdüzü Devlet Hastanesi,60
+İstanbul Outlet Park,Alışveriş Merkezleri,Beykent Metrobüs,60
+Torium AVM,Alışveriş Merkezleri,Ali Kul Lisesi,60
+Kozzy AVM,Alışveriş Merkezleri,Kozyatağı (226201),60
+Historia AVM,Alışveriş Merkezleri,İskenderpaşa,60
+Airport AVM,Alışveriş Merkezleri,Kültür Üniversitesi,60
+Prestige Mall,Alışveriş Merkezleri,Karşıyaka,60
+Buyaka AVM,Alışveriş Merkezleri,Yeşilvadi Sapağı (219071),60
+World Atlantis AVM,Alışveriş Merkezleri,Havaalanı Kavşağı,60
+212 İstanbul AVM,Alışveriş Merkezleri,İkitelli Köprüsü (127522),60
+Bulvar 216 AVM,Alışveriş Merkezleri,Mimar Sinan Camii (229041),60
+ArenaPark AVM,Alışveriş Merkezleri,Çiçekli Vadi,60
+Starcity Outlet,Alışveriş Merkezleri,Alışveriş Merkezi (183121),60
+Atrium AVM,Alışveriş Merkezleri,Çarşı (178711),60
+Flyinn AVM,Alışveriş Merkezleri,Çiçekçi (127932),60
+Pelican Mall,Alışveriş Merkezleri,Cihangir - Üniv.Mah.,60
+Güneşli Park AVM,Alışveriş Merkezleri,Fevzi Çakmak Caddesi (129781),60
+Cevahir Haliç AVM,Alışveriş Merkezleri,Alibeyköy (119531),60
+Axis AVM,Alışveriş Merkezleri,İski (178011),60
+Kale Outlet Center,Alışveriş Merkezleri,Güngören,60
+Metrogarden AVM,Alışveriş Merkezleri,Necip Fazıl Metro (263881),60
+Watergarden İstanbul,Alışveriş Merkezleri,Selmanı Farisi Camii,60
+Mall of İstanbul,Alışveriş Merkezleri,Demirciler Sitesi (124021),60
+Akbatı AVM,Alışveriş Merkezleri,TEM Güney Yanyol,60
+City's Nişantaşı,Alışveriş Merkezleri,Nişantaşı (118571),60
+Venezia Mega Outlet,Alışveriş Merkezleri,Kiptaş Venezia,60
+Palladium Ataşehir AVM,Alışveriş Merkezleri,Halk Caddesi (209521),60
+Marmara Forum,Alışveriş Merkezleri,Marmara Forum AVM Yanı,60
+Maltepe Piazza AVM,Alışveriş Merkezleri,Esenkent Metro,60
+Astoria AVM,Alışveriş Merkezleri,Gayrettepe (117231),60
+Demirören İstiklal AVM,Alışveriş Merkezleri,Hüseyin Ağa Camii,60
+Kronotrop Karaköy,Kafeler,Kemeraltı,30
+Petra Roasting Co.,Kafeler,Hoşsohbet Sokak,30
+Coffee Department (Balat),Kafeler,Köprübaşı (107271),30
+Walter's Coffee Roastery,Kafeler,Moda İlkokulu,30
+Brew Coffeeworks Karaköy,Kafeler,Karaköy,30
+Dem Karaköy,Kafeler,Karaköy,30
+Kariye Pembe Köşk,Kafeler,Edirnekapı Rami Cad.,30
+Van Kahvaltı Evi,Kafeler,Salıpazarı (117391),30
+Emirgan Beyaz Köşk,Kafeler,Tokmak Burnu,30
+Emirgan Pembe Köşk,Kafeler,Müşir Fuat Paşa,30
+Emirgan Sarı Köşk,Kafeler,Emirgan (112241),30
+Lalezar Çay Bahçesi,Kafeler,Eminönü Kantarcılar,30
+Kuzguncuk Çınaraltı,Kafeler,Kuzguncuk-Şehit Samet Uslu,30
+Darüzziyafe,Restoranlar,Eminönü Kantarcılar,60
+Hayvore,Restoranlar,Galatasaray Lisesi,60
+Kasap Osman,Restoranlar,Sirkeci,60
+Faruk Güllüoğlu (Eminönü),Tatlıcılar,Eminönü İskele,30,Faruk Güllüoğlu
+Faruk Güllüoğlu (Karaköy),Tatlıcılar,Kemeraltı,30,Faruk Güllüoğlu
+Faruk Güllüoğlu (Taksim),Tatlıcılar,Taksim Meydan,30,Faruk Güllüoğlu
+Faruk Güllüoğlu (Kadıköy),Tatlıcılar,Altıyol,30,Faruk Güllüoğlu
+Faruk Güllüoğlu (Bağdat Caddesi),Tatlıcılar,19 Mayıs Mahallesi-Şehit Orhun Göytan,30,Faruk Güllüoğlu
+Hafız Mustafa 1864 (Sultanahmet),Tatlıcılar,Sultanahmet,30,Hafız Mustafa 1864
+Hafız Mustafa 1864 (Eminönü),Tatlıcılar,Eminönü,30,Hafız Mustafa 1864
+Hafız Mustafa 1864 (Taksim),Tatlıcılar,Taksim meydan dönüş,30,Hafız Mustafa 1864
+Hafız Mustafa 1864 (Nişantaşı),Tatlıcılar,Nişantaşı (118571),30,Hafız Mustafa 1864
+Saray Muhallebicisi (Taksim),Tatlıcılar,Hüseyin Ağa Camii,30,Saray Muhallebicisi
+Saray Muhallebicisi (Kadıköy),Tatlıcılar,Rıhtım,30,Saray Muhallebicisi
+Saray Muhallebicisi (Nişantaşı),Tatlıcılar,Maçka Demokrasi Parkı,30,Saray Muhallebicisi
+Saray Muhallebicisi (Bakırköy),Tatlıcılar,Gezi Yolu,30,Saray Muhallebicisi
+Mado (Sultanahmet),Tatlıcılar,Sultanahmet,30,Mado
+Mado (Karaköy),Tatlıcılar,Karaköy,30,Mado
+Mado (Taksim),Tatlıcılar,Taksim Meydan,30,Mado
+Mado (Kadıköy),Tatlıcılar,Kadıköy Çarşı,30,Mado
+Mado (Üsküdar),Tatlıcılar,Üsküdar Bağlarbaşı,30,Mado
+Mado (Nişantaşı),Tatlıcılar,Nişantaşı (118571),30,Mado
+Mado (Ortaköy),Tatlıcılar,Ortaköy,30,Mado
+Mado (Bağdat Caddesi),Tatlıcılar,Caddebostan (224902),30,Mado
+Mado (Bakırköy),Tatlıcılar,Bakırköy İdo İskelesi,30,Mado
+Koska (Sultanahmet),Tatlıcılar,Sultanahmet,30,Koska
+Koska (Eminönü),Tatlıcılar,Eminönü,30,Koska
+Koska (Taksim),Tatlıcılar,Galatasaray Lisesi,30,Koska
+Ali Muhiddin Hacı Bekir (Eminönü),Tatlıcılar,Eminönü,30,Ali Muhiddin Hacı Bekir
+Ali Muhiddin Hacı Bekir (Taksim),Tatlıcılar,Hüseyin Ağa Camii,30,Ali Muhiddin Hacı Bekir
+Ali Muhiddin Hacı Bekir (Kadıköy),Tatlıcılar,İskele Camii,30,Ali Muhiddin Hacı Bekir
+Bolulu Hasan Usta (Eminönü),Tatlıcılar,Eminönü İskele,30,Bolulu Hasan Usta
+Bolulu Hasan Usta (Nişantaşı),Tatlıcılar,Nişantaşı (118571),30,Bolulu Hasan Usta
+Özsüt (Karaköy),Tatlıcılar,Tünel,30,Özsüt
+Özsüt (Bakırköy),Tatlıcılar,Özgürlük Meydanı,30,Özsüt
+Emirgan Sütiş (Beşiktaş),Tatlıcılar,Akaretler (118521),30,Emirgan Sütiş
+Köfteci Yusuf (Taksim),Restoranlar,Taksim Tünel (181842),60,Köfteci Yusuf
+Köfteci Yusuf (Bağdat Caddesi),Restoranlar,Ethemefendi,60,Köfteci Yusuf
+HD İskender (Kadıköy),Restoranlar,İskele Camii,60,HD İskender
+HD İskender (Beşiktaş),Restoranlar,Beşiktaş Meydan (114991),60,HD İskender
+Kahve Dünyası (Sultanahmet),Kafeler,Çemberlitaş,30,Kahve Dünyası
+Kahve Dünyası (Taksim),Kafeler,Kabataş,30,Kahve Dünyası
+Kahve Dünyası (Kadıköy),Kafeler,Çarşı (T3),30,Kahve Dünyası
+Kahve Dünyası (Beşiktaş),Kafeler,Beşiktaş Meydan Minibüs Durağı,30,Kahve Dünyası
+Kahve Dünyası (Nişantaşı),Kafeler,Nişantaşı (118571),30,Kahve Dünyası
+Kahve Dünyası (Bağdat Caddesi),Kafeler,Caddebostan (224901),30,Kahve Dünyası
+Kahve Dünyası (Bakırköy),Kafeler,Bakırköy İdo İskelesi,30,Kahve Dünyası
+Espressolab (Sultanahmet),Kafeler,Çemberlitaş,30,Espressolab
+Espressolab (Eminönü),Kafeler,Sirkeci,30,Espressolab
+Espressolab (Karaköy),Kafeler,Karaköy,30,Espressolab
+Espressolab (Taksim),Kafeler,Taksim meydan dönüş,30,Espressolab
+Espressolab (Kadıköy),Kafeler,İskele Camii,30,Espressolab
+Espressolab (Nişantaşı),Kafeler,Teşvikiye - Maçka Mesleki Ve Teknik Anadolu Lisesi,30,Espressolab
+Espressolab (Bebek),Kafeler,Bebek,30,Espressolab
+Espressolab (Bağdat Caddesi),Kafeler,Caddebostan (224901),30,Espressolab
+Simit Sarayı (Eminönü),Kafeler,Eminönü İskele,30,Simit Sarayı
+Simit Sarayı (Taksim),Kafeler,Taksim meydan dönüş,30,Simit Sarayı
+Simit Sarayı (Kadıköy),Kafeler,Çarşı (T3),30,Simit Sarayı
+Pelit (Bağdat Caddesi),Tatlıcılar,Yeniyol (224881),30,Pelit
+Divan (Bağdat Caddesi),Tatlıcılar,Bağdat Çıkışı,30,Divan
+Tavuk Dünyası (Sultanahmet),Fast Food ve Sokak Lezzetleri,Sirkeci,20,Tavuk Dünyası
+Tavuk Dünyası (Kadıköy),Fast Food ve Sokak Lezzetleri,İskele Camii,20,Tavuk Dünyası
+Tavuk Dünyası (Üsküdar),Fast Food ve Sokak Lezzetleri,Üsküdar-Balaban Cad.,20,Tavuk Dünyası
+Tavuk Dünyası (Bağdat Caddesi),Fast Food ve Sokak Lezzetleri,Kazasker,20,Tavuk Dünyası
+Komagene (Kadıköy),Fast Food ve Sokak Lezzetleri,Yavuztürk Sk.,20,Komagene
+Komagene (Üsküdar),Fast Food ve Sokak Lezzetleri,Halil Rüştü İlkokulu,20,Komagene
+Komagene (Bağdat Caddesi),Fast Food ve Sokak Lezzetleri,Tüccarbaşı,20,Komagene
+Bereket Döner (Eminönü),Fast Food ve Sokak Lezzetleri,Eminönü İskele,20,Bereket Döner
+Bereket Döner (Taksim),Fast Food ve Sokak Lezzetleri,Hüseyin Ağa Camii,20,Bereket Döner
+Bereket Döner (Bakırköy),Fast Food ve Sokak Lezzetleri,Özgürlük Meydanı,20,Bereket Döner
+Kasap Döner (Sultanahmet),Fast Food ve Sokak Lezzetleri,Sultanahmet,20,Kasap Döner
+Kasap Döner (Taksim),Fast Food ve Sokak Lezzetleri,Galatasaray Lisesi,20,Kasap Döner
+Kasap Döner (Kadıköy),Fast Food ve Sokak Lezzetleri,İskele Camii,20,Kasap Döner
+Kasap Döner (Beşiktaş),Fast Food ve Sokak Lezzetleri,Akaretler (118521),20,Kasap Döner
+Köfteci Ramiz (Sultanahmet),Restoranlar,Sultanahmet,60,Köfteci Ramiz
+Köfteci Ramiz (Kadıköy),Restoranlar,Altıyol,60,Köfteci Ramiz
+Baydöner (Kadıköy),Fast Food ve Sokak Lezzetleri,Çarşı (T3),20,Baydöner
+Etiler Marmaris (Kadıköy),Fast Food ve Sokak Lezzetleri,Rıhtım,20,Etiler Marmaris
+Etiler Marmaris (Nişantaşı),Fast Food ve Sokak Lezzetleri,Nişantaşı (118571),20,Etiler Marmaris
+Etiler Marmaris (Bağdat Caddesi),Fast Food ve Sokak Lezzetleri,Çemenzar,20,Etiler Marmaris
+Oses Çiğ Köfte (Taksim),Fast Food ve Sokak Lezzetleri,Galatasaray Lisesi,20,Oses Çiğ Köfte
+Oses Çiğ Köfte (Bağdat Caddesi),Fast Food ve Sokak Lezzetleri,Şemsettin Günaltay Caddesi,20,Oses Çiğ Köfte
+Çiğköftem (Kadıköy),Fast Food ve Sokak Lezzetleri,Moda,20,Çiğköftem
+Burger Yiyelim (Kadıköy),Fast Food ve Sokak Lezzetleri,Altıyol,20,Burger Yiyelim
+Burger Yiyelim (Beşiktaş),Fast Food ve Sokak Lezzetleri,Beşiktaş Meydan (114991),20,Burger Yiyelim
+Burger Yiyelim (Bağdat Caddesi),Fast Food ve Sokak Lezzetleri,Erenköy (224911),20,Burger Yiyelim
+Saloon Burger (Kadıköy),Fast Food ve Sokak Lezzetleri,Kadıköy Çarşı,20,Saloon Burger
+Saloon Burger (Beşiktaş),Fast Food ve Sokak Lezzetleri,Beşiktaş Meydan (114991),20,Saloon Burger
+Carl's Jr. (Kadıköy),Fast Food ve Sokak Lezzetleri,Altıyol,20,Carl's Jr.
+Kebapçı İskender (Kadıköy),Restoranlar,Kadıköy,60
+Bayramoğlu Döner,Restoranlar,Rüzgarlıbahçe,60
+Hacı Bozan Oğulları,Restoranlar,Aksaray (T1),60
+Hocapaşa Pidecisi,Restoranlar,Sirkeci,60
+Meşhur Filibe Köftecisi,Restoranlar,Sirkeci,60
+Şehzade Cağ Kebap,Restoranlar,Sirkeci,60
+Bab-ı Hayat,Restoranlar,Eminönü,60
+Lades Menemen,Restoranlar,Hüseyin Ağa Camii,60
+Şahin Lokantası,Restoranlar,Odakule,60
+Erzincanlı Ali Baba Kuru Fasulye,Restoranlar,Eminönü Kantarcılar,60
+Canım Ciğerim,Restoranlar,Şişhane2,60
+Dönerci Şahin Usta,Fast Food ve Sokak Lezzetleri,Çemberlitaş,20
+Küçük Ayasofya Camii,Tarihi Yerler,Küçük Ayasofya,30
+Beyazıt Camii,Tarihi Yerler,Beyazıt,30
+Laleli Camii,Tarihi Yerler,Aksaray (T1),30
+Sokullu Mehmet Paşa Camii (Kadırga),Tarihi Yerler,Küçük Ayasofya,30
+Azapkapı Sokullu Mehmet Paşa Camii,Tarihi Yerler,Azapkapı-Haliç Metro,30
+Nusretiye Camii,Tarihi Yerler,Tophane,30
+Şakirin Camii,Tarihi Yerler,Zeynep Kamil Hastanesi,30
+Taksim Camii,Tarihi Yerler,Taksim meydan dönüş,30
+Şemsi Paşa Camii,Tarihi Yerler,Şemsipaşa,30
+Atik Valide Camii,Tarihi Yerler,Sokullu Mehmet Paşa İlkokulu,30
+Yeni Valide Camii,Tarihi Yerler,Üsküdar-Balaban Cad.,30
+Arap Camii,Tarihi Yerler,Perşembe Pazarı (117431),30
+Fethiye Camii,Tarihi Yerler,Draman,30
+Dolmabahçe Camii,Tarihi Yerler,Teknik Üniversite,30
+Marmara İlahiyat Camii,Tarihi Yerler,Bağlarbaşı,30

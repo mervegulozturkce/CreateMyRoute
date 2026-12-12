@@ -2,6 +2,7 @@
 // TourPlanner.cs — gezi planı
 // İçindekiler:
 //   - FindCandidates: yola yakın gezi yerlerini önerir (Dijkstra.AllTimesFrom + MergeSort)
+//   - OneBranchPerChain: zincirin yalnızca yola en yakın şubesi
 //   - PlanTour: seçilen yerlere en kısa sırayla uğrayan rota (BestOrder)
 //   - RouteBetween: iki nokta arası en hızlı rota
 // ============================================================
@@ -54,9 +55,18 @@ namespace CreateMyRoute.Services
                 }
 
                 var sorted = Sorting.MergeSort(candidates, (x, y) => x.DetourMinutes.CompareTo(y.DetourMinutes));
-                result[category] = sorted.Take(perCategory).ToList();
+                result[category] = OneBranchPerChain(sorted).Take(perCategory).ToList();
             }
             return result;
+        }
+
+        // Sapmaya göre sıralı listede her zincirin yalnızca ilk (yola en yakın) şubesi kalır; zincir olmayan yerler kalır
+        internal static IEnumerable<PlaceCandidate> OneBranchPerChain(IEnumerable<PlaceCandidate> sorted)
+        {
+            var seen = new HashSet<string>();
+            foreach (var c in sorted)
+                if (c.Place.Chain == null || seen.Add(c.Place.Chain))
+                    yield return c;
         }
 
         // Seçilen yerlere en kısa toplam yolu verecek sırayla uğrayan gezi
