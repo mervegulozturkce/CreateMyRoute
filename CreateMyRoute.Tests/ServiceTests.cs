@@ -118,7 +118,7 @@ namespace CreateMyRoute.Tests
                 new { METROISTHATID = 1, HATADI = "T3", EKTANIM = "Kadıköy-Moda Tramvay Hattı" },
                 new { METROISTHATID = 2, HATADI = "M2", EKTANIM = "Yenikapı-Hacıosman Metro Hattı" },
                 new { METROISTHATID = 3, HATADI = "F4", EKTANIM = "Boğaziçi Üni.-Hisarüstü Füniküler Hattı" },
-            }),
+            }.Concat(Colored)),
             tumIstasyonlar = JsonSerializer.Serialize(new object[]
             {
                 new { METROISTHATISTASYONID = 10, EKTANIM = "Taksim" },
@@ -126,6 +126,25 @@ namespace CreateMyRoute.Tests
             }),
             seferDurumlari = JsonSerializer.Serialize(notices),
         });
+
+        // Sitedeki gibi renk kanalları metin (Metro İstanbul, 13.12.2026: M4 233/30/118, M9 240/229/20)
+        private static readonly object[] Colored =
+        {
+            new { METROISTHATID = 4, HATADI = "M4", EKTANIM = "Kadıköy-Sabiha Gökçen", RENKR = "233", RENKG = "30", RENKB = "118" },
+            new { METROISTHATID = 5, HATADI = "M9", EKTANIM = "Ataköy-Olimpiyat", RENKR = "240", RENKG = "229", RENKB = "20" },
+        };
+
+        [Fact]
+        public void HatRengi_ResmiRenkVeOkunurYazıRengi()
+        {
+            var status = Parse(Response());
+
+            Assert.Equal(("#E91E76", "#fff"), status.ColorOf("M4"));   // koyu pembe: beyaz yazı
+            Assert.Equal(("#F0E514", "#000"), status.ColorOf("M9"));   // sarı: siyah yazı
+            Assert.Null(status.ColorOf("T3"));                         // rengi verilmemiş
+            Assert.Null(status.ColorOf("Marmaray"));                   // Metro İstanbul'un hattı değil
+            Assert.Null(MetroStatus.Unknown.ColorOf("M4"));            // site okunamadı, renk yok
+        }
 
         private static MetroStatus Parse(string json) =>
             new MetroStatusService(null!, TestData.RealGraph, TestData.RealStops, NullLogger<MetroStatusService>.Instance).Parse(json);

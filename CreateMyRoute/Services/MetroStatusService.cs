@@ -4,6 +4,7 @@
 //   - MetroNotice / MetroStatus: duyurular, kapalı hatlar, kapalı istasyonlar
 //   - GetAsync: duyurular (10 dk önbellek)
 //   - FetchAsync, Parse: siteden okur, hat ve istasyon numaralarını bizim adlarımıza çevirir
+//   - ColorOf: hattın resmî rengi (Metro İstanbul "tumHatlar": RENKR/RENKG/RENKB) ve üstündeki yazının rengi
 // ============================================================
 // Metro İstanbul'un sitesindeki "Sefer Durumları" kutusunun verisini okur.
 // Resmî kaynak: yapay zekâ ve token gerekmez. Kapalı hatlar rotalarda kendiliğinden kullanılmaz.
@@ -17,7 +18,9 @@ namespace CreateMyRoute.Services
     public record MetroNotice(string Line, string LineName, string Text, bool LineClosed, List<string> ClosedStops);
 
     // Duyuruların tamamı. Available = false: siteye ulaşılamadı, duyuru bilgisi yok
-    public record MetroStatus(List<MetroNotice> Notices, bool Available, DateTime CheckedAt)
+    // Colors: hat kodu → resmî renk ("M4" → "#E91E76"); site okunamazsa son okunanlar kalır
+    public record MetroStatus(List<MetroNotice> Notices, bool Available, DateTime CheckedAt,
+                              IReadOnlyDictionary<string, string>? Colors = null)
     {
         public static readonly MetroStatus Unknown = new(new List<MetroNotice>(), false, DateTime.MinValue);
 
@@ -28,6 +31,16 @@ namespace CreateMyRoute.Services
         public List<string> ClosedStops => Notices.SelectMany(n => n.ClosedStops).Distinct().ToList();
 
         public bool HasClosures => ClosedLines.Count > 0 || ClosedStops.Count > 0;
+
+        // Hattın rengi ve üstündeki yazının rengi (açık renkte siyah, koyuda beyaz); rengi bilinmeyen hat (otobüs,
+        // Marmaray, M11...) null: ekranda varsayılan mavi kalır
+        public (string Back, string Text)? ColorOf(string line)
+        {
+            if (Colors?.GetValueOrDefault(line) is not string hex)
+                return null;
+            int r = Convert.ToInt32(hex[1..3], 16), g = Convert.ToInt32(hex[3..5], 16), b = Convert.ToInt32(hex[5..7], 16);
+            return (hex, 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#000" : "#fff");   // algılanan parlaklık (ITU-R BT.601)
+        }
     }
 
     public class MetroStatusService(IHttpClientFactory httpClientFactory, Graph graph, StopIndex stops, ILogger<MetroStatusService> logger)
@@ -90,9 +103,14 @@ namespace CreateMyRoute.Services
             using var notices = JsonDocument.Parse(root.RootElement.GetProperty("seferDurumlari").GetString() ?? "[]");
 
             var lineById = new Dictionary<int, (string Code, string Name)>();
+            var colors = new Dictionary<string, string>();
             foreach (var l in lines.RootElement.EnumerateArray())
-                lineById[l.GetProperty("METROISTHATID").GetInt32()] =
-                    (l.GetProperty("HATADI").GetString() ?? "", l.GetProperty("EKTANIM").GetString() ?? "");
+            {
+                string code = l.GetProperty("HATADI").GetString() ?? "";
+                lineById[l.GetProperty("METROISTHATID").GetInt32()] = (code, l.GetProperty("EKTANIM").GetString() ?? "");
+                if (Channel(l, "RENKR") is int r && Channel(l, "RENKG") is int g && Channel(l, "RENKB") is int b)
+                    colors[code] = $"#{r:X2}{g:X2}{b:X2}";
+            }
 
             // İstasyon numarası → istasyon adı ("Taksim")
             var stationById = new Dictionary<int, string>();
@@ -123,14 +141,19 @@ namespace CreateMyRoute.Services
                     lineClosed,
                     closedStops));
             }
-            return new MetroStatus(result, true, DateTime.Now);
+            return new MetroStatus(result, true, DateTime.Now, colors);
         }
+
+        // Renk kanalı sitede metin ("233"); yoksa ya da 0–255 dışındaysa null
+        private static int? Channel(JsonElement line, string name) =>
+            line.TryGetProperty(name, out var v) && int.TryParse(v.ValueKind == JsonValueKind.String ? v.GetString() : v.GetRawText(), out int c)
+            && c is >= 0 and <= 255 ? c : null;
 
         private MetroStatus Failed(string reason)
         {
             logger.LogWarning("Metro İstanbul sefer durumu alınamadı: {Reason}", reason);
             // Başarısız denemede de zaman yazılır: site kapalıyken her arama 5 sn beklemesin, 10 dk sonra tekrar denenir
-            return MetroStatus.Unknown with { CheckedAt = DateTime.Now };
+            return MetroStatus.Unknown with { CheckedAt = DateTime.Now, Colors = _cached.Colors };
         }
     }
 }

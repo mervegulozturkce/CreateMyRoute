@@ -112,7 +112,7 @@ Eşit süreli rotalar: Dijkstra aynı sürede önce daha az aktarmalı, sonra da
 | `Data/` | Başlangıç grafı (`duraklar.csv`, `baglantilar.csv`; açılışta resmî verilerle güncellenir), `yerler.csv`, `semtler.csv` |
 | `App_Data/` | İndirilen veriler ve OpenRouteService önbelleği (git'e gönderilmez) |
 | `tools/CreateMyRoute.DataGen/` | Başlangıç CSV'lerini üreten program |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 331 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 332 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -140,7 +140,7 @@ Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçind
 | Haberler (Milliyet, Karar, BirGün, CNBCE) | Marmaray bekleme aralığı ve ilk / son sefer saatleri (resmî değil) | Kodda sabit; değişirse `StatedTripTimes.Hours` elle güncellenir |
 | [Metro İstanbul: F4 açılış duyurusu](https://www.metro.istanbul/en/announcement/detail/f4-bogazici-universityhisarustu-asiyan-funicular-line-is-commissioned) | F4 işletme saati ve sıklığı (hat sayfasında yazmıyor) | Kodda sabit |
 | [İstanbul Havalimanı: Toplu taşıma](https://www.istairport.com/en/airport/airport-transportation/urban-transportation/public-transportation) | M11 işletme saati ve sıklığı (resmî işletmeci değil) | Kodda sabit |
-| [Metro İstanbul: Sefer Durumları](https://www.metro.istanbul) | Kapalı hat ve istasyonlar | Her aramada, 10 dk önbellek |
+| [Metro İstanbul: Sefer Durumları](https://www.metro.istanbul) | Kapalı hat ve istasyonlar; rotada hat etiketinin resmî rengi (M4 pembe, M2 yeşil...; rengi yayımlanmayan otobüs, Marmaray, M11, F2 mavi kalır) | Her aramada, 10 dk önbellek |
 | [Şehir Hatları: Duyurular](https://sehirhatlari.istanbul/tr/duyurular) | İptal edilen vapur hatları ve saatleri | Her aramada, 1 dk önbellek |
 | [İETT: Duyurular](https://iett.istanbul/announcement/Index) | Çalışmayan otobüs / metrobüs hatları, kapalı hat parçaları, uğranmayan duraklar | Her aramada, 1 dk önbellek; tüm liste bir kez, sonra sadece yeni duyurular indirilir |
 | [İBB Trafik İndeksi](https://data.ibb.gov.tr/dataset/trafik-indeks-degeri-web-servisi) | Canlı yoğunluk puanı; son 28 günün saatlik indeksi (olağan trafik, süre aralığı) | Canlı: her aramada, 5 dk önbellek. Saatlik geçmiş: günde bir istek, diskte `App_Data/trafik-profil.json` |
@@ -281,7 +281,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **331 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **332 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests

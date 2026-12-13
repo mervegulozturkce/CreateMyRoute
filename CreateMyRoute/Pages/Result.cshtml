@@ -155,7 +155,10 @@
                     </li>
                 }
                 <li class="d-flex gap-2 mb-2">
-                    <span class="badge text-bg-primary align-self-start" style="min-width: 5.5rem;">
+                    @{ var lineColor = Model.Metro.ColorOf(leg.Line); }
+                    <span class="badge @(lineColor == null ? "text-bg-primary" : "") align-self-start"
+                          style="min-width: 5.5rem;@(lineColor is var (back, text) ? $" background-color: {back}; color: {text};" : "")"
+                          title="@(lineColor == null ? null : "Hattın resmî rengi (Metro İstanbul)")">
                         @(leg.Line == "" || leg.Line == leg.Vehicle ? leg.Vehicle : $"{leg.Vehicle} {leg.Line}")
                     </span>
                     <span>
