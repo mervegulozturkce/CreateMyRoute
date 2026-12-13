@@ -3,7 +3,7 @@
 // İçindekiler:
 //   - OnGet: sayfayı açar, favorileri yükler
 //   - OnPostAsync: formu alır, yazılan yerleri durağa ya da noktaya çevirir (StopIndex, koordinat, adres araması,
-//     gerekirse yapay zekâ), sonuç sayfasına gönderir
+//     gerekirse yapay zekâdan konum), sonuç sayfasına gönderir
 //   - OnPostDeleteFavorite: favori siler
 //   - OnGetSuggest: otomatik tamamlama önerileri (Trie)
 //   - ResolveAsync, AskAiAsync, NoteIfNotStop, NotFoundMessage: yardımcılar
@@ -22,7 +22,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace CreateMyRoute.Pages
 {
-    public class IndexModel(StopIndex stops, Trie trie, FavoriteStore favorites, PlaceStore places, AiStopMatcher ai,
+    public class IndexModel(StopIndex stops, Trie trie, FavoriteStore favorites, PlaceStore places, AiPlaceLocator ai,
                             PointAccessService pointAccess) : PageModel
     {
         [BindProperty]
@@ -113,10 +113,12 @@ namespace CreateMyRoute.Pages
 
         private async Task<string?> AskAiAsync(string input, List<string> notes)
         {
-            string? stop = await ai.FindNearestStopAsync(input);
-            if (stop != null)
-                notes.Add($"\"{input.Trim()}\" durak listemizde yok; yapay zekâ en yakın durak olarak {stop} durağını önerdi.");
-            return stop;
+            // Yapay zekâ yerin konumunu verir; nokta koordinat yazılmış gibi işlenir (yakın duraklar ve yürüme süresi bizim)
+            if (await ai.FindLocationAsync(input) is not MapPoint found)
+                return null;
+            notes.Add($"\"{input.Trim()}\" durak listemizde ve adres aramasında yok; konumu yapay zekâdan alındı ({found.Coordinates}), " +
+                      "birkaç yüz metre sapabilir. Duraktan oraya yürüme süreye dahil; yanlışsa koordinat yazabilirsin (Haritalar'dan kopyalanır).");
+            return found.Text;
         }
 
         // "Talatpaşa" yazıldıysa ve Gültepe'ye çevrildiyse kullanıcıya söyle

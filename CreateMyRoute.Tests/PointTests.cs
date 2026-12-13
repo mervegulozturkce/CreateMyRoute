@@ -2,6 +2,7 @@
 // PointTests.cs — adres / koordinattan rota
 // İçindekiler:
 //   - MapPoint.Parse: koordinat yazımları, sondaki adres, İstanbul dışı ve biçimsiz yazı
+//   - AiPlaceLocator.ParseAnswer: yapay zekânın cevabından konum (İstanbul dışı / koordinatsız cevap kabul edilmez)
 //   - PointAccessService.Label: Nominatim adresinden il, bölge, posta kodu, ülke atılır (kapı numarası kalır)
 //   - Noktadan rota: evden durağa yürüme ilk adım, duraktan eve yürüme son adım, süreye dahil
 // ============================================================
@@ -42,6 +43,34 @@ namespace CreateMyRoute.Tests
             Assert.Equal(p, MapPoint.Parse(p.Text));
             Assert.Equal("📍 Moda Cad. 10, Kadıköy", p.NodeName);
             Assert.Equal("📍 41.02570, 29.01352", new MapPoint(41.0257, 29.01352).NodeName);
+        }
+
+        // Yapay zekânın cevabından konum: etiket yazılan ad, nokta kutuya yazılmış koordinat gibi geri okunur
+        [Theory]
+        [InlineData("41.10950, 28.99250")]
+        [InlineData("**41.1095, 28.9925**")]
+        [InlineData("41.1095 28.9925\n")]
+        public void AiAnswer_ReadsCoordinates(string answer)
+        {
+            var p = AiPlaceLocator.ParseAnswer(answer, " Vadistanbul AVM ")!;
+            Assert.Equal(41.1095, p.Lat, 4);
+            Assert.Equal(28.9925, p.Lon, 4);
+            Assert.Equal("📍 Vadistanbul AVM", p.NodeName);
+            Assert.Equal(p, MapPoint.Parse(p.Text));
+        }
+
+        [Theory]
+        [InlineData("YOK")]
+        [InlineData("39.92077, 32.85411")]   // Ankara: İstanbul dışı
+        [InlineData("Seyrantepe")]           // durak adı: konum değil
+        public void AiAnswer_RejectsNonIstanbulOrNoCoordinates(string answer) =>
+            Assert.Null(AiPlaceLocator.ParseAnswer(answer, "Vadistanbul AVM"));
+
+        [Fact]
+        public void AiAnswer_ParenthesesInNameDoNotBreakText()
+        {
+            var p = AiPlaceLocator.ParseAnswer("41.0, 29.0", "Migros (Kadıköy)")!;
+            Assert.Equal(p, MapPoint.Parse(p.Text));
         }
 
         [Fact]

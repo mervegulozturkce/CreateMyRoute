@@ -427,17 +427,17 @@ builder.Services.AddHttpClient(TariffService.HttpClientName, c =>
 builder.Services.AddSingleton<TariffService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<TariffService>());
 
-// Listede olmayan yer adı için en yakın durağı AI'a sorar (key yoksa devre dışı)
-builder.Services.AddHttpClient(AiStopMatcher.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
-builder.Services.AddSingleton<AiStopMatcher>();
+// Listede ve adres aramasında olmayan yerin konumunu AI'a sorar (key yoksa devre dışı)
+builder.Services.AddHttpClient(AiPlaceLocator.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddSingleton<AiPlaceLocator>();
 
 var app = builder.Build();
 
 // Graf açılışta yüklensin: CSV'de hata varsa uygulama ilk istekte değil, hemen başlarken hata versin
 var graph = app.Services.GetRequiredService<Graph>();
 Console.WriteLine($"Graf yüklendi: {graph.StopCount} durak, {graph.ConnectionCount} bağlantı");
-Console.WriteLine(app.Services.GetRequiredService<AiStopMatcher>().IsEnabled
-    ? "Yapay zekâ ile durak eşleştirme açık"
+Console.WriteLine(app.Services.GetRequiredService<AiPlaceLocator>().IsEnabled
+    ? "Yapay zekâ ile yer konumu bulma açık"
     : "Yapay zekâ kapalı (User Secrets'ta Gemini:ApiKey1 yok), sadece kendi listemiz kullanılıyor");
 
 // Canlı veriler (İETT duyuruları, Metro İstanbul / Şehir Hatları durumu, trafik, tatiller) ilk arama beklemesin diye

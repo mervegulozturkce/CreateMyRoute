@@ -1,17 +1,18 @@
 // ============================================================
-// AiStopMatcher.cs — listede olmayan yer adı için en yakın durağı yapay zekâya (Gemini) sorar
+// AiPlaceLocator.cs — listede olmayan, adres aramasının da bulamadığı yerin konumunu yapay zekâya (Gemini) sorar
 // İçindekiler:
-//   - FindNearestStopAsync: önce kendi listemiz, yoksa yapay zekâ
+//   - FindLocationAsync: yer adı → nokta (enlem, boylam); bulunamazsa null
 //   - BuildPrompt, AskAsync, ReadText: kısa istem, istek, cevabı okuma
-//   - ToStop: yapay zekânın cevabını bizim durak adımıza çevirir
+//   - ParseAnswer: yapay zekânın cevabından koordinatı okur (İstanbul dışı ya da biçimsizse null)
 // ============================================================
-//Kullanıcı "Nereden" kutusuna "Vadistanbul AVM" yazdı.
-//Listemizde böyle bir durak yok. Eskiden uygulama "bulunamadı" deyip bırakıyordu.
-//Her AVM'yi, hastaneyi, okulu listeye eklemek. İstanbul'da on binlerce yer var.
-//Hepsini CSV'ye yazmak imkânsız ve dosya şişer. Bilmediğimiz yeri yapay zekâya sormak.
-//Gemini İstanbul'u biliyor: "Vadistanbul AVM, Seyrantepe'de" diyebilir.
-//Biz de ona bizim durak listemizi verip "bunlardan hangisi en yakın?" diye soruyoruz.
+//Kullanıcı "Nereye" kutusuna "Vadistanbul AVM" yazdı.
+//Listemizde böyle bir durak yok, adres araması (Nominatim) da bulamadı.
+//Her AVM'yi, hastaneyi, okulu listeye eklemek imkânsız: İstanbul'da on binlerce yer var.
+//Gemini İstanbul'u biliyor: "Vadistanbul AVM 41.109, 28.992'de" diyebilir.
+//Biz ondan durak adı değil, yerin konumunu istiyoruz. Konum, kullanıcı koordinat yazmış gibi işlenir:
+//yakın duraklar ve oraya yürüme süresi kendi kodumuzla (PointAccessService) bulunur, süreye dahil olur.
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -19,80 +20,64 @@ using CreateMyRoute.DataStructures;
 
 namespace CreateMyRoute.Services
 {
-    // Listemizde olmayan bir yer yazılınca ("Vadistanbul AVM") yapay zekâya
-    // "buna en yakın istasyon hangisi?" diye sorar, cevabı kendi durak listemizde arar.
-    // AI sadece isim söyler; rotayı yine kendi grafımız ve algoritmalarımız bulur.
-    // API key yoksa hiç çalışmaz, uygulama eskisi gibi devam eder.
-    //
-    // Token tasarrufu: durak listesini (791 ad, ~4.100 token) AI'a göndermiyoruz; kısa soru ~55 token.
-    // AI'ın verdiği adı listemize biz çeviriyoruz (binary search, olmazsa Trie).
-    public class AiStopMatcher(IHttpClientFactory httpClientFactory, IConfiguration configuration, StopIndex stops, Trie trie)
+    // Yapay zekâ sadece konum söyler; en yakın durağı, yürümeyi ve rotayı yine kendi grafımız ve algoritmalarımız bulur.
+    // Konum tahmindir (birkaç yüz metre sapabilir); kullanıcıya not düşülür. API key yoksa hiç çalışmaz.
+    public class AiPlaceLocator(IHttpClientFactory httpClientFactory, IConfiguration configuration)
     {
         public const string HttpClientName = "Gemini";
 
         // Sırayla denenir: ilki yoğunsa (503) ya da kotası dolduysa (429) yedeğe geçilir
         private static readonly string[] Models = { "gemini-3.5-flash-lite", "gemini-3.5-flash" };
 
-        // Aynı yer için AI'a tekrar tekrar sorulmasın: normalize edilmiş ad → bulunan durak (null = bulunamadı)
-        private readonly ConcurrentDictionary<string, string?> _cache = new();
+        // Aynı yer için AI'a tekrar tekrar sorulmasın: normalize edilmiş ad → bulunan nokta (null = bulunamadı)
+        private readonly ConcurrentDictionary<string, MapPoint?> _cache = new();
+
+        // Cevaptaki iki ondalık sayı: "41.10950, 28.99250"
+        private static readonly Regex Coordinates = new(@"(\d{1,2}\.\d+)\s*[,;\s]\s*(\d{1,2}\.\d+)", RegexOptions.Compiled);
 
         private string? ApiKey => configuration["Gemini:ApiKey1"];
 
         public bool IsEnabled => !string.IsNullOrWhiteSpace(ApiKey);
 
-        // Bulursa bizim listemizdeki durak adını, bulamazsa ya da AI'a ulaşılamazsa null döner
-        public async Task<string?> FindNearestStopAsync(string placeName)
+        // Bulursa yerin noktasını (etiketi yazılan ad), bulamazsa ya da AI'a ulaşılamazsa null döner
+        public async Task<MapPoint?> FindLocationAsync(string placeName)
         {
             if (!IsEnabled || string.IsNullOrWhiteSpace(placeName))
                 return null;
 
-            string key = Trie.Normalize(placeName.Trim());
+            string name = placeName.Trim();
+            string key = Trie.Normalize(name);
             if (_cache.TryGetValue(key, out var cached))
                 return cached;
 
-            string? answer = await AskAsync(BuildPrompt(placeName.Trim()));
-
-            // AI'ın cevabı ancak bizim listemizde varsa kabul edilir
-            string? stop = answer == null ? null : ToStop(answer);
+            string? answer = await AskAsync(BuildPrompt(name));
+            MapPoint? point = answer == null ? null : ParseAnswer(answer, name);
 
             if (answer != null)          // AI cevap verdiyse (bulsa da bulmasa da) sonucu hatırla
-                _cache[key] = stop;
-            return stop;
+                _cache[key] = point;
+            return point;
         }
 
         private static string BuildPrompt(string placeName) =>
             $"""
-            İstanbul'daki "{placeName}" için en yakın raylı sistem istasyonu, metrobüs durağı ya da vapur iskelesi hangisi?
-            Cümle kurma, açıklama yapma; sadece adını yaz, örneğin: Kadıköy. Bilmiyorsan ya da yer İstanbul'da değilse YOK yaz.
+            İstanbul'daki "{placeName}" yerinin enlem ve boylamı nedir?
+            Cümle kurma, açıklama yapma; sadece "enlem, boylam" yaz, örneğin: 41.02570, 29.01352. Bilmiyorsan ya da yer İstanbul'da değilse YOK yaz.
             """;
 
-        // AI'ın cevabını bizim durak adımıza çevirir. Örnekler:
-        // "Seyrantepe" → Seyrantepe (binary search ile birebir)
-        // "**Florya (Marmaray)** istasyonu" → Florya
-        // "Davutpaşa-Yıldız Teknik Üniversitesi" → listede yok → ilk kelimeyle Trie önerisi: Davutpaşa-YTÜ
-        private string? ToStop(string answer)
+        // AI'ın cevabından nokta. Örnekler:
+        // "41.10950, 28.99250" → nokta, "**41.1095, 28.9925**" → nokta
+        // "YOK" → null, "39.92077, 32.85411" (Ankara) → null: İstanbul dışındaki nokta kabul edilmez
+        // Etiket yazılan ad olur: rotada "📍 Vadistanbul AVM" görünür
+        internal static MapPoint? ParseAnswer(string answer, string placeName)
         {
-            string text = answer.Trim();
-            var bold = Regex.Match(text, @"\*\*(.+?)\*\*");
-            if (bold.Success)
-                text = bold.Groups[1].Value;                                  // kalın yazılan ad
-            text = text.Split('\n')[0];
-            text = Regex.Replace(text, @"\(.*?\)", "");                       // parantez içi: (Marmaray)
-            text = Regex.Replace(text, @"\s+(metro\s+|tramvay\s+)?(istasyonu|durağı|iskelesi)\b.*$", "", RegexOptions.IgnoreCase);
-            text = text.Trim().Trim('"', '\'', '.', '*').Trim();
-
-            if (text.Length == 0 || text.Equals("YOK", StringComparison.OrdinalIgnoreCase))
+            var m = Coordinates.Match(answer);
+            if (!m.Success)
                 return null;
-
-            string? stop = stops.Resolve(text);
-            if (stop != null)
-                return stop;
-
-            // Kısa bir adsa (cümle değilse) ilk kelimesiyle başlayan durağı dene
-            string[] words = text.Split(' ', '-', StringSplitOptions.RemoveEmptyEntries);
-            if (words.Length > 4)
-                return null;
-            return trie.StartsWith(words[0], 1).Select(stops.Resolve).FirstOrDefault(s => s != null);
+            double lat = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            double lon = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+            // Etiket "lat, lon (etiket)" yazısında parantez içinde taşınır: içindeki parantezler okumayı bozmasın
+            string label = placeName.Replace('(', ' ').Replace(')', ' ').Trim();
+            return MapPoint.InIstanbul(lat, lon) ? new MapPoint(lat, lon, label.Length == 0 ? null : label) : null;
         }
 
         // Gemini'ye sorar, metin cevabı döner; hata / zaman aşımı / boş cevapta null
@@ -101,7 +86,7 @@ namespace CreateMyRoute.Services
             var body = new
             {
                 contents = new[] { new { parts = new[] { new { text = prompt } } } },
-                generationConfig = new { temperature = 0, maxOutputTokens = 64 }   // cevap tek bir ad: uzun cevaba izin verme
+                generationConfig = new { temperature = 0, maxOutputTokens = 64 }   // cevap tek bir koordinat: uzun cevaba izin verme
             };
             string json = JsonSerializer.Serialize(body);
             var client = httpClientFactory.CreateClient(HttpClientName);
