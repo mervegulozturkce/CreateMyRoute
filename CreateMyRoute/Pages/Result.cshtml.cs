@@ -12,6 +12,7 @@
 //   - TaxiFareOf / TourTaxiFareOf: taksiyle gidilirse ücret aralığı (gezide her yer arası ayrı taksi)
 //   - Fares / TariffDocs / TariffProblems: İBB'den okunan ücret tarifeleri, geçerlilik tarihleri, okunamayanlar
 //   - MapJson / TourMapJson / CarMapJson: rotayı, geziyi ve arabayla yolu haritada çizmek için veri (durak ve adres konumlarıyla)
+//   - DirectRoute / CandidatesMapJson: öneri haritası (uğramadan giden rota + önerilen yerler)
 //   - LoadHistory / SaveHistory: arama geçmişini oturumda saklar
 // ============================================================
 using CreateMyRoute.DataStructures;
@@ -186,6 +187,10 @@ namespace CreateMyRoute.Pages
         // Haritada çizmek için rotanın / gezinin JSON verisi (Services/RouteMap.cs)
         public string MapJson(RouteResult route) => RouteMap.ToJson(RouteMap.For(route, Locate));
         public string TourMapJson(TourResult tour) => RouteMap.ToJson(RouteMap.ForTour(tour, Locate));
+        // Öneri haritası: uğramadan gidilen en hızlı rota (önerilerin "+X dk yol"u buna göre) + önerilen bütün yerler
+        public RouteResult? DirectRoute => Routes.Count == 0 ? null : Routes.MinBy(r => r.EstimatedMinutes);
+        public string CandidatesMapJson() =>
+            DirectRoute is { } direct ? RouteMap.ToJson(RouteMap.ForCandidates(direct, Candidates, Locate)) : "";
         public string CarMapJson() => Car == null ? "" : RouteMap.ToJson(RouteMap.ForCar(Car, FromName, ToName));
 
         public async Task<IActionResult> OnGetAsync()

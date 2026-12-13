@@ -57,6 +57,25 @@ body {
   border-top: 3px dashed;
 }
 
+/* Öneri haritasında kategori rengi */
+.route-map-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin: 0 7px 0 5px;
+  vertical-align: middle;
+  border-radius: 50%;
+  border: 2px solid #212121;
+}
+
+/* Birden çok kategorili durak: renkleri dilimli nokta (route-map.js, conic-gradient) */
+.route-map-pie {
+  display: block;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid #212121;
+}
+
 /* Uzun duyuru etiketleri (kapalı duraklar listesi vb.) sayfadan taşmasın, satıra sığmazsa alta geçsin */
 .badge.badge-wrap {
   white-space: normal;

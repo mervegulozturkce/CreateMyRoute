@@ -4,6 +4,7 @@
 //   - MapLeg / MapMarker / MapData: hat hat çizgiler (durak konumlarıyla) ve işaretler
 //   - For: bir rotanın haritası (başlangıç, varış, aktarma durakları)
 //   - ForTour: gezi rotasının haritası (bacaklar + gezilecek yerlerin durakları)
+//   - ForCandidates: öneri haritası (uğramadan giden rota + önerilen bütün yerler, kategoriye göre renkli)
 //   - ForCar: arabayla yolun haritası (OpenRouteService'in yol çizgisi)
 //   - ToJson: sayfaya gömülen JSON
 // ============================================================
@@ -25,8 +26,9 @@ namespace CreateMyRoute.Services
         public List<double[]> Points { get; } = new();
     }
 
-    // İşaret: Kind = "start" | "end" | "transfer" | "place"
-    public record MapMarker(string Kind, string Name, double[] Point);
+    // İşaret: Kind = "start" | "end" | "transfer" | "place" | "candidate"
+    // Groups: o duraktaki önerilen yerlerin kategorileri (haritada renkleri ve renk açıklaması); Name satır satır olabilir ("\n")
+    public record MapMarker(string Kind, string Name, double[] Point, string[]? Groups = null);
 
     public class MapData
     {
@@ -64,6 +66,30 @@ namespace CreateMyRoute.Services
             }
             AddMarker(map, "start", tour.Legs.SelectMany(l => l.Route.Steps).FirstOrDefault()?.From, locate);
             AddMarker(map, "end", tour.Legs.SelectMany(l => l.Route.Steps).LastOrDefault()?.To, locate);
+            return map;
+        }
+
+        // Öneri haritası: hiçbir yere uğramadan giden rota + önerilen bütün yerler (yerin bağlı olduğu durakta).
+        // Aynı durağa bağlı yerler tek işarette toplanır (üst üste binmesin); işaret oradaki kategorilerin renginde
+        // (birden çok kategori varsa dilimli)
+        public static MapData ForCandidates(RouteResult direct, Dictionary<string, List<PlaceCandidate>> candidates,
+                                            Func<string, (double Lat, double Lon)?> locate)
+        {
+            var map = For(direct, locate);
+            var byStop = candidates.SelectMany(kv => kv.Value.Select(c => (Category: kv.Key, Candidate: c)))
+                                   .GroupBy(x => x.Candidate.Place.Stop);
+            foreach (var group in byStop)
+            {
+                if (locate(group.Key) is not { } p)
+                {
+                    map.MissingStops.Add(group.Key);
+                    continue;
+                }
+                string name = string.Join("\n", group.Select(x =>
+                    $"{x.Candidate.Place.Label} ({x.Category}, +{Duration.Format(x.Candidate.DetourMinutes)} yol)"));
+                map.Markers.Add(new MapMarker("candidate", $"{group.Key}\n{name}", new[] { p.Lat, p.Lon },
+                                           group.Select(x => x.Category).Distinct().ToArray()));
+            }
             return map;
         }
 

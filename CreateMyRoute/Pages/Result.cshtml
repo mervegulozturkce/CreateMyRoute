@@ -427,6 +427,14 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                 🕘 Yerlerin açılış saatlerini gitmeden kontrol ediniz: bazı yerler bazı günler kapalıdır (ör. müzelerin çoğu pazartesi).
                 Açılış saati yalnızca bazı yerlerde biliniyor (OpenStreetMap; eksik ya da eski olabilir); oraya varacağın saatte kapalı görünen yerin yanında uyarı yazar.
             </p>
+            @if (Model.DirectRoute != null)
+            {
+                <div class="route-map mb-1" data-map="@Model.CandidatesMapJson()"></div>
+                <p class="small text-muted mb-3">
+                    Çizgi, hiçbir yere uğramadan giden en hızlı rotadır (~@Duration.Format(Model.DirectRoute.EstimatedMinutes)); renkli noktalar önerilen yerlerin bağlı olduğu duraktır (renk kategoriyi gösterir, üstüne gelince yerlerin adı çıkar).
+                    Çizgiler duraktan durağa düz çizilir, aracın tam yolu değildir. Harita: OpenStreetMap.
+                </p>
+            }
             <div class="row">
                 @foreach (var (category, candidates) in Model.Candidates)
                 {

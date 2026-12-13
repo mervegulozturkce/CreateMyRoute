@@ -4,6 +4,7 @@
 //   - Hat hat çizgiler, başlangıç / varış / aktarma işaretleri
 //   - Konumu bilinmeyen durak atlanır ve sayılır
 //   - Gezi haritasında gezilecek yer, yerin durağında işaretlenir
+//   - Öneri haritası: uğramadan giden rota + önerilen yerler (aynı duraktakiler tek işarette, kategoriye göre)
 // ============================================================
 using CreateMyRoute.Models;
 using CreateMyRoute.Services;
@@ -80,6 +81,36 @@ namespace CreateMyRoute.Tests
             Assert.Equal(2, map.Legs.Count);
             Assert.Equal("A", map.Markers.Single(m => m.Kind == "start").Name);
             Assert.Equal("C", map.Markers.Single(m => m.Kind == "end").Name);
+        }
+
+        [Fact]
+        public void ForCandidates_DirectRouteAndPlacesGroupedByStop()
+        {
+            var direct = Route(("A", "B", "Metro", "M2"), ("B", "C", "Metro", "M2"));
+            var candidates = new Dictionary<string, List<PlaceCandidate>>
+            {
+                ["Müzeler"] = new() { new(new Place { Name = "Ayasofya", Stop = "B", District = "Fatih" }, 12) },
+                ["Kafeler"] = new()
+                {
+                    new(new Place { Name = "Kahve", Stop = "B" }, 5),
+                    new(new Place { Name = "Çay Bahçesi", Stop = "D" }, 8),
+                    new(new Place { Name = "Bilinmeyen", Stop = "X" }, 3)
+                }
+            };
+
+            var map = RouteMap.ForCandidates(direct, candidates, Locate);
+
+            var leg = Assert.Single(map.Legs);   // hiçbir yere uğramadan giden rota
+            Assert.Equal(("A", "C"), (leg.From, leg.To));
+            Assert.Equal(new[] { "start", "end" }, map.Markers.Where(m => m.Kind != "candidate").Select(m => m.Kind));
+
+            var shown = map.Markers.Where(m => m.Kind == "candidate").ToList();
+            Assert.Equal(2, shown.Count);   // B'deki iki yer tek işarette; X'in konumu bilinmiyor
+            var atB = shown.Single(m => m.Point.SequenceEqual(new[] { 41.01, 29.01 }));
+            Assert.Equal(new[] { "Müzeler", "Kafeler" }, atB.Groups);   // iki kategori: dilimli işaret
+            Assert.Equal("B\nAyasofya (Fatih) (Müzeler, +12 dk yol)\nKahve (Kafeler, +5 dk yol)", atB.Name);
+            Assert.Equal(new[] { "Kafeler" }, shown.Single(m => m != atB).Groups);
+            Assert.Equal(new[] { "X" }, map.MissingStops);
         }
     }
 }
