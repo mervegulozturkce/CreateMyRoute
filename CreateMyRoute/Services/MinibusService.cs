@@ -17,8 +17,8 @@ namespace CreateMyRoute.Services
 {
     public record GeoPoint(double Lat, double Lon);
 
-    // Parts: güzergâh çizgisi (MultiLineString'de birden çok parça)
-    public record MinibusLine(string Code, string Vehicle, List<List<GeoPoint>> Parts);
+    // Parts: güzergâh çizgisi (MultiLineString'de birden çok parça); Route: İBB'nin güzergâh adı ("1.Güzergâh:" öneki atılmış)
+    public record MinibusLine(string Code, string Vehicle, List<List<GeoPoint>> Parts, string Route = "");
 
     // Line: sadece taksi dolmuş duraklarında (açıklamadaki hat kodu)
     public record MinibusStop(string Name, GeoPoint At, string? Line);
@@ -124,7 +124,11 @@ namespace CreateMyRoute.Services
             using var doc = JsonDocument.Parse(geoJson);
             foreach (var feature in doc.RootElement.GetProperty("features").EnumerateArray())
             {
-                string code = feature.GetProperty("properties").GetProperty(codeField).GetString()?.Trim() ?? "";
+                var properties = feature.GetProperty("properties");
+                string code = properties.GetProperty(codeField).GetString()?.Trim() ?? "";
+                string route = properties.TryGetProperty("GUZERGAH", out var g) && g.ValueKind == JsonValueKind.String
+                    ? Regex.Replace(g.GetString()!, @"^\s*\d+\s*\.\s*g[üu]zerg[âa]h\s*:?\s*", "", RegexOptions.IgnoreCase).Trim()
+                    : "";
                 if (code == "" || feature.GetProperty("geometry").ValueKind != JsonValueKind.Object)
                     continue;
                 var geometry = feature.GetProperty("geometry");
@@ -132,7 +136,7 @@ namespace CreateMyRoute.Services
                 var parts = geometry.GetProperty("type").GetString() == "MultiLineString"
                     ? coordinates.EnumerateArray().Select(Points).ToList()
                     : new List<List<GeoPoint>> { Points(coordinates) };
-                yield return new MinibusLine(code, vehicle, parts.Where(p => p.Count >= 2).ToList());
+                yield return new MinibusLine(code, vehicle, parts.Where(p => p.Count >= 2).ToList(), route);
             }
         }
 

@@ -86,7 +86,7 @@ Gece yarısını geçen seferler için dünün tarifesine de bakılır (dünün 
 | Yürüme | 4 km/sa | 4 km/sa ile | 1.844 bağlantı |
 | Otobüs, metrobüs | 100 km/sa | o aracın verideki ortalama hızıyla (otobüs ~21,8 km/sa) | 10 otobüs bağlantısı |
 
-OpenRouteService'in de gerçekçi olmayan cevapları elenir: ≤ 2 sn süren ama 10 m'den uzak çift ya da yolu kuş uçuşundan kısa çift (minibüste ≤ 2 sn'lik cevaplar da; istisna: İBB'nin aynı yeri iki adla kaydettiği duraklar. ORS çifti ve graftaki iki durak 40 m içindeyse parça eklenir, hat orada kopmaz. Böylece kopuk minibüs hattı 33'ten 13'e indi; kalanlarda graftaki aynı adlı durak uzakta olduğu için bağlantı sahte olurdu).
+OpenRouteService'in de gerçekçi olmayan cevapları elenir: ≤ 2 sn süren ama 10 m'den uzak çift ya da yolu kuş uçuşundan kısa çift (minibüste ≤ 2 sn'lik cevaplar da; istisna: İBB'nin aynı yeri iki adla kaydettiği duraklar. İki durak 40 m içindeyse parça eklenir, hat orada kopmaz; graftaki konumları uzak görünürse süreyi hız sınırı verir ve "tahmini" yazar). İBB'nin çizgisini parça parça verdiği hatlarda (ARN7'nin dönüş halkası) uç uca değen parçaların sınır durakları birbirine bağlanır. Aynı kodu taşıyan ama birbirine hiç değmeyen güzergâhlar ayrı minibüs olduğu için kendi güzergâh adını alır: "A71 (Bakırköy-Ataköy-Y.Bosna Metro)" ve "A71 (Ataköy-Şirinevler Metro-Ataköy Plus AVM Ring)"; böylece aktarma ekranda "A71 → A71" görünmez. Dolmuş ücreti yine hat koduyla bulunur.
 
 Tarife günlerinde bilinen sınırlar:
 - İETT duyurusundaki hatlara özel istisnalar ("144H ... iş günü tarifesiyle çalışacaktır") okunmaz; bütün hatlar duyurudaki tarifeyle sayılır.
@@ -112,7 +112,7 @@ Eşit süreli rotalar: Dijkstra aynı sürede önce daha az aktarmalı, sonra da
 | `Data/` | Başlangıç grafı (`duraklar.csv`, `baglantilar.csv`; açılışta resmî verilerle güncellenir), `yerler.csv`, `semtler.csv` |
 | `App_Data/` | İndirilen veriler ve OpenRouteService önbelleği (git'e gönderilmez) |
 | `tools/CreateMyRoute.DataGen/` | Başlangıç CSV'lerini üreten program |
-| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 329 test) |
+| `CreateMyRoute.Tests/` | Birim testleri (xUnit, 331 test) |
 | `CreateMyRoute.Benchmarks/` | Performans ölçüm programı |
 
 Her dosyanın başında o dosyada hangi kodların olduğunu anlatan bir "İçindekiler" açıklaması var.
@@ -281,7 +281,7 @@ Durumda "yürüyerek mi gelindi" bilgisi, art arda iki yürümeyi engellemek iç
 
 ## Birim testleri
 
-`CreateMyRoute.Tests` projesinde **329 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
+`CreateMyRoute.Tests` projesinde **331 test** var, hepsi geçiyor. Visual Studio'da *Test → Test Gezgini → Tümünü Çalıştır* ya da komut satırında:
 
 ```
 dotnet test CreateMyRoute.Tests
@@ -300,7 +300,7 @@ dotnet test CreateMyRoute.Tests
 | `IettStatusTests.cs` | Hattın sadece bir parçasını kapatma (diğer hatlar ve asıl graf bozulmaz); gerçek İETT duyuru metinlerinden (maraton, tören, yarış) kapanan metrobüs parçası, güzergâh dışı kalan duraklar, çalışmayan hatlar; duyurudaki yön ("Bakırköy yönünde" → sadece o yön kapanır, başlık cümlesinden taşınan yön, "gidiş yönünde" → iki yön); tarihlerin hat kodu sanılmaması; saat aralığı; bitişi duyurulmamış geçici değişikliğin sürmesi, dönüş duyurusuyla bitmesi; sitenin HTML'ini okuma |
 | `RailNetworkTests.cs` | Metro İstanbul hat sayfasından istasyonlar ve sefer süresi; İBB istasyon konumları (inşaattakiler alınmaz); aynı adlı uzak istasyonların ayrılması (Çarşı), yakınların birleşmesi (İkitelli Sanayi); Marmaray'ın açıklanmış süresinin durak aralarına mesafeyle (konum yoksa eşit) bölünmesi |
 | `BusNetworkTests.cs` | İETT dosyalarındaki bozuklukların düzeltilmesi (bozuk koordinat, iki kez kodlanmış Türkçe harf, büyük harfli ad); hat, durak dizisi ve ortalama sefer süresi; yolun iki yakasının tek durak olması, uzak aynı adlı durakların kodla ayrılması, yol boyunca zincirleme birleşmenin olmaması, aynı seferin art arda iki durağının ayrı kalması |
-| `MinibusTests.cs` | İBB GeoJSON'undan hat ve durak; güzergâh üstündeki durakların sırası; ORS süresi olmayan parçanın eklenmemesi; aynı yerde iki adla kayıtlı durağın yalnızca graftaki konumları da yakınsa bağlanması; minibüse trafiksiz süre katsayısı, otobüse tarife katsayısı; hız sınırları (minibüs 15 km/sa, metrobüs ortalama hız, yürüme 4 km/sa) |
+| `MinibusTests.cs` | İBB GeoJSON'undan hat ve durak; güzergâh üstündeki durakların sırası; ORS süresi olmayan parçanın eklenmemesi; aynı yerde iki adla kayıtlı durağın bağlanması (graf konumu uzaksa hız sınırı); parçalı çizginin birleşmesi; birbirine değmeyen aynı kodlu güzergâhların ayrı adı; minibüse trafiksiz süre katsayısı, otobüse tarife katsayısı; hız sınırları (minibüs 15 km/sa, metrobüs ortalama hız, yürüme 4 km/sa) |
 | `PierTests.cs` | İBB GeoJSON'undan iskele noktaları (işletme adının atılması, Şehir Hatları iskelesinin seçilmesi, arabalı vapur iskelelerinin alınmaması, "Eyüp" → "Eyüpsultan"), graftaki iskelelerle eşleşme |
 | `ServiceDayTests.cs` | Diyanet tablosundan resmî tatiller (yarım gün arefe, 1,5 günlük Cumhuriyet Bayramı); gerçek İETT bayram duyurularından tarih → tarife (bayram dışındaki günler dahil, gün adı tutmayan satır alınmaz, Ocak günü sonraki yıl); duyuru yoksa haftanın günü; vapurda tatil = pazar; İETT calendar dosyasından hattın günleri; o gün seferi olmayan bağlantıların grafdan çıkarılması |
 | `WaitingTests.cs` | `LowerBound`; sonraki sefer, yön ayrımı (karşı yöne giden araç sayılmaz); ara durağa geliş seferin kendi süresiyle (sabah / akşam farklı); bilinmeyen hat, seferi kalmamış hat, gece yarısını geçen sefer (dünün tarifesi), yalnızca aralığı bilinen hat (Marmaray: ortası), Marmaray'ın istasyona göre ilk / son tren saati, gece dolmuş / minibüse binilmemesi, F4 / M11 saatleri, F2 (CSV hattı, duyurulan sıklık ve pazar saati), 3 dk aktarma payı, aynı hatta geri dönüşün yeni biniş sayılması, binilen seferin kendi yolculuk süresi, mesafeyle orantılı bölme; beklemenin Dijkstra'nın seçimini değiştirmesi; aktarmada yürüdükten sonra gelen ilk otobüs, aynı hatta devam edenin beklememesi; İETT seferlerinden ve vapur tarifesinden (gece yarısını geçen satır dahil) geçiş saatleri; Metro İstanbul sayfasından sefer sıklığı ve işletme saatleri (sitedeki farklı yazımlar, güne özel saatler, M5 gece metrosu, yaz / kış), trenlerin iki yönde açılıştan itibaren geçiş saatleri |

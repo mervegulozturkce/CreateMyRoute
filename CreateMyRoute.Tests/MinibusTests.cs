@@ -4,6 +4,7 @@
 //   - Parse: GeoJSON'dan hat ve durak; büyük harfli ad, dolmuş durağında hat kodu, kapasite notu ve depolama alanı
 //   - OnRoute: güzergâh çizgisinin üstündeki duraklar sırayla, uzaktakiler alınmaz
 //   - PartJoins: uç uca değen çizgi parçalarının sınır durakları bağlanır (durağı olmayan parçanın üstünden de)
+//   - SplitRoutes: aynı kodlu, birbirine değmeyen güzergâhlar kendi güzergâh adını alır
 //   - Plan / Apply: ardışık duraklar iki yönde, eski minibüs silinir, ORS süresi olmayan parça eklenmez;
 //     aynı yerde iki adla kayıtlı durak (≤ 2 sn) bağlanır, graf konumları uzaksa süreyi hız sınırı verir
 //   - Trafik: minibüse trafiksiz süre katsayısı, otobüse tarife katsayısı
@@ -89,6 +90,25 @@ namespace CreateMyRoute.Tests
             Assert.Contains("Halka 2|Yol 2", joins);     // halkanın sonu da
             Assert.Contains("Devam 1|Yol 2", joins);     // durağı olmayan parçanın üstünden
             Assert.DoesNotContain(joins, j => j.Contains("Yol 1") || j.Contains("Devam 2") || j.Contains("Uzak"));
+        }
+
+        [Fact]
+        public void SplitRoutes_SameCodeRoutesThatNeverMeet_GetTheirRouteNames()
+        {
+            StationPoint P = new("", "", 41.0, 29.0);
+            MinibusSegment Seg(string line, string a, string b) => new(line, "Minibüs", a, b, P, P);
+            var segments = new List<MinibusSegment>
+            {
+                Seg("A71", "Bakırköy", "Ataköy"), Seg("A71", "Ataköy", "Yenibosna"),   // 1. güzergâh
+                Seg("A71", "Ataköy 4", "Şirinevler"), Seg("A71", "Şirinevler", "AVM"),  // 2. ve 3. güzergâh, 1.'yle durak paylaşmıyor
+                Seg("A72", "X", "Y"), Seg("A72", "Y", "Z"),                             // tek parça: dokunulmaz
+            };
+            var routes = new List<string> { "Bakırköy-Yenibosna", "Bakırköy-Yenibosna", "Ataköy - Şirinevler", "Şirinevler-AVM", "R1", "R2" };
+
+            var lines = MinibusNetworkBuilder.SplitRoutes(segments, routes).Select(s => s.Line).ToList();
+
+            Assert.Equal(new[] { "A71 (Bakırköy-Yenibosna)", "A71 (Bakırköy-Yenibosna)", "A71 (Ataköy, Şirinevler, AVM)", "A71 (Ataköy, Şirinevler, AVM)", "A72", "A72" }, lines);
+            Assert.Equal("A71", IettGtfsService.Code(lines[2]));   // dolmuş ücreti hat koduyla bulunur
         }
 
         [Fact]

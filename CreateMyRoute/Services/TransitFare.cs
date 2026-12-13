@@ -80,7 +80,7 @@ namespace CreateMyRoute.Services
             {
                 if (leg.Vehicle is "Minibüs" or "Dolmuş")   // nakit, aktarmaya girmez
                 {
-                    decimal? cash = leg.Vehicle == "Minibüs" ? MinibusFare(tables.Minibus, leg.Km) : tables.Dolmus.TryGetValue(leg.Line, out var d) ? d : null;
+                    decimal? cash = leg.Vehicle == "Minibüs" ? MinibusFare(tables.Minibus, leg.Km) : tables.Dolmus.TryGetValue(IettGtfsService.Code(leg.Line), out var d) ? d : null;
                     if (cash is decimal c)
                     {
                         low += c;

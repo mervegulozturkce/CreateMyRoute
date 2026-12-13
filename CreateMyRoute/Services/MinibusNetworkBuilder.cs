@@ -3,6 +3,7 @@
 // İçindekiler:
 //   - Plan: her hattın durakları güzergâh boyunca sıralanır, ardışık durak çiftleri (ORS'ye sorulacak parçalar) çıkarılır
 //   - PartJoins: çizgisi birden çok parça olan hatta, uç uca değen parçaların sınır durakları birbirine bağlanır
+//   - SplitRoutes: aynı kodlu hattın birbirine değmeyen güzergâhları ayrı hat adı alır ("A71 (Bakırköy-Ataköy-Y.Bosna Metro)")
 //   - Apply: eski (elle yazılmış) minibüs / dolmuş bağlantıları silinir, ORS araç süresi olan parçalar eklenir
 //   - OnRoute: güzergâh çizgisinin üstündeki duraklar ve çizgi boyunca konumları
 // ============================================================
@@ -72,6 +73,7 @@ namespace CreateMyRoute.Services
             var names = BusNetworkBuilder.StopNames(BusNetworkBuilder.Places(used, sequences.Select(s => (IReadOnlyList<GtfsStop>)s.Stops)), graph, locations);
 
             var segments = new List<MinibusSegment>();
+            var routes = new List<string>();   // segments[i]'yi veren İBB güzergâhının adı
             var seen = new HashSet<(string, string, string)>();
             var pairs = sequences.SelectMany(x => x.Stops.Zip(x.Stops.Skip(1), (a, b) => (x.Line, A: a, B: b))).Concat(joins);
             foreach (var (line, a, b) in pairs)   // parça birleşimleri sonda: önceki parçalar (ORS önbelleği) değişmesin
@@ -80,11 +82,15 @@ namespace CreateMyRoute.Services
                     continue;   // aynı durağın iki yakası
                 foreach (var (from, to) in new[] { (a, b), (b, a) })
                     if (seen.Add((names[from.Id], names[to.Id], line.Code)))
+                    {
                         segments.Add(new MinibusSegment(line.Code, line.Vehicle, names[from.Id], names[to.Id], Point(from), Point(to)));
+                        routes.Add(line.Route);
+                    }
             }
 
             var served = segments.Select(s => s.Line).ToHashSet();
             var empty = data.Lines.Select(l => l.Code).Distinct().Where(code => !served.Contains(code)).Order().ToList();
+            segments = SplitRoutes(segments, routes);
             var stopLocations = used.Where(s => !locations.ContainsKey(names[s.Id])).GroupBy(s => names[s.Id])
                 .ToDictionary(g => g.Key, g => new StationPoint(g.Key, "", g.Average(s => s.Lat!.Value), g.Average(s => s.Lon!.Value)));
             return new MinibusPlan(segments, stopLocations, served.Count, empty);
@@ -130,6 +136,38 @@ namespace CreateMyRoute.Services
             }
             return new MinibusUpdate(lines.Count, links, missing, implausible);
         }
+
+        // Aynı kodlu hattın güzergâhları birbirine değmiyorsa (durak paylaşmıyorsa) bunlar ayrı minibüslerdir: A71'in
+        // "Bakırköy-Ataköy-Y.Bosna Metro" ile "Ataköy-Şirinevler Metro-Ataköy Plus AVM Ring" güzergâhları en yakın 84 m.
+        // Aynı adla kalırsa aralarındaki aktarma ekranda "A71 → yürü → A71" görünür. Her parçaya kendi güzergâh ad(lar)ı
+        // eklenir; parçalar ad ile ayırt edilemiyorsa (aynı güzergâh adı) dokunulmaz. Ücret hat koduyla bulunur (Code).
+        internal static List<MinibusSegment> SplitRoutes(List<MinibusSegment> segments, List<string> routes)
+        {
+            var result = segments.ToList();
+            foreach (var line in Enumerable.Range(0, segments.Count).GroupBy(i => segments[i].Line))
+            {
+                var root = new Dictionary<string, string>();
+                string Find(string x) => root.TryGetValue(x, out var r) && r != x ? root[x] = Find(r) : root[x] = x;
+                foreach (int i in line)
+                    root[Find(segments[i].FromName)] = Find(segments[i].ToName);
+                var parts = line.GroupBy(i => Find(segments[i].FromName)).ToList();
+                if (parts.Count < 2)
+                    continue;
+                var labels = parts.ToDictionary(p => p.Key, p => Label(p.Select(i => routes[i]).Where(r => r != "").Distinct().ToList()));
+                if (labels.Values.Any(l => l == "") || labels.Values.Distinct().Count() < parts.Count)
+                    continue;
+                foreach (var part in parts)
+                    foreach (int i in part)
+                        result[i] = segments[i] with { Line = $"{line.Key} ({labels[part.Key]})" };
+            }
+            return result;
+        }
+
+        // Tek güzergâh adı olduğu gibi; birden çoksa ("Sultanbeyli-Yenidoğan", "Sultanbeyli Devlet Hastanesi-Sultanbeyli-Kurtköy")
+        // geçtiği yerler tekrarsız: "Sultanbeyli, Yenidoğan, Sultanbeyli Devlet Hastanesi, Kurtköy" (art arda üç güzergâh 120 harf)
+        private static string Label(List<string> routes) =>
+            routes.Count == 1 ? routes[0]
+            : string.Join(", ", routes.SelectMany(r => r.Split('-', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)).Distinct());
 
         // İBB bazı hatların çizgisini parça parça veriyor (ARN7: 10 parça, uçtaki 210 m'lik dönüş halkası ayrı parça). Duraklar
         // parça içinde sıralandığı için parça sınırında hat kopardı. Uçları OnRouteMeters'tan yakın parçalar aynı kavşakta
