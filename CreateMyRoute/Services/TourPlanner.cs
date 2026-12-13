@@ -84,16 +84,21 @@ namespace CreateMyRoute.Services
             points.AddRange(selected.Select(p => p.Stop));
             points.Add(to);
 
-            // Her noktadan her noktaya süre tablosu: k+2 kez Dijkstra
+            // Süre tablosu: k+1 kez Dijkstra (başlangıçtan ve her yerden). Yalnızca BestOrder'ın kullandığı ileri yönler
+            // gerekir: başlangıç → yer, yer → yer, yer → varış. Geri dönüşler (yer → başlangıç, varış → bir yer) aranmaz:
+            // başlangıç ya da varış adres / konum noktasıysa (📍) yürüme bağlantısı tek yönlüdür, o yönde yol yoktur
             int n = points.Count;
+            int end = n - 1;
             var times = new int[n, n];
-            for (int i = 0; i < n; i++)
+            for (int i = 0; i < end; i++)
             {
                 var fromHere = Dijkstra.AllTimesFrom(g, points[i], departures: departures, startClock: startClock);
-                for (int j = 0; j < n; j++)
+                for (int j = 1; j < n; j++)
                 {
+                    if (j == i || (i == 0 && j == end))
+                        continue;   // kendisi; başlangıçtan doğrudan varışa (yerlere uğramadan) gezi değil
                     if (!fromHere.TryGetValue(points[j], out int t))
-                        return null;   // bir noktaya ulaşılamıyor
+                        return null;   // gereken bir yöne ulaşılamıyor
                     times[i, j] = t;
                 }
             }
