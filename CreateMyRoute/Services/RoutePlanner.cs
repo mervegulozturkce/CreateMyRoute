@@ -28,9 +28,11 @@ namespace CreateMyRoute.Services
         // network: kapanışlar uygulanmış graf (null = asıl graf)
         // departures: durakta bekleme için sefer saatleri (null = bekleme yok); startClock: yola çıkış saati (gece yarısından saniye)
         // points: network'e bu arama için eklenmiş adres / koordinat noktalarının konumu (A* tahmini için)
+        // alternatives: false = ceza yöntemiyle alternatif aranmaz (gezi parçaları gibi yalnızca ilk kartın gerektiği yerde)
         public List<RouteResult> Plan(string from, string to, RouteCriterion criterion, Graph? network = null,
                                       IDepartures? departures = null, int startClock = 0,
-                                      IReadOnlyDictionary<string, (double Lat, double Lon)>? points = null)
+                                      IReadOnlyDictionary<string, (double Lat, double Lon)>? points = null,
+                                      bool alternatives = true)
         {
             var g = network ?? graph;
             var candidates = new List<RouteResult>();
@@ -126,7 +128,8 @@ namespace CreateMyRoute.Services
             foreach (var route in result)
                 route.Label = string.Join(" · ", labelsOf[route]);
 
-            AddAlternatives(g, from, to, result, limit, departures, startClock, bound);
+            if (alternatives)
+                AddAlternatives(g, from, to, result, limit, departures, startClock, bound);
             return result;
         }
 

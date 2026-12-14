@@ -4,7 +4,7 @@
 //   - FindCandidates: yola yakın gezi yerlerini önerir (Dijkstra.AllTimesFrom + MergeSort)
 //   - OneBranchPerChain: zincirin yalnızca yola en yakın şubesi
 //   - PlanTour: seçilen yerlere en kısa sırayla uğrayan rota (BestOrder)
-//   - RouteBetween: iki nokta arası en hızlı rota
+//   - RouteBetween: iki nokta arası rota (verilmişse seçilen ölçüte göre, yoksa en hızlı)
 // ============================================================
 // TourPlanner: güzergâha yakın gezi yerlerini önerir ve seçilen yerlere
 // en kısa sırayla uğrayan gezi rotasını kurar. Süreleri saklamaz, her aramada hesaplar.
@@ -72,8 +72,11 @@ namespace CreateMyRoute.Services
         // Seçilen yerlere en kısa toplam yolu verecek sırayla uğrayan gezi
         // Sıra seçimi için süre tablosu yola çıkış saatindeki beklemelerle hesaplanır (yaklaşık); seçilen sıradaki
         // her parçanın rotası ise o parçaya başlanan saatle (önceki parçalar + gezi süreleri) kurulur.
+        // legRoute: parçanın rotasını kuran (nereden, nereye, saat): kullanıcının seçtiği ölçüte göre (vapurlu, az aktarmalı...)
+        // RoutePlanner.Plan'ın ilk kartı. null ya da rota bulamazsa en hızlı rota.
         public TourResult? PlanTour(string from, string to, List<Place> selected, Graph? network = null,
-                                    IDepartures? departures = null, int startClock = 0)
+                                    IDepartures? departures = null, int startClock = 0,
+                                    Func<string, string, int, RouteResult?>? legRoute = null)
         {
             var g = network ?? graph;
             if (selected.Count == 0 || selected.Count > MaxPlaces)
@@ -112,18 +115,21 @@ namespace CreateMyRoute.Services
             foreach (int index in order)
             {
                 var place = selected[index - 1];
-                var route = RouteBetween(g, current, place.Stop, departures, clock);
+                var route = RouteBetween(g, current, place.Stop, departures, clock, legRoute);
                 tour.Legs.Add(new TourLeg(route, place));
                 clock += route.EstimatedSeconds + place.VisitMinutes * 60;
                 current = place.Stop;
             }
-            tour.Legs.Add(new TourLeg(RouteBetween(g, current, to, departures, clock), null));
+            tour.Legs.Add(new TourLeg(RouteBetween(g, current, to, departures, clock, legRoute), null));
             return tour;
         }
 
         // Aynı duraktaki iki yer arasında (örn. Ayasofya → Sultanahmet Camii) ulaşım gerekmez: boş rota
-        private static RouteResult RouteBetween(Graph g, string a, string b, IDepartures? departures, int clock)
+        private static RouteResult RouteBetween(Graph g, string a, string b, IDepartures? departures, int clock,
+                                                Func<string, string, int, RouteResult?>? legRoute)
         {
+            if (a != b && legRoute?.Invoke(a, b, clock) is { } chosen)
+                return chosen;   // Plan rotayı o saatle zaten zamanlıyor
             var route = Dijkstra.FindFastest(g, a, b, departures: departures, startClock: clock) ?? new RouteResult();
             if (departures != null)
                 route.Schedule(departures, clock);

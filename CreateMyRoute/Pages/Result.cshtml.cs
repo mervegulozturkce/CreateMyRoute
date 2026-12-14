@@ -235,7 +235,9 @@ namespace CreateMyRoute.Pages
 
             if (selected.Count > 0)
             {
-                Tour = tourPlanner.PlanTour(from, to, selected, network, _departures, StartClock);
+                // Her parça ana sayfada seçilen ölçüte göre (vapurlu, az aktarmalı...): Plan'ın ilk kartı o ölçütün en iyisi
+                Tour = tourPlanner.PlanTour(from, to, selected, network, _departures, StartClock,
+                    (a, b, clock) => planner.Plan(a, b, Criterion, network, _departures, clock, _points, alternatives: false).FirstOrDefault());
                 if (Tour == null)
                     TourError = "Seçilen yerlerle bir gezi rotası oluşturulamadı.";
                 else
