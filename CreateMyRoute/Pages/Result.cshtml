@@ -486,6 +486,10 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                 <strong>~@Duration.Format(tour.TotalMinutes)</strong>
                 @{ FareText(Model.TourFareOf(tour)); }
             </span>
+            <form method="post" asp-page-handler="SaveTour">
+                @{ HiddenQuery(); }
+                <button type="submit" class="btn btn-sm btn-outline-warning">☆ Favorilere ekle</button>
+            </form>
         </div>
         <div class="card-body">
             <div class="mb-2"><span class="badge text-bg-dark">Başlangıç</span> @Model.FromName</div>
@@ -496,6 +500,11 @@ else if (Model.Iett.CheckedAt == DateTime.MinValue)
                     🚕 <strong>Taksiyle gezersen:</strong> ~@Duration.Format(Model.TourTaxiMinutes) yol + ~@Duration.Format(tour.VisitMinutes) gezi =
                     <strong>~@Duration.Format(Model.TourTaxiMinutes + tour.VisitMinutes)</strong>, sarı taksi <strong>~@TaxiRange(tourLow, tourHigh)</strong>
                     <span class="info" title="@rides.Count ayrı taksi (her yerde inip yenisine binersin): her binişte açılış ücreti ve en az @Model.Fares.Taxi[0].Minimum.ToString("0") TL yeniden ödenir. Ücret tahmini (İBB taksi tarifesi; trafikte ne kadar yavaş gidileceği bilinmediği için aralık), köprü / otoyol ücreti dahil değil; her yere yerin bağlı olduğu durağın konumuna gidilir sayılır.">ⓘ tahmini</span>
+                    <button class="btn btn-sm btn-outline-secondary ms-2" type="button" data-bs-toggle="collapse" data-bs-target="#map-tour-taxi"
+                            aria-expanded="false" aria-controls="map-tour-taxi">🗺 Haritada göster</button>
+                    <div class="collapse" id="map-tour-taxi">
+                        <div class="route-map mt-2" data-map="@Model.TourTaxiMapJson(tour)"></div>
+                    </div>
                 </div>
             }
             <p class="small text-muted">🕘 Gezeceğin yerlerin açılış saatlerini gitmeden kontrol ediniz; varış saatinde kapalı görünen yerin yanında uyarı yazar.</p>

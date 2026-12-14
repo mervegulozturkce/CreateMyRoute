@@ -6,6 +6,7 @@
 //   - ForTour: gezi rotasının haritası (bacaklar + gezilecek yerlerin durakları)
 //   - ForCandidates: öneri haritası (uğramadan giden rota + önerilen bütün yerler, kategoriye göre renkli)
 //   - ForCar: arabayla yolun haritası (OpenRouteService'in yol çizgisi)
+//   - ForTourTaxi: gezinin taksiyle yolculukları (her yer arası ayrı taksi, ORS çizgisi) + gezilecek yerler
 //   - ToJson: sayfaya gömülen JSON
 // ============================================================
 // Çizgiler duraktan durağa düz çizilir: elimizde hatların gerçek yol şekli (GTFS shapes) yok. Konumu bilinmeyen
@@ -102,6 +103,28 @@ namespace CreateMyRoute.Services
             map.Legs.Add(leg);
             map.Markers.Add(new MapMarker("start", from, car.Points[0]));
             map.Markers.Add(new MapMarker("end", to, car.Points[^1]));
+            return map;
+        }
+
+        // Gezi taksiyle: her yolculuk ayrı "Araba" çizgisi (ORS), gezilecek yerler yerin bağlı olduğu durakta
+        public static MapData ForTourTaxi(List<CarRoute> rides, TourResult tour, string from, string to,
+                                          Func<string, (double Lat, double Lon)?> locate)
+        {
+            var map = new MapData();
+            foreach (var ride in rides.Where(r => r.Points.Count >= 2))
+            {
+                var leg = new MapLeg(CarVehicle, "", "");
+                leg.Points.AddRange(ride.Points);
+                map.Legs.Add(leg);
+            }
+            foreach (var place in tour.Legs.Select(l => l.Visit).OfType<Place>())
+                AddMarker(map, "place", place.Stop, locate, place.Label);
+            var points = rides.SelectMany(r => r.Points).ToList();
+            if (points.Count > 0)
+            {
+                map.Markers.Add(new MapMarker("start", from, points[0]));
+                map.Markers.Add(new MapMarker("end", to, points[^1]));
+            }
             return map;
         }
 

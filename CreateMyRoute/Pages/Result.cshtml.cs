@@ -4,6 +4,8 @@
 //   - OnGetAsync: rotaları, gezi yeri önerilerini ve gezi rotasını hesaplar
 //   - OnPostUndo / OnPostRedo: arama geçmişinde geri al / yinele
 //   - OnPostSaveAsync: rotayı favorilere ekler
+//   - OnPostSaveTourAsync: gezi rotasını (seçilen yerlerle) favorilere ekler
+//   - BuildTour: seçilen yerlere uğrayan gezi rotası (her parça seçilen ölçüte göre)
 //   - LoadStatusAsync: Metro İstanbul, Şehir Hatları, İETT ve İBB trafik verisini alır; durakta bekleme için sefer saatleri
 //   - PrepareAsync: başlangıç / varışı durağa ya da adres / koordinat noktasına çevirir, aramanın grafını kurar
 //   - Network: bugünün tarifesi, kapanışlar ve trafik uygulanmış graf
@@ -191,6 +193,8 @@ namespace CreateMyRoute.Pages
         public RouteResult? DirectRoute => Routes.Count == 0 ? null : Routes.MinBy(r => r.EstimatedMinutes);
         public string CandidatesMapJson() =>
             DirectRoute is { } direct ? RouteMap.ToJson(RouteMap.ForCandidates(direct, Candidates, Locate)) : "";
+        public string TourTaxiMapJson(TourResult tour) =>
+            TourTaxi is { Count: > 0 } rides ? RouteMap.ToJson(RouteMap.ForTourTaxi(rides, tour, FromName, ToName, Locate)) : "";
         public string CarMapJson() => Car == null ? "" : RouteMap.ToJson(RouteMap.ForCar(Car, FromName, ToName));
 
         public async Task<IActionResult> OnGetAsync()
@@ -203,7 +207,7 @@ namespace CreateMyRoute.Pages
 
             // Adresle gelen kategori / yer adlarından sadece bilinenleri al
             Categories = Categories.Where(places.Categories.Contains).Distinct().ToList();
-            var selected = Places.Select(places.Find).OfType<Place>().DistinctBy(p => p.Name).ToList();
+            var selected = SelectedPlaces();
             if (selected.Count > TourPlanner.MaxPlaces)
             {
                 TourError = $"En fazla {TourPlanner.MaxPlaces} yer seçebilirsin; ilk {TourPlanner.MaxPlaces} tanesiyle gezi oluşturuldu.";
@@ -235,9 +239,7 @@ namespace CreateMyRoute.Pages
 
             if (selected.Count > 0)
             {
-                // Her parça ana sayfada seçilen ölçüte göre (vapurlu, az aktarmalı...): Plan'ın ilk kartı o ölçütün en iyisi
-                Tour = tourPlanner.PlanTour(from, to, selected, network, _departures, StartClock,
-                    (a, b, clock) => planner.Plan(a, b, Criterion, network, _departures, clock, _points, alternatives: false).FirstOrDefault());
+                Tour = BuildTour(network, from, to, selected);
                 if (Tour == null)
                     TourError = "Seçilen yerlerle bir gezi rotası oluşturulamadı.";
                 else
@@ -270,6 +272,29 @@ namespace CreateMyRoute.Pages
             }
             return LocalRedirect(ResultLinks.For(Query));
         }
+
+        // Gezi rotası favorilere: sayfadaki gibi aynı kapanışlar ve yerlerle yeniden kurulur
+        public async Task<IActionResult> OnPostSaveTourAsync()
+        {
+            var selected = SelectedPlaces().Take(TourPlanner.MaxPlaces).ToList();
+            Places = selected.Select(p => p.Name).ToList();
+            await LoadStatusAsync();
+            if (selected.Count > 0 && await PrepareAsync() is var (network, from, to)
+                && BuildTour(network, from, to, selected) is { } tour)
+            {
+                favorites.Add(SavedRoute.FromTour(Query, tour));
+                Message = "Gezi rotası favorilere eklendi.";
+            }
+            return LocalRedirect(ResultLinks.For(Query));
+        }
+
+        // Adresle gelen yer adlarından bilinenler (aynı ad bir kez)
+        private List<Place> SelectedPlaces() => Places.Select(places.Find).OfType<Place>().DistinctBy(p => p.Name).ToList();
+
+        // Her parça ana sayfada seçilen ölçüte göre (vapurlu, az aktarmalı...): Plan'ın ilk kartı o ölçütün en iyisi
+        private TourResult? BuildTour(Graph network, string from, string to, List<Place> selected) =>
+            tourPlanner.PlanTour(from, to, selected, network, _departures, StartClock,
+                (a, b, clock) => planner.Plan(a, b, Criterion, network, _departures, clock, _points, alternatives: false).FirstOrDefault());
 
         private IActionResult MoveInHistory(Func<SearchHistory, RouteQuery?> move)
         {

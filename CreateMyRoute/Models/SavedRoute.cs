@@ -2,6 +2,7 @@
 // SavedRoute.cs — favorilere eklenen rota (favoriler.json'a yazılır)
 // İçindekiler:
 //   - From: arama + rotadan kaydedilecek bilgiyi oluşturur
+//   - FromTour: arama + gezi rotasından (seçilen yerler aramanın içinde)
 // ============================================================
 // Favorilere ekle"ye bastığında o rotanın bilgileri bir SavedRoute'a konup
 // favoriler.json dosyasına yazılıyor
@@ -23,6 +24,17 @@ namespace CreateMyRoute.Models
             Label = route.Label,
             EstimatedMinutes = route.EstimatedMinutes,
             TransferCount = route.TransferCount,
+            SavedAt = DateTime.Now
+        };
+
+        // Gezi: süre = yol + gezi süresi, aktarma = bütün parçaların aktarmaları. Yerler query.Places'te saklanır,
+        // favoriye tıklanınca gezi rotası güncel verilerle yeniden kurulur
+        public static SavedRoute FromTour(RouteQuery query, TourResult tour) => new()
+        {
+            Query = query,
+            Label = "Gezi: " + string.Join(", ", tour.Legs.Where(l => l.Visit != null).Select(l => l.Visit!.Name)),
+            EstimatedMinutes = tour.TotalMinutes,
+            TransferCount = tour.Legs.Sum(l => l.Route.TransferCount),
             SavedAt = DateTime.Now
         };
     }
